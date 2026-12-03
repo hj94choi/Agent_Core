@@ -6,11 +6,35 @@ Agent Core separates three concerns that are often mixed together: what an agent
 
 ## Components
 
-| Component | Purpose | Current scope |
-| --- | --- | --- |
-| [Specification](Specification/README.md) | Agent Operations Specification (AOS): authority, context, execution and evidence | Versioned normative document and validator |
-| [Engineering Standards](Engineering_Standards/README.md) | Practical development, verification, Git, build, performance and UI guidance | Selectively adoptable reference standards |
-| [Harness](Harness/README.md) | Python policy, planning and evidence components | Policy library and bounded host integration candidate |
+### Architecture
+
+```mermaid
+flowchart TD
+    T[Task and independently authorized scope]
+    S[Specification: authority and operating rules]
+    E[Engineering Standards: relevant guidance]
+    H[Harness: planning and evidence checks]
+    A[Trusted host or operator]
+    R[Optional bounded runtime]
+    V[Observed outcome and evidence]
+    T --> S
+    T --> E
+    S --> A
+    E --> A
+    H --> A
+    A -->|Optional, independently granted| R
+    R --> V
+    A --> V
+    V -->|Supplied observations| H
+```
+
+The diagram shows responsibilities and information flow, not automatic orchestration. Authority remains with the trusted host or operator.
+
+| Component | Role |
+| --- | --- |
+| [Specification](Specification/README.md) | Versioned operating rules and validator |
+| [Engineering Standards](Engineering_Standards/README.md) | Select relevant development, Git, build, performance and UI guidance |
+| [Harness](Harness/README.md) | Python policy, planning and evidence primitives; optional bounded host integration |
 
 ## Get started
 

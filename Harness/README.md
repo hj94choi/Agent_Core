@@ -48,7 +48,28 @@ Git is required for the local ownership fixture. No private project, remote auth
 
 ## Optional bounded runtime
 
-The [runtime guide](portable_runtime/README.md) describes the independent host entry point for exact local Git reads, GitHub branch observations, approved Python unittest execution and recorded-terminal claim recovery. It requires separately protected host grants and settlement evidence. Synthetic tests do not authenticate a real host.
+The [runtime guide](portable_runtime/README.md) covers exact committed-document reads, GitHub branch observations, bounded Python unittest execution and recorded-terminal recovery.
+
+```mermaid
+flowchart TD
+    G[Trusted host: independent run grant]
+    P[Verify source, policy and exact test plan]
+    D{Accepted?}
+    X[Blocked: no dispatch]
+    T[Bounded test execution and retained claim]
+    O[Independent terminal settlement observation]
+    C{Current recovery grant and settlement valid?}
+    K[Retain claim and receipts]
+    A[Archive recorded claim]
+    G --> P --> D
+    D -->|No| X
+    D -->|Yes| T
+    T --> O --> C
+    C -->|No or uncertain| K
+    C -->|Yes| A
+```
+
+This is the bounded run and recorded recovery path, not an automatic retry or settlement service. The host must independently protect grants, provide terminal settlement evidence and enforce authorization. Synthetic tests do not authenticate a real host.
 
 ## Not included
 
