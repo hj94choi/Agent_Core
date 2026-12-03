@@ -39,6 +39,54 @@ class OwnershipTests(unittest.TestCase):
         second = propose_claim(self.work, (), self.active, identity(self.active), Claim(self.b.scope, 'b', 'b', 2))
         self.assertEqual(plan(self.work, (), second).reason, 'OWNERSHIP_BLOCKED')
 
+    def test_claim_proposal_preserves_stop(self):
+        claim = Claim(self.b.scope, 'b', 'b', 2)
+        self.assertEqual(plan(self.work, (), self.active, stop=True).reason, 'GLOBAL_STOP')
+        with self.assertRaisesRegex(ValueError, 'ownership claim not ready'):
+            propose_claim(self.work, (), self.active, identity(self.active), claim, stop=True)
+        self.assertEqual(propose_claim(self.work, (), self.active, identity(self.active), claim).claims[-1], claim)
+
+    def test_capability_and_untouched_claim_selection(self):
+        from itertools import product
+        work = (replace(self.a, requires=('python',)), self.b)
+        counts = [0, 0, 0, 0]
+        for capabilities, untouched, occupied, stop in product(
+                ((), ('python',)), ((), ('a',), ('b',), ('a', 'b')),
+                (None, 'a', 'b'), (False, True)):
+            prior = () if occupied is None else (Claim(next(w.scope for w in work if w.scope.task_id == occupied), 'prior', 'prior', 1),)
+            ledger = Ledger(len(prior), prior)
+            eligible = [w.scope.task_id for w in work if not stop and w.scope.task_id in untouched
+                        and w.scope.task_id != occupied and set(w.requires) <= set(capabilities)]
+            kw = dict(stop=stop, capabilities=capabilities, untouched=untouched)
+            with self.subTest(capabilities=capabilities, untouched=untouched, occupied=occupied, stop=stop):
+                self.assertEqual(plan(work, (), ledger, **kw).task_id, eligible[0] if eligible else None)
+                counts[0] += 1
+                for item in work:
+                    claim = Claim(item.scope, 'worker', 'next', ledger.generation + 1)
+                    counts[1] += 1
+                    if item.scope.task_id in eligible:
+                        self.assertEqual(propose_claim(work, (), ledger, identity(ledger), claim, **kw).claims[-1], claim)
+                        counts[2] += 1
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'ownership claim not ready'):
+                            propose_claim(work, (), ledger, identity(ledger), claim, **kw)
+                        counts[3] += 1
+        self.assertEqual(counts, [48, 96, 12, 84])
+
+    def test_portable_claim_keeps_uncertainty_and_unreleased_dependencies(self):
+        work = (self.a, replace(self.c, requires=('git_read',)), self.b)
+        done = (Disposition(self.a.scope, 'VERIFIED', 'fixture'),)
+        kw = dict(capabilities=('git_read',), untouched=('b', 'c'))
+        result = plan(work, done, self.active, **kw)
+        self.assertEqual(result.task_id, 'b')
+        self.assertEqual(dict(result.states)['c'], 'WAITING_OWNERSHIP')
+        with self.assertRaisesRegex(ValueError, 'ownership claim not ready'):
+            propose_claim(work, done, self.active, identity(self.active), Claim(self.c.scope, 'c', 'c', 2), **kw)
+        with self.assertRaisesRegex(ValueError, 'ownership claim not ready'):
+            propose_claim(work, (), self.active, identity(self.active), Claim(self.b.scope, 'b', 'b', 2), capabilities=('git_read',))
+        with self.assertRaises(ValueError):
+            propose_claim(work, done, self.active, identity(self.active), Claim(self.b.scope, 'b', 'b', 2), untouched=('a', 'b'))
+
     def test_invalid_and_stale_scope_fails_closed(self):
         with self.assertRaises(ValueError):
             propose_claim(self.work, (), self.active, identity(self.empty), Claim(self.b.scope, 'b', 'b', 2))

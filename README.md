@@ -57,6 +57,6 @@ The specification is an instruction contract, not automatic enforcement. Library
 
 ## License and release status
 
-Original Agent Core code and documentation are licensed under the [MIT License](LICENSE). Any applicable third-party terms remain in effect.
+Original Agent Core code and documentation in this distribution are licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for copyright attribution. Applicable third-party terms and previously granted licenses remain in effect.
 
 A prior distribution candidate has recorded evidence for 276 checks: 41 specification checks, 129 library checks (reused for matching inputs), and 106 runtime fixture checks completed on Linux. These are evidence for the tested inputs, not verification of this distribution. Changes to executable inputs require new applicable regression evidence. A separate supervised Windows pilot verified authenticated reading, bounded test execution and recorded-terminal recovery for a trusted fixture. These results do not establish general production readiness or compatibility with every host. A staged copy is not a public release; see [publication requirements](PUBLICATION.md).

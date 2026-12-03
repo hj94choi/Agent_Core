@@ -1,6 +1,6 @@
 # Publication Requirements
 
-Keep a distribution candidate private until explicit release approval. The [MIT License](LICENSE) applies to the original Agent Core material; applicable third-party terms remain in effect. A selected file set, license selection and successful static checks do not authorize a staging operator to publish.
+Keep a distribution candidate private until explicit release approval. The [Apache License, Version 2.0](LICENSE) applies to the original Agent Core material in the proposed distribution; see [NOTICE](NOTICE) for copyright attribution. Applicable third-party terms and previously granted licenses remain in effect. A selected file set, license selection and successful static checks do not authorize a staging operator to publish.
 
 Before publication:
 

@@ -36,7 +36,7 @@ print(continue_work(tasks, observations).task_id)
 # check
 ```
 
-The example uses synthetic SHA and evidence values. The VERIFIED disposition is a supplied observation, not an executed or authenticated verification. The direct `orchestration` API also accepts caller-observed `capabilities` and explicitly reconciled `untouched` task IDs; missing records are not retry permission. The existing ownership API remains the original unscoped planner, not a host-aware dispatcher.
+The example uses synthetic SHA and evidence values. The VERIFIED disposition is a supplied observation, not an executed or authenticated verification. The direct `orchestration` API also accepts caller-observed `capabilities` and explicitly reconciled `untouched` task IDs; missing records are not retry permission. The ownership planner and claim proposal accept the same optional `stop`, `capabilities` and `untouched` inputs. Existing unscoped callers remain compatible. Before publishing a proposal, the trusted caller must re-observe the current stop condition, capabilities, untouched work, authority and ledger identity; these APIs neither authenticate observations nor dispatch work.
 
 ## Verify locally
 

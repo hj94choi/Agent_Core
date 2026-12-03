@@ -83,12 +83,12 @@ def _expected(ledger, expected):
         raise ValueError('stale ownership snapshot')
 
 
-def plan(work, outcomes, ledger, *, stop=False):
+def plan(work, outcomes, ledger, *, stop=False, capabilities=(), untouched=None):
     """Skip occupied scopes while preserving dependency and global-stop rules."""
     _validate(ledger)
     if not isinstance(work, tuple) or not 0 < len(work) <= _MAX_CLAIMS:
         raise ValueError('invalid ownership work list')
-    step = continue_work(work, outcomes, stop=stop)
+    step = continue_work(work, outcomes, stop=stop, capabilities=capabilities, untouched=untouched)
     scopes = {item.scope.task_id: item.scope for item in work}
     if not all(map(_scope_ok, scopes.values())) or len({s.lower() for s in scopes}) != len(scopes):
         raise ValueError('invalid ownership work scope')
@@ -115,13 +115,13 @@ def plan(work, outcomes, ledger, *, stop=False):
     return Continuation(next_id, reason, step.waiting, states)
 
 
-def propose_claim(work, outcomes, ledger, expected, claim):
+def propose_claim(work, outcomes, ledger, expected, claim, *, capabilities=(), untouched=None, stop=False):
     """Return a proposed next ledger; caller must atomically publish against expected."""
     _expected(ledger, expected)
     if (not _claim_ok(claim) or len(ledger.claims) >= _MAX_CLAIMS
             or claim.generation != ledger.generation + 1):
         raise ValueError('invalid ownership claim')
-    step = plan(work, outcomes, ledger)
+    step = plan(work, outcomes, ledger, capabilities=capabilities, untouched=untouched, stop=stop)
     if not any(item.scope == claim.scope for item in work) or dict(step.states).get(claim.scope.task_id) != 'READY':
         raise ValueError('ownership claim not ready')
     updated = Ledger(ledger.generation + 1, ledger.claims + (claim,))

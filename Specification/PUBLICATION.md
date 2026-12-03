@@ -23,7 +23,7 @@ Do not include other paths by default.
 
 ## License and attribution
 
-Before distribution, confirm that the rights holder can license the specification, examples and code, review third-party material and notices, and record the approved copyright attribution. An MIT license is a candidate for a single permissive license covering the documentation and Python tools; no license is selected or granted merely by listing this option. Add the exact approved license text in `LICENSE` before public release. Do not imply affiliation with a model vendor.
+Before distribution, confirm that the rights holder can license the specification, examples and code, review third-party material and notices, and record the approved copyright attribution. Apache License, Version 2.0 is the selected permissive license for the proposed distribution of original documentation and Python tools, subject to confirmed distribution rights and final release approval. Include the exact approved license text in the distribution root `LICENSE` and the applicable attribution in `NOTICE`; preserve prior grants and third-party terms. Do not imply affiliation with a model vendor.
 
 ## Release gates
 
