@@ -1,0 +1,144 @@
+# Repository Governance and Git State Management
+
+**Status:** branch naming and branch lifecycle review are adopted for new work; remaining governance procedures retain their stated status. Branch deletion requires the explicit Owner authorization or narrow standing delegation described below; this document alone does not authorize historical renaming, repository setting changes, or publication.
+
+## Repository inventory
+
+The authoritative inventory is fetched from the GitHub API at inspection time. Record owner, name, visibility, archival status, default branch, base SHA, latest commit date, open PRs, branch count, last CI status and verification scope. Do not treat an old inventory snapshot as current.
+
+Separate:
+- Governance/policy repositories and their canonical versions.
+- Shared engineering standards and common components.
+- User context and other private material.
+- Application source, workflows and releases.
+- Training, experiments and candidates for archival.
+
+Do not move an application into a shared repository merely to reduce repository count.
+
+## Branch naming (adopted for new branches)
+
+Use a small set of descriptive branch names across repositories. The name should tell a reader **what the work changes** without requiring a date, ticket lookup, or knowledge of an internal abbreviation.
+
+| Branch | Use it for | Example |
+| --- | --- | --- |
+| `main` | The default, integration-ready branch | `main` |
+| `feature/<description>` | New or improved user-facing capabilities, including UI/UX improvements | `feature/auto-reset` |
+| `fix/<description>` | Correcting faulty or unintended behavior | `fix/window-size` |
+| `maintenance/<description>` | Internal housekeeping: docs, refactoring, performance, tests, CI, and configuration | `maintenance/ci-optimization` |
+| `release/v<MAJOR>.<MINOR>.<PATCH>` | Preparing one identifiable version for release | `release/v1.4.0` |
+
+**Choose the branch type:** releasing a version → `release`; fixing broken behavior → `fix`; adding or improving user-facing behavior → `feature`; all other internal work → `maintenance`. Use the nature of the work, not the file extension or the person doing it. For mixed changes, choose the primary objective; split unrelated work into separate branches.
+
+**Formatting rules**
+
+- Except for `main`, use exactly one slash, with the type on the left and a meaningful description or version on the right.
+- Use lowercase English letters (`a-z`), digits (`0-9`), and single hyphens between description words. Do not use spaces, underscores, dates, nested slashes, or opaque abbreviations.
+- Use short, specific action-and-target descriptions, such as `fix/self-update-error`, not `fix/changes` or `feature/new-feature`.
+- Do not append a date, task ID, or application version to `feature/`, `fix/`, or `maintenance/` names solely for tracking. Git commits and PRs provide traceability.
+- `release/` **must** use `vMAJOR.MINOR.PATCH` without leading zeros, e.g. `release/v1.4.0`. When the project actually uses a prerelease, a matching suffix such as `release/v1.4.0-rc.1` is permitted. Do not use an unversioned `release/` branch or a free-form release description. Keep build metadata in the project's release records, not the branch name.
+- Match the release branch's version to the intended canonical project/specification version. Create the corresponding `vMAJOR.MINOR.PATCH` tag only after release verification; a branch or tag name alone does not establish that a release was published.
+
+**Existing branches and lifecycle**
+
+- Apply this convention to **new branches**. Existing names are historical records, not automatic rename or deletion targets. Do not rename `main`, alter active PRs, or force-push history for cosmetic consistency.
+- Work from the project's verified base, keep each branch scoped to one purpose, and use a PR or other project-approved review route when appropriate.
+- At task finalization, classify each task branch and record its disposition. After verified main integration and required checks, delete an eligible temporary branch within explicit or standing Owner-approved cleanup scope; otherwise retain it with a reason and next action. Do not accumulate finished branches by default or delete active, unknown, release or unmerged work.
+- Written naming rules are not GitHub server-side enforcement. Apply branch rulesets or automated name checks only after a separately authorized compatibility and permission review.
+
+## Branch and pull-request hygiene
+
+1. Enumerate current branches and PRs, including merged PRs. Preserve the default branch, protected branches, release/import history and every open PR head/base. Compare remaining tips against current main.
+2. Classify ACTIVE, MERGED, RETAINED, ABANDONED_CANDIDATE or UNKNOWN. MERGED requires tip ancestry in main, or an exact merged-PR head SHA whose integration commit is reachable from main (including squash/rebase integration). A closed PR, old name or similar diff alone is insufficient. Preserve unique or uncertain work.
+3. For stale PRs, inspect diff, comments, base and mergeability before closing, superseding or recovering changes. Reuse an existing compatible migration branch rather than creating a duplicate.
+4. Delete only within explicit cleanup scope or an Owner-approved standing delegation. Standing delegation is limited to temporary remote task branches created for newly authorized work in the adopted repository, with verified integration, completed required checks, and an exact recoverable tip. It excludes existing historical inventory, default/protected refs, release/import history, open PR heads/bases, shared or uncertain work, local branches and repository-setting changes. Recheck protection/rulesets, open PRs and tip SHA immediately before deletion; use a ref lease to reject concurrent changes. If safe deletion capability or any prerequisite is unavailable, retain the branch. Never rewrite main, bulk-delete by name/age or remove local work.
+5. Record the repository, branch, exact tip, current main SHA, integration evidence (ancestry or exact merged-PR head plus reachable integration commit), authorization reference, required-check evidence, protection/open-PR check and recovery reference for each deletion candidate. Verify remote absence after deletion and record `DELETED_VERIFIED`; otherwise record `RETAINED` with the observed reason and next action, or `UNVERIFIED` if disposition cannot be established. The task finalization record must distinguish branch disposition from integration and runtime/release acceptance; missing disposition blocks a fully finalized claim. An authorized retained branch is not a deletion success. Use the existing PR or validation record, not a duplicate tracking file.
+6. Keep personal/private repository links and current state snapshots out of future public standards unless sanitized.
+
+## Work intake and follow-up
+
+Use existing GitHub issues for work that needs to survive a conversation or development session: reproducible defects, deferred features, unresolved compatibility questions and consequential design proposals. Do not create an issue for every small fix if an existing PR or commit provides sufficient traceability.
+
+- Search existing issues and active PRs before adding a new record. Keep one primary record per problem; reference related work instead of duplicating it across repositories.
+- At the start of a substantive change or defect investigation, check the target repository's relevant open issues and active PRs, then reuse matching evidence. During finalization, reconcile the affected issue against observed results. Do not scan every repository on each request. Issue writes require the applicable Owner authorization; a read-only review does not authorize them.
+- Capture the affected source version or SHA (and environment when relevant), expected and observed behavior, minimal reproduction or acceptance criteria, impact and any remaining uncertainty. Redact logs and private details.
+- Prioritize data-loss, security and broken working behavior ahead of new features, cosmetic work and speculative cleanup. Record the next action or blocker for deferred work; use existing labels or a short note rather than introducing mandatory boards, labels or status automation.
+- Link the implementing PR to the issue. Close a resolved issue only when the relevant change is integrated and the issue's acceptance criteria are evidenced; keep unresolved runtime or release acceptance visible. Document the reason when declining or deferring a proposal.
+- Distinguish a confirmed defect, an Owner-reported symptom awaiting reproduction, a deferred requirement, and an outstanding acceptance check. Record the original scope, current state, next action and source-linked evidence; update existing records as candidates change. A pending test or proposal is not a confirmed defect. Use a short priority in the title or existing labels when useful; do not require additional label sets or separate tracking repositories.
+- Use a non-closing PR/commit reference while mandatory acceptance remains outstanding. Avoid automatic close keywords for issues requiring later real-host, installed-artifact or deployment checks. Recheck the current integration identity, evidence scope, required conditions and issue state before closing. Record the closure scope and residual uncertainty; reopen if the original defect recurs. Retrospective records are useful for confirmed recurring or consequential defects, not every historical commit.
+- For a cross-project incident, keep the application defect and the independently actionable shared-control defect in their respective repositories; cross-link the issues and reuse the evidence rather than copying private logs. Update an existing planning issue when implementation has been integrated but actual acceptance remains open. Do not disclose excluded project identifiers, credentials, internal work data or personal context.
+- For public projects, keep contribution instructions short and accessible when external contributions are desired. Explain the accepted scope, reproduction information, review route and applicable license or security-reporting channel. Do not enable public access, issue templates or new repository settings automatically.
+
+Reference for practice, not copied text: [freeCodeCamp contribution guide](https://github.com/freeCodeCamp/contribute/blob/main/README.md) and [GitHub contribution workflow](https://docs.github.com/en/get-started/exploring-projects-on-github/contributing-to-open-source).
+
+## Design decision records
+
+For consequential decisions (framework or UI-stack replacement, data-format changes, shared interfaces, dependencies, persistence or costly architectural changes), retain a compact decision in the existing PR or relevant project document:
+
+- Problem and affected scope; constraints and important assumptions.
+- Existing approach and feasible alternatives, including keeping the current implementation.
+- Selected approach, rejected alternatives and the trade-offs that justify the choice (compatibility, maintenance, performance, resource cost, security and rollback as applicable).
+- Acceptance criteria, evidence, unresolved risks and the condition that would justify revisiting the decision.
+
+Keep durable constraints or architectural decisions in the owning project document and link the original PR; retain historical reasoning in Git rather than maintaining parallel current specifications. An ordinary local bug fix does not require a separate ADR file or a formal design review. Do not adopt distributed-system infrastructure merely because a design reference discusses it.
+
+Reference for practice: [System Design Primer](https://github.com/donnemartin/system-design-primer#how-to-approach-a-system-design-interview-question).
+
+## Quality and CI classification
+
+This is the canonical vocabulary for local checks, CI and harness verification. Use the same meanings in all engineering documents.
+
+- PASS: the named check actually ran and succeeded.
+- FAIL: executed checks identified a defect.
+- INFRA_ERROR: confirmed runner allocation, quota, authentication or external platform failure prevented a meaningful test run.
+- CONFIG_ERROR: verified workflow syntax, trigger, configuration or required-permission error prevented execution.
+- NOT_RUN: a check was deliberately skipped or not requested.
+- UNVERIFIED: evidence does not establish a valid result or the reason an attempted run did not start; a zero-step failure by itself is **not** proof of quota exhaustion, test failure, or a runner outage.
+- BLOCKED: a mandatory gate prevents further authorized integration or release.
+
+If a mandatory check cannot run, keep the gate BLOCKED until equivalent authorized evidence is available; record the GitHub run link and exact error if obtainable. A local check is not a remote CI pass.
+
+Local syntax/static tests, unit/regression tests, build, installer behavior, Windows GUI execution, and end-to-end function acceptance are independent evidence. Never report a local check as remote CI success or a Git SHA as runtime validation.
+
+## Change and release control
+
+Use a minimal diff on a suitable branch for higher-risk changes, preflight where feasible, inspect the exact diff, then merge into the designated canonical branch.
+
+For routine integration under verified standing Owner delegation, pin the PR head and reviewed base, confirm scope, repository requirements, all mandatory evidence for that candidate and intended outcome, and any explicit project/PR acceptance. Immediately before merge recheck head, base, approval and relevant protections; use the supported expected-head guard. If the base cannot be safely bound or changes, stop and revalidate the integrated candidate. After a write verify the actual remote integration and resulting tree; ambiguous outcomes require reconciliation before retry. Record the authority/evidence reference and branch disposition or blocker in the existing PR or task record. This contract alone does not authorize or implement auto-merge; do not enable persistent auto-merge settings or bypass mandatory checks. Commit+ref update confirms Git integration only. For deployable binaries, maintain the previous known working artifact and the tested deployment identity.
+
+A branch's protected=false status is a warning but does not fully establish whether other repository rulesets apply. Inspect actual current controls and product-plan limitations before claiming server-side enforcement.
+
+## Documentation lifecycle
+
+Keep current guidance distinct from historical evidence. Reuse existing files and their established locations; the following roles do not require a fixed layout or additional files.
+
+| Document | Responsibility |
+| --- | --- |
+| README | Current functionality, usage, source identity and concise verification/release status |
+| CHANGELOG | Versioned changes and historical context, not a second current-version authority |
+| DEVELOPMENT (or equivalent) | Development, build and verification procedures; link to the current evidence record |
+| AGENTS (or equivalent) | Short agent entry point and canonical policy references |
+| PR/commit or existing validation record | Detailed evidence, candidate SHA, scope, environment, outcomes and remaining gates |
+
+At integration and task finalization, reconcile affected current-state statements with the actual merged source and available evidence. Record the tested candidate, integration identity and any relevant source differences; distinguish owner-supplied logs from directly executed checks. Keep source/build/GUI/installation/release and CI status separate. Mark superseded plans as historical rather than leaving contradictory active instructions. Preserve useful history and project exceptions. Remove or consolidate redundant documents only after checking their references, unique content and authorization.
+
+For documentation-only changes, verify the exact diff and affected local links/paths. Reuse applicable verification evidence under the inspection contract; do not repeat runtime tests, trigger CI manually, bump application versions, or add documentation solely to satisfy a template. Do not claim that written policy enforces itself.
+
+### Document usability and curation
+
+- Start live guidance with its purpose, scope and current applicability. Put the common operation or entry point first; place optional procedures and background after it.
+- Group long documents by user task or technical responsibility. Add a small contents index only when navigation is materially improved; use descriptive headings and meaningful link labels.
+- For each resource or recommendation, state why it belongs and what it is useful for. Keep only decision-relevant material; link to the owning document rather than maintaining a second copy.
+- On an affected document update, check the revised references, obsolete instructions, duplicate entries and consistent terminology. Distinguish current behavior, optional proposals and historical evidence. Preserve historical records; do not turn this into a repository-wide reformatting requirement.
+- Keep screenshots, generated examples and diagrams optional; add them only when text or existing evidence is insufficient. Avoid decorative badges and unverified claims of quality.
+
+Reference for practice: [Awesome curation guidance](https://github.com/sindresorhus/awesome/blob/main/awesome.md) and [Build Your Own X topic index](https://github.com/codecrafters-io/build-your-own-x).
+
+## Naming, relocation and publication
+
+Prefer stable, clear English terms for generic standards. Update references and validations as part of any canonical file rename. Physical repository renaming and public/private visibility changes are independent administrator operations; do not claim them complete when only documents have changed.
+
+Before making a private repository public, audit all reachable Git objects, PR/issue content, attachments and workflows for secrets and personal information. Prefer creating a sanitized new public repository if the original history is not safe to expose.
+
+## Low-cost periodic review
+
+When specifically requested, capture the current Git state, list actionable exceptions and compare with the last verified snapshot. Avoid polling or scheduled CI by default. Recurring monitoring requires an actually configured automation, not a promise from a chat response.

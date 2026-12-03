@@ -1,0 +1,110 @@
+# Development Workflow for Agents and Developers
+
+## Before editing
+
+1. Confirm the request and prohibited scope.
+2. Establish the project's latest accepted branch or working commit, actual environment and known-good behavior.
+3. Determine which shared standards apply and check project-specific exceptions. Do not turn inaccessible or uncertain information into established facts.
+4. Use `git diff --name-only`, recent changes and reproduction steps to identify relevant entry points, modules, UI boundaries, build scripts and tests. Retrieve entire repositories or logs only when necessary.
+5. For recurring defects, unfamiliar core functionality or consequential designs, review a small number of relevant upstream implementations, tests and maintenance practices under [UPSTREAM_REUSE.md](UPSTREAM_REUSE.md) when helpful. Stars alone do not justify adoption. Skip additional research or installation when existing tools suffice.
+
+Follow [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) for work intake, prioritization, follow-up and significant design decisions. A small change can be recorded in an existing PR or commit; a separate Issue or ADR is not mandatory.
+
+## Editing
+
+- For new or changed UI, consult [UI_STANDARD.md](UI_STANDARD.md) while preserving the project's distinct functionality and layout.
+- For requested structural migrations, inspect dependencies among source files, settings, build paths and tests under [MIGRATION.md](MIGRATION.md).
+- Narrow the cause and affected area; prefer the smallest effective diff.
+- Separate UI, core logic, file I/O and shared modules, but do not restructure without a corresponding request.
+- Preserve working behavior, data formats, settings, presets, shortcuts and distribution compatibility.
+- For new features, assess frequent user tasks, duplication, defaults and maintenance costs. Compare bug fixes under equivalent reproduction conditions; measure performance under [PERFORMANCE.md](PERFORMANCE.md).
+- Give external calls deadlines and cancellation paths. Bound retry counts and total duration. If a write outcome is uncertain, inspect the actual result before retrying. Propagate errors and report the failed stage, retained results and next action.
+- When changing save or overwrite behavior, verify relevant failures involving paths, permissions, disk space, locks and interruptions. Consider same-volume temporary writes followed by replacement for single files, and identifiable intermediate states with recovery procedures for multiple files. Never publish failed output as a valid result.
+- Do not automatically deploy changes to shared modules into affected projects.
+- Keep iterative development checks separate from formal build and release. Run does not trigger unrequested builds or repackaging.
+
+## Verification by change impact
+
+| Path | Changes | Default checks | Escalate when |
+|---|---|---|---|
+| Focused development check | Wording, documentation, limited UI style | Relevant file checks and small affected UI/functional tests | Behavior, settings or permissions change, or impact is unclear |
+| Ordinary change verification | Features, state, file handling, Git operations | Changed-function unit tests and relevant regression/contract tests | Public interfaces, shared modules, installation/build or data-loss risk |
+| Formal build and release | Executable replacement, automatic update, release candidate | Required full regression, build, startup/GUI smoke and backup/recovery gates | On failure, stop release and preserve the working version |
+
+- Expand verification when impact is uncertain. Use automated test selection only with trustworthy dependency information; escalate to full regression when omissions are possible.
+- Prefer deterministic, isolated small tests without external network/authentication, real Git pushes or unnecessary processes. Verify real integrations separately with bounded tests.
+- Avoid indiscriminate repetition of full suites, builds, dependency reinstallation and remote reads. Never skip formal release gates to accelerate development checks.
+
+## GitHub Actions and availability (local first)
+
+- **Ordinary edits:** use reproducible checks proportionate to the change. Do not require full Actions and executable builds on every commit. Prefer installed syntax, static, focused unit and regression tools; identify unrun checks.
+- **CI strategy:** separate inexpensive checks from packaging and real-host testing. After checking existing policies and mandatory status checks, restrict heavy Windows executable, Rust/native and multi-Python builds to high-risk PRs, explicit manual runs or release tags. Check whether path filters leave required checks pending.
+- **Avoid duplication:** do not rerun full CI at an unchanged SHA without a changed cause or input. Examine duplicated PR/push runs, matrices, packaging, dependency installation, runner time and cache hits. `concurrency.cancel-in-progress` reduces duplication; it does not replace verification.
+- **CI failure:** apply [CI classification and required gates](REPOSITORY_GOVERNANCE.md#quality-and-ci-classification). Runner ID zero, zero-step runs, quota/billing/runner allocation errors are diagnostic clues, not proof of test failure or quota exhaustion. Investigate before retrying; use available local or isolated checks.
+- **Execution independence:** follow [BUILD.md](BUILD.md) for independent Run, offline build and remote synchronization, preserving the last working executable.
+- **Evidence:** use independent verification evidence under the [CI classification](REPOSITORY_GOVERNANCE.md#quality-and-ci-classification). Reducing CI run counts alone does not establish quality improvement.
+
+## Select verification tools by language and existing setup
+
+- Before adopting tools, inspect existing workflows, tests, build commands, package/lockfiles, linters and accepted release procedure. Do not duplicate checks or dependency installations.
+- **Python:** consider Ruff where static analysis is absent or insufficient. Reuse pytest where already present; add pytest-qt only for necessary PyQt6 automation. Distinguish GUI thread/event-loop checks from actual Windows startup/display.
+- **Python environments:** adopt uv only when compatible with existing environment/lock strategy and beneficial to installation time or reproducibility. Reuse caches matching version, architecture and lockfile; they do not replace verification.
+- **Other languages:** prefer existing Roslyn analyzers, dotnet test and NuGet caches for .NET; cargo fmt, clippy and test where relevant for Rust; existing build systems, CTest and static analyzers for C/C++. Do not impose a single tool across languages.
+- **GitHub Actions:** reuse or improve workflows only in authorized repositories. Separate quick checks from required release regression, build and execution; prevent path filters from omitting critical checks. Verify Windows GUI, installation and icons separately on a real host.
+- **Security and scope:** do not introduce remote CI or source uploads for local-only or Git-upload-prohibited projects. Compare installation, test, build and maintenance costs before and after adopting a tool. Keep the existing approach without evidence of improvement; use [PERFORMANCE.md](PERFORMANCE.md).
+
+## Local development assistants
+
+Check the current AOS, this standard and relevant project guidance; select only needed tools. Do not assume tools installed or verified on another host exist here. Optimize search cost, accuracy and verification stability, not the number of tools.
+
+| Tool | Useful for | Conditions |
+|---|---|---|
+| ripgrep (rg) | File, text and reference searches | Bound paths, extensions and patterns; avoid unnecessary generated files and virtual environments |
+| ast-grep | Structural search and replacement | Use when structure is more useful than text; invoke ast-grep rather than sg, and review diff and impact before replacement |
+| Serena MCP | Symbol/reference analysis and precise edits | Verify actual MCP connection, target project and language-backend symbol/reference calls; connection alone is not analysis success. Fall back to ordinary search if unavailable |
+| Ruff | Python static checks | Reuse existing rules; avoid unrelated formatting or bulk autofixes |
+| uv | Python environment and dependency management | Use only when compatible with existing interpreter, environment and lock strategy; no implicit replacement or dependency update |
+| GitHub CLI (gh) | Authorized repository, change and CI inspection | Verify authentication and access; separate local checks from remote CI |
+
+- Check only the tools and capabilities needed at task start. Version output is not proof of analysis or verification success. Do not mandate common installations or runtime dependencies.
+- Reuse existing tests, builds, CI and caches. Apply this document's verification paths and [BUILD.md](BUILD.md) for release.
+- Do not attach development tools automatically to application startup or persistent background execution. Distinguish runtime startup/CPU/memory from developer-check cost; claim measured gains only.
+- Prefer free local tools; do not introduce paid services, APIs or usage-billed tools without separate approval. Follow [AI_TOOL_ADOPTION.md](AI_TOOL_ADOPTION.md) for AI tools, installation and cost, and [UPSTREAM_REUSE.md](UPSTREAM_REUSE.md) for external technologies and dependencies. Do not add or expand remote CI without checking free usage availability.
+- Keep global Codex settings, MCP credentials, personal absolute paths and local Serena state out of project Git. Commit portable instructions and minimal necessary settings only.
+- Link shared guidance from short project documentation or AGENTS.md instead of duplicating it. Keep actual adoption commands and exceptions project-local. These are selection criteria, not blanket environment changes.
+
+## Agent isolation and context management
+
+- Give agents a clear goal and allowed files. Keep AGENTS.md a short entry point linking technology, exceptions and test commands to project documentation rather than duplicating long rules.
+- Where practical, edit and verify in a separate Git worktree, then review the diff. Worktrees do not isolate OS permissions or GUI focus. Check compatibility, permissions and resource cost of supported VM/sandbox/separate sessions before UI automation alongside user activity.
+- Limit parallelism to independent reading and checks. Avoid concurrent edits to the same files or simultaneous full builds that create conflicts, CPU or memory pressure. Do not expand access to unrelated projects, personal files or accounts.
+- Retain logs, screenshots and profiles in the working environment where possible. Share concise diffs, check results, timings, log locations and decisions in conversation. Hand off long tasks with exact commits, unresolved work and known-good baseline.
+
+## Recurring errors: distinguish reading from verified compliance
+
+- Reading a document is not evidence of applying it. Separate current canonical rules, actual adoption, the user's real screen and historical records. Identify relevant files and verification commands for each task.
+- Keep project-specific documentation; use short AGENTS.md/README entry points linking to relevant policy and checks. Do not assume a hosted chat automatically receives AGENTS.md. Do not duplicate general AOS rules and technology-specific coordinates, versions or calculations across sources.
+- For recurring UI, layout or output defects: reproduce the failure, strengthen the check, compare before/after regression and verify the actual user environment. Do not silently change baseline files to pass or apply historical verification to current work.
+- Distinguish static geometry/link checks from real GUI rendering, dynamic widget size, toggles, generation and publication. A visual workflow editor's group rectangles and node coordinates may pass static checks while titles, expanded panels or connection lines still overlap. If real-host verification is unavailable, report UNVERIFIED and do not mark the result approved.
+- Identify regression baseline files, commits and state. Mark only user-approved layouts as approved. Preserve earlier failure records without treating them as current execution criteria. Keep installation and CI verification costs proportional to project size.
+
+## Documentation and change history
+
+Follow the [documentation lifecycle](REPOSITORY_GOVERNANCE.md#documentation-lifecycle) for ownership, navigation, canonical links, duplication and historical records.
+
+- README.md describes current purpose, features, run/build entry points and constraints. When history grows, move details to CHANGELOG.md and link it; do not require a separate file unnecessarily.
+- Link project-specific verification commands and exceptions to their owning documents. Do not duplicate complete shared rules or old explanations. Prefer current canonical links and applicable scope over stale hardcoded version text.
+- Distinguish adopted guidance from proposals/unexecuted plans, and static checks from Windows GUI/release verification. Moving records does not establish functional change or successful verification.
+- For documentation-only commits, omit heavy packaging when safe; retain mandatory checks for actual source/build changes and formal release. Check CI path-filter effects on required statuses and PR integration.
+
+## Verification and delivery
+
+- Prefer relevant syntax/static/unit/regression checks for development; perform required full build/runtime gates for formal release.
+- Never describe unrun verification as complete.
+- Report changed Git files, differences, actual checks, unverified items and separate development/release decisions. Measure recurring delays by stage and address bottlenecks first.
+- Verify protection of the last working version and rollback availability.
+- When an artifact is requested, deliver the actual file or commit, not merely an explanation.
+
+## Change control
+
+For multi-application migrations, maintain independent branches, verification and adoption decisions per application. Registering shared standards does not authorize automatic changes to existing applications. Shared-standard versions are independent of application versions. Applying a standard to existing projects requires user direction and project-specific verification.

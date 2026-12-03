@@ -1,0 +1,21 @@
+# Specification Change Summary
+
+The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This summary describes rule evolution, not public releases, runtime deployment or host enforcement.
+
+| Version | Main change |
+| --- | --- |
+| 0.9.0 | Explicit canonical component paths and verified source handoff |
+| 0.8.0 | Optional external adapters and MCP trust boundaries |
+| 0.7.0 | Bounded standing delegation and request-bound authority |
+| 0.6.0 | Outcome-specific verification and branch finalization |
+| 0.5.1 | More concise normative wording |
+| 0.5.0 | Consolidated overlapping rules; retired identifiers preserved |
+| 0.4.0 | Environment-aware optional tool routing and bounded fallback |
+| 0.3.0 | Selective review of upstream engineering practices |
+| 0.2.0 | Readable version metadata and structural validation |
+| 0.1.0 | Linked rule categories and readable Markdown |
+| 0.0.3 | Retired-ID integrity and canonical verification |
+| 0.0.2 | Version and delivery evidence |
+| 0.0.1 | Initial operating rules and private-context separation |
+
+The retirement register preserves the normative identifier history. Historical operational receipts, private issue references and candidate commit details are not part of this reader-facing summary.
