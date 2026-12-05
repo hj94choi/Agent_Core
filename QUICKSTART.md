@@ -1,6 +1,6 @@
 # Quick Start
 
-Choose the level of adoption your environment supports. Do not install an execution runtime merely to adopt the operating rules.
+Choose the level of adoption your environment supports. The [architecture overview](README.md#architecture) and [implementation architecture](Harness/ARCHITECTURE.md) distinguish the operating rules, library proposals and checks, optional reviewed-command delivery, and independently granted bounded runtime. Do not install an execution runtime merely to adopt the operating rules.
 
 ## 1. Adopt the operating rules
 

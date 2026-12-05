@@ -113,11 +113,16 @@ Keep current guidance distinct from historical evidence. Reuse existing files an
 
 | Document | Responsibility |
 | --- | --- |
-| README | Current functionality, usage, source identity and concise verification/release status |
+| README | Current functionality, usage, source identity and concise verification/release status; overview of material component relationships when present |
+| ARCHITECTURE (or equivalent, when useful) | Current logical components, actual entry points, boundaries, information flows and verification/recovery responsibilities |
 | CHANGELOG | Versioned changes and historical context, not a second current-version authority |
 | DEVELOPMENT (or equivalent) | Development, build and verification procedures; link to the current evidence record |
 | AGENTS (or equivalent) | Short agent entry point and canonical policy references |
 | PR/commit or existing validation record | Detailed evidence, candidate SHA, scope, environment, outcomes and remaining gates |
+
+At change planning, identify whether component boundaries, responsibility, dependency direction, entry points, data or control flows, authority, state/ownership, evidence/recovery, deployment layout or public capability claims change. Review the affected live documentation against the verified baseline and proposed design. Internal fixes, refactors and test-only changes that do not alter these contracts do not require a diagram edit.
+
+In the same candidate as an implemented architectural change, update affected diagrams, module mappings, usage and verification claims, or record an evidence-backed reviewed-unchanged disposition for each unaffected view. Do not describe an unimplemented proposal as current behavior. Before integration or publication, compare the exact baseline and candidate (including relevant document identities), review the affected views and actual implementation, and require the applicable document consistency evidence in the existing task/merge verification record. A missing or stale required review blocks that candidate; do not defer an actual mismatch until after merge. A touched file alone does not prove semantic consistency. Use the existing inspection and mandatory-evidence mechanisms; no separate issue, ADR, manifest, CI job or runtime replay is required solely for this review.
 
 At integration and task finalization, reconcile affected current-state statements with the actual merged source and available evidence. Record the tested candidate, integration identity and any relevant source differences; distinguish owner-supplied logs from directly executed checks. Keep source/build/GUI/installation/release and CI status separate. Mark superseded plans as historical rather than leaving contradictory active instructions. Preserve useful history and project exceptions. Remove or consolidate redundant documents only after checking their references, unique content and authorization.
 

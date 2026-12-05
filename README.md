@@ -10,25 +10,19 @@ Agent Core separates three concerns that are often mixed together: what an agent
 
 ```mermaid
 flowchart TD
-    T[Task and independently authorized scope]
-    S[Specification: authority and operating rules]
-    E[Engineering Standards: relevant guidance]
-    H[Harness: planning and evidence checks]
-    A[Trusted host or operator]
-    R[Optional bounded runtime]
-    V[Observed outcome and evidence]
-    T --> S
-    T --> E
-    S --> A
-    E --> A
-    H --> A
-    A -->|Optional, independently granted| R
+    T[Task and independently authorized scope] --> C[Context and source resolution]
+    S[Specification: operating rules] --> C
+    E[Engineering Standards: engineering contracts] --> C
+    C --> P[Harness: planning, ownership and reviewed delivery]
+    P -->|Proposals and checks| H[Trusted host or operator]
+    H -->|Independent run grant| R[Optional bounded runtime: run and recovery]
+    H -->|Other authorized work| V[Observed outcome and evidence]
     R --> V
-    A --> V
-    V -->|Supplied observations| H
+    V --> F[Harness: evidence, outcome and recurrence review]
+    F -->|Next-step proposal| P
 ```
 
-The diagram shows responsibilities and information flow, not automatic orchestration. Authority remains with the trusted host or operator. See the [implementation architecture](Harness/ARCHITECTURE.md) for the current module-level responsibilities and recovery path.
+This is the current logical component and information-flow view, not a deployment diagram or an automatically executed pipeline. Consumers may adopt the rules alone, use the library, or integrate the optional bounded runtime. Authority, dispatch and independent settlement remain with the trusted host or operator. The [implementation architecture](Harness/ARCHITECTURE.md) expands the planning, exact reviewed-command, local coordination and recovery boundaries; the [runtime guide](Harness/portable_runtime/README.md) defines actual entry points.
 
 | Component | Role |
 | --- | --- |
