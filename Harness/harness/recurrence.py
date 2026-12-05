@@ -200,18 +200,36 @@ def evaluate(required, evidence):
     return tuple(results)
 
 
+def _unique_fields(pairs):
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError('duplicate review field')
+    return value
+
+
 def main():
-    """Read bounded evidence; default emits reasons, explicit mode gates exact delivery."""
+    """Deliver only the exact independently pinned, reviewed UTF-8 envelope.
+
+    The trusted controller must obtain the current review digest separately from
+    the draft producer. The digest binds bytes, not authority, freshness or UI
+    behavior. This entry point never executes the artifact.
+    """
     args = sys.argv[1:]
-    if args not in ([], ['--deliver-reviewed']):
+    deliver = bool(args) and args[0] == '--deliver-reviewed'
+    if deliver and (len(args) != 3 or args[1] != '--review-sha256' or not digest(args[2], 64)):
+        print(json.dumps({'gate': 'BLOCKED', 'reason': 'REVIEW_IDENTITY_REQUIRED'}))
+        return 2
+    if args and not deliver:
         print(json.dumps({'gate': 'BLOCKED', 'reason': 'INVALID_ARGUMENTS'}))
         return 2
-    deliver = bool(args)
     try:
-        raw = sys.stdin.read(262145)
-        if len(raw) > 262144:
+        raw = sys.stdin.buffer.read(262145)
+        if not 0 < len(raw) <= 262144:
             raise ValueError('input limit')
-        data = json.loads(raw)
+        if deliver and hashlib.sha256(raw).hexdigest() != args[2]:
+            print(json.dumps({'gate': 'BLOCKED', 'reason': 'REVIEW_IDENTITY_MISMATCH'}))
+            return 1
+        data = json.loads(raw.decode('utf-8'), object_pairs_hook=_unique_fields)
         if not isinstance(data, dict):
             raise ValueError('invalid envelope')
         results = evaluate(data.get('required'), data.get('evidence'))

@@ -42,7 +42,7 @@ The example uses synthetic SHA and evidence values. The VERIFIED disposition is 
 
 The read-only portable planner accepts explicit current host/token observations. `require_selected_scope` checks an exact selected task against a fresh snapshot before trusted execution; it is not a grant. Use the bounded Runtime for eligible local execution and recovery. The feedback reader takes an independently authorized GET callback; it returns a plan, not execution authority.
 
-For an exact reviewed single command artifact, `python -B -m harness.recurrence --deliver-reviewed` emits the command only when every required supplied observation matches its contract and artifact. It neither executes nor authenticates the review or enforces hosted-chat output.
+For an exact reviewed single command artifact, `python -B -m harness.recurrence --deliver-reviewed --review-sha256 <digest>` emits the command only when the exact UTF-8 stdin envelope matches a digest obtained independently by the trusted controller and every required supplied observation matches its contract and artifact. The controller must obtain the current approved review digest separately from the draft producer; computing it from an unreviewed draft is not independent review. Unpinned delivery and duplicate JSON fields are rejected. The default diagnostic mode still emits findings without delivering commands. This interface does not execute the command, authenticate authority or freshness, or enforce hosted-chat output.
 
 ## Verify locally
 

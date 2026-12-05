@@ -175,26 +175,58 @@ class CommandDeliveryTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         data = self.fixture()
         envelope = {'required': ['command_delivery'], 'evidence': {'command_delivery': data}}
-        def invoke(envelope, *args):
+        def encode(value):
+            return json.dumps(value).encode('utf-8')
+
+        def invoke(raw, *args):
             return subprocess.run([sys.executable, '-B', '-m', 'harness.recurrence', *args], cwd=root,
-                                  input=json.dumps(envelope).encode(), capture_output=True, timeout=10)
-        ok = invoke(envelope, '--deliver-reviewed')
-        self.assertEqual(ok.returncode, 0, ok.stderr)
-        self.assertEqual(ok.stdout, data['draft'].encode())
-        default = invoke(envelope)
+                                  input=raw, capture_output=True, timeout=10)
+
+        def deliver(value, pinned=None):
+            raw = encode(value)
+            return invoke(raw, '--deliver-reviewed', '--review-sha256',
+                          pinned if pinned is not None else hashlib.sha256(raw).hexdigest())
+
+        raw = encode(envelope)
+        reviewed = hashlib.sha256(raw).hexdigest()
+        # Independent process re-entry must emit the same exact reviewed action.
+        for _ in range(2):
+            ok = deliver(envelope, reviewed)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            self.assertEqual(ok.stdout, data['draft'].encode())
+        default = invoke(raw)
         self.assertEqual(default.returncode, 0)
         self.assertEqual(json.loads(default.stdout)['gate'], 'PASS')
         self.assertNotIn(b'Get-Date', default.stdout)
+        unpinned = invoke(raw, '--deliver-reviewed')
+        self.assertEqual(unpinned.returncode, 2)
+        self.assertEqual(json.loads(unpinned.stdout)['reason'], 'REVIEW_IDENTITY_REQUIRED')
+        self.assertNotIn(b'Get-Date', unpinned.stdout)
+        # A new self-consistent command and review cannot replace the pinned
+        # decision on a follow-up without an independently approved new digest.
+        revised = dict(envelope, evidence={'command_delivery': self.fixture('Get-Location')})
+        altered = deliver(revised, reviewed)
+        self.assertEqual(altered.returncode, 1)
+        self.assertEqual(json.loads(altered.stdout)['reason'], 'REVIEW_IDENTITY_MISMATCH')
+        self.assertNotIn(b'Get-Location', altered.stdout)
+        # Exact bytes, not a parse/re-serialization, define the independent review.
+        changed = invoke(raw + b' ', '--deliver-reviewed', '--review-sha256', reviewed)
+        self.assertEqual(changed.returncode, 1)
+        self.assertEqual(json.loads(changed.stdout)['reason'], 'REVIEW_IDENTITY_MISMATCH')
+        duplicate = b'{"required":[],"required":["command_delivery"],"evidence":' + encode(envelope['evidence']) + b'}'
+        invalid = invoke(duplicate, '--deliver-reviewed', '--review-sha256', hashlib.sha256(duplicate).hexdigest())
+        self.assertEqual(invalid.returncode, 2)
+        self.assertEqual(json.loads(invalid.stdout)['reason'], 'INVALID_INPUT')
         bad = dict(data, observed={})
-        blocked = invoke(dict(envelope, evidence={'command_delivery': bad}), '--deliver-reviewed')
+        blocked = deliver(dict(envelope, evidence={'command_delivery': bad}))
         self.assertEqual(blocked.returncode, 1)
         self.assertEqual(json.loads(blocked.stdout)['gate'], 'BLOCKED')
         self.assertNotIn(b'Get-Date', blocked.stdout)
-        missing = invoke({'required': ['response'], 'evidence': {'response': {'expected_prefix': 'x', 'actual_prefix': 'x'}}}, '--deliver-reviewed')
+        missing = deliver({'required': ['response'], 'evidence': {'response': {'expected_prefix': 'x', 'actual_prefix': 'x'}}})
         self.assertNotEqual(missing.returncode, 0)
         self.assertEqual(json.loads(missing.stdout)['gate'], 'BLOCKED')
-        other_failure = invoke({'required': ['command_delivery', 'response'], 'evidence': {
-            'command_delivery': data, 'response': {'expected_prefix': 'x', 'actual_prefix': 'y'}}}, '--deliver-reviewed')
+        other_failure = deliver({'required': ['command_delivery', 'response'], 'evidence': {
+            'command_delivery': data, 'response': {'expected_prefix': 'x', 'actual_prefix': 'y'}}})
         self.assertEqual(other_failure.returncode, 1)
         self.assertNotIn(b'Get-Date', other_failure.stdout)
 
