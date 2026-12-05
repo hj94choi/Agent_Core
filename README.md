@@ -28,7 +28,7 @@ flowchart TD
     V -->|Supplied observations| H
 ```
 
-The diagram shows responsibilities and information flow, not automatic orchestration. Authority remains with the trusted host or operator.
+The diagram shows responsibilities and information flow, not automatic orchestration. Authority remains with the trusted host or operator. See the [implementation architecture](Harness/ARCHITECTURE.md) for the current module-level responsibilities and recovery path.
 
 | Component | Role |
 | --- | --- |

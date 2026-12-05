@@ -106,3 +106,14 @@ class PortableContextTests(unittest.TestCase):
                 discover(profile, 'code', target='RestrictedProject', allowed_sources=scope)
         with self.assertRaises(ValueError):
             discover(replace(self.profile, projects=(('-Demo', ('README.md',)),)), 'explain', allowed_sources=self.scope)
+
+    def test_explicit_context_hooks_reuse_exact_scope(self):
+        from context_plan import dispatch
+        expected = discover(self.profile, 'ui', target='Demo', allowed_sources=self.scope)
+        for event in ('PreTask', 'OnContextGap'):
+            result = dispatch(event, self.profile, 'ui', target='Demo', allowed_sources=self.scope)
+            self.assertEqual((result.event, result.sources), (event, expected))
+            with self.assertRaisesRegex(ValueError, 'required source outside file scope'):
+                dispatch(event, self.profile, 'ui', target='Demo', allowed_sources=self.scope[1:])
+        with self.assertRaisesRegex(ValueError, 'unsupported hook'):
+            dispatch('PreExecute', self.profile, 'ui', target='Demo', allowed_sources=self.scope)

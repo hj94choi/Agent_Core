@@ -2,16 +2,18 @@
 
 A limited Python standard-library implementation of policy, planning and verification primitives. It is intended for integration by a trusted host, not for unattended execution as a standalone agent.
 
+See [implementation architecture](ARCHITECTURE.md) for the logical roles, actual modules and execution boundaries.
+
 ## Included components
 
 | Area | Modules | Function |
 | --- | --- | --- |
 | Policy | `policy` | Lexical target/path checks and request-bound metadata decisions; mutation disabled |
 | Context | `context` | Select applicable AOS rules from supplied, digest-matched text |
-| Planning | `orchestration`, `ownership` | Dependencies, continuation and ownership proposals; no scheduler or atomic publisher |
-| Verification | `validation`, `outcome` | Match evidence requirements, scope, source and result metadata |
+| Planning | `orchestration`, `ownership` | Dependencies, continuation, fresh host eligibility, ownership proposals and scoped feedback/checkpoints; no scheduler or atomic publisher |
+| Verification | `validation`, `outcome` | Match evidence requirements, scope, source and result metadata; evidence retention classifications (not deletion authority) |
 | Workflow | `workflow` | Simulated state transitions and explicit local checkpoint handling |
-| Reporting | `response_prefix`, `recurrence`, `trace`, `feedback` | Check supplied response identity, classify observed recurrence and record bounded metadata |
+| Reporting | `response_prefix`, `recurrence`, `trace`, `feedback` | Check supplied response identity and exact reviewed command artifacts; classify observed recurrence and record bounded metadata |
 | Routing | `routing`, `tool_routing` | Select from caller-observed eligible options; no tool or model invocation |
 
 The [shared Harness contract](../Engineering_Standards/AGENT_HARNESS.md) describes additional target-runtime responsibilities. It is a design contract, not a list of implemented features.
@@ -37,6 +39,10 @@ print(continue_work(tasks, observations).task_id)
 ```
 
 The example uses synthetic SHA and evidence values. The VERIFIED disposition is a supplied observation, not an executed or authenticated verification. The direct `orchestration` API also accepts caller-observed `capabilities` and explicitly reconciled `untouched` task IDs; missing records are not retry permission. The ownership planner and claim proposal accept the same optional `stop`, `capabilities` and `untouched` inputs. Existing unscoped callers remain compatible. Before publishing a proposal, the trusted caller must re-observe the current stop condition, capabilities, untouched work, authority and ledger identity; these APIs neither authenticate observations nor dispatch work.
+
+The read-only portable planner accepts explicit current host/token observations. `require_selected_scope` checks an exact selected task against a fresh snapshot before trusted execution; it is not a grant. Use the bounded Runtime for eligible local execution and recovery. The feedback reader takes an independently authorized GET callback; it returns a plan, not execution authority.
+
+For an exact reviewed single command artifact, `python -B -m harness.recurrence --deliver-reviewed` emits the command only when every required supplied observation matches its contract and artifact. It neither executes nor authenticates the review or enforces hosted-chat output.
 
 ## Verify locally
 

@@ -1,4 +1,5 @@
 import hashlib
+import json
 import unittest
 from harness.recurrence import evaluate
 
@@ -95,6 +96,107 @@ class RecurrenceTests(unittest.TestCase):
         for required in ([], ['unknown'], ['runtime', 'runtime']):
             with self.assertRaises(ValueError):
                 evaluate(required, {})
+
+class CommandDeliveryTests(unittest.TestCase):
+    """Synthetic delivery fixtures; no PowerShell execution or hosted interception."""
+
+    def fixture(self, command='Get-Date', required=None):
+        contract = {'context_line': 'Host: fixture | Shell: PowerShell 5.1/7 | Privilege: NORMAL',
+                    'language': 'powershell', 'source_ref': 'fixture:approved-policy',
+                    'required': required or {'shell': 'fixture:compatibility', 'privilege': 'fixture:review'}}
+        draft = f"{contract['context_line']}\n```{contract['language']}\n{command}\n```\n"
+        identity = hashlib.sha256(draft.encode()).hexdigest()
+        contract_identity = hashlib.sha256(json.dumps(contract, ensure_ascii=True, sort_keys=True,
+                                                       separators=(',', ':')).encode('ascii')).hexdigest()
+        return {'draft': draft, 'command': command, 'contract': contract,
+                'observed': {key: {'status': 'PASS', 'evidence_ref': value, 'artifact_sha256': identity,
+                                   'contract_sha256': contract_identity}
+                             for key, value in contract['required'].items()}}
+
+    def check(self, data, expected):
+        self.assertEqual(evaluate(['command_delivery'], {'command_delivery': data})[0].status, expected)
+
+    def test_metadata_must_be_immediately_before_exact_command(self):
+        data = self.fixture()
+        self.check(data, 'PASS')
+        for draft in ('```powershell\nGet-Date\n```\n', data['draft'].replace(' | Privilege: NORMAL', ''),
+                      data['draft'].replace('PowerShell 5.1/7', 'PowerShell'),
+                      data['draft'].replace('\n```powershell', '\n\n```powershell'),
+                      data['draft'] + '```powershell\nGet-Date\n```\n'):
+            with self.subTest(draft=draft):
+                self.check(dict(data, draft=draft), 'FAIL')
+
+    def test_long_command_requires_behavior_evidence_not_keyword(self):
+        required = {key: 'fixture:' + key for key in ('shell', 'privilege', 'live_refresh', 'counts',
+                    'elapsed_eta', 'terminal_cleanup', 'independent_log', 'exit_status')}
+        # This is a synthetic analogue of the reported omissions, not the original command.
+        data = self.fixture('Write-Progress -Activity "Start"\n& child.exe', required)
+        for key in ('live_refresh', 'counts', 'elapsed_eta', 'terminal_cleanup', 'independent_log', 'exit_status'):
+            with self.subTest(check=key):
+                missing = dict(data['observed']); missing.pop(key)
+                self.check(dict(data, observed=missing), 'UNVERIFIED')
+                failed = dict(data['observed']); failed[key] = dict(failed[key], status='FAIL')
+                self.check(dict(data, observed=failed), 'FAIL')
+        # A reviewer-provided PASS for a known-bad command is not proof of behavior.
+        # The gate can verify binding/completeness only, not authenticate a reviewer.
+
+    def test_changed_artifact_cannot_reuse_old_observations(self):
+        old = self.fixture()
+        new = self.fixture('Get-Location')
+        self.check(dict(new, observed=old['observed']), 'UNVERIFIED')
+        self.check(dict(old, command='Get-Location'), 'FAIL')
+        observed = dict(old['observed']); observed['shell'] = dict(observed['shell'], evidence_ref='fixture:other')
+        self.check(dict(old, observed=observed), 'UNVERIFIED')
+        self.check(dict(old, contract=dict(old['contract'], source_ref='fixture:new-policy')), 'UNVERIFIED')
+        self.check(dict(old, contract=dict(old['contract'], required={'shell': 'fixture:compatibility'}),
+                        observed={'shell': old['observed']['shell']}), 'UNVERIFIED')
+
+    def test_known_failure_not_hidden_by_missing_check(self):
+        data = self.fixture()
+        observed = {'privilege': dict(data['observed']['privilege'], status='FAIL')}
+        self.check(dict(data, observed=observed), 'FAIL')
+
+    def test_malformed_or_incomplete_contract_cannot_pass(self):
+        data = self.fixture()
+        for contract in ({}, dict(data['contract'], required={}), dict(data['contract'], context_line=''),
+                         dict(data['contract'], source_ref=''), dict(data['contract'], language='powershell\n```')):
+            with self.subTest(contract=contract):
+                self.check(dict(data, contract=contract), 'UNVERIFIED')
+        for command in ('', 'Get-Date\n```\n```powershell\nGet-Location', '\x00', 'Get-Date\r\n'):
+            with self.subTest(command=command):
+                self.check(dict(data, command=command), 'UNVERIFIED')
+        observed = dict(data['observed'], undeclared=data['observed']['shell'])
+        self.check(dict(data, observed=observed), 'UNVERIFIED')
+
+    def test_controlled_cli_delivers_only_reviewed_exact_artifact(self):
+        import subprocess
+        import sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        data = self.fixture()
+        envelope = {'required': ['command_delivery'], 'evidence': {'command_delivery': data}}
+        def invoke(envelope, *args):
+            return subprocess.run([sys.executable, '-B', '-m', 'harness.recurrence', *args], cwd=root,
+                                  input=json.dumps(envelope).encode(), capture_output=True, timeout=10)
+        ok = invoke(envelope, '--deliver-reviewed')
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertEqual(ok.stdout, data['draft'].encode())
+        default = invoke(envelope)
+        self.assertEqual(default.returncode, 0)
+        self.assertEqual(json.loads(default.stdout)['gate'], 'PASS')
+        self.assertNotIn(b'Get-Date', default.stdout)
+        bad = dict(data, observed={})
+        blocked = invoke(dict(envelope, evidence={'command_delivery': bad}), '--deliver-reviewed')
+        self.assertEqual(blocked.returncode, 1)
+        self.assertEqual(json.loads(blocked.stdout)['gate'], 'BLOCKED')
+        self.assertNotIn(b'Get-Date', blocked.stdout)
+        missing = invoke({'required': ['response'], 'evidence': {'response': {'expected_prefix': 'x', 'actual_prefix': 'x'}}}, '--deliver-reviewed')
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertEqual(json.loads(missing.stdout)['gate'], 'BLOCKED')
+        other_failure = invoke({'required': ['command_delivery', 'response'], 'evidence': {
+            'command_delivery': data, 'response': {'expected_prefix': 'x', 'actual_prefix': 'y'}}}, '--deliver-reviewed')
+        self.assertEqual(other_failure.returncode, 1)
+        self.assertNotIn(b'Get-Date', other_failure.stdout)
 
 
 if __name__ == '__main__':

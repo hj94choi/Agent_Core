@@ -53,6 +53,39 @@ A possible compact starting point (logical pixels; adjust to actual fonts, platf
 
 Use system fonts and suitable language fallbacks. Determine minimum size, scrolling and panel collapse from actual content, font metrics, DPI and available display area. Avoid excessive animation, borders, shadows and decoration. A theme is supported only when implemented and verified.
 
+## Custom title bars
+
+Use native window controls unless a custom header is explicitly chosen. Integrate a custom title bar with the outer window: no detached panel margin, border or rounded lower corners; follow the real outer shape at the upper corners. Put the app icon and title on the left and necessary window controls on the right. Keep pointer hover/press effects restrained, avoid persistent decorative mouse-focus borders, and retain visible keyboard focus. Preserve moving, resizing, minimizing, maximizing/restoring, closing and supported native Snap behavior. Do not silently substitute a native title bar for an approved custom-header requirement. Verify actual window controls, DPI, accessibility and appearance on supported Windows hosts separately from source or simulated GUI checks.
+
+## Appearance modes and shared dark reference tokens
+
+For new or approved redesigns of applicable desktop management interfaces, provide System (Auto), Light and Dark in the general appearance settings when supported. Default to System for an unset preference on supported platforms and retain existing explicit choices. Use platform theme-change notifications; manual choices must not be overwritten by OS changes. Use shared semantic tokens across existing/new/hidden windows, dialogs, headers, icons and text without polling or unnecessary reconstruction. Do not claim unsupported or unverified modes. Document a suitable fallback.
+
+| Role | Dark reference |
+| --- | --- |
+| Window | `#111318` |
+| Navigation | `#16181D` |
+| Surface / card | `#1A1D25` |
+| Input / content | `#15171D` |
+| Header / menu | `#20232D` |
+| Footer | `#16181F` |
+| Border | `#2C303B` |
+| Control | `#242833` |
+| Control border | `#363B49` |
+| Primary action | `#555FC0` |
+| Primary hover | `#626CCC` |
+| Navigation selected | `#292D3B` |
+| Row selection | `#36466F` |
+| Main text | `#E5E7EF` |
+| Heading | `#F0F1F5` |
+| Secondary text | `#AEB6C8` |
+| Muted text | `#A0A7B7` |
+| Focus / icon | `#A3AAFF` |
+| Active tab underline | `#929CFF` |
+| Disabled text | `#8B90A0` |
+
+Use the dark tokens as the shared reference for applicable workspaces; approved project-specific layouts and accessibility needs may differ. Do not rely on red/green alone to distinguish states. With preview/Save/Cancel settings, preview immediately, persist on Save and restore the saved selection on Cancel/Close. Clearly distinguish immediate-save designs. Include appearance in full settings transfer, separate from data-only export. Check startup/restart, both OS theme transitions, manual selection, existing and invalid settings, save/cancel when applicable, multiple windows and contrast. No framework change or shared runtime dependency is implied.
+
 ## Interaction and accessibility
 
 Use consistent names for equivalent actions, short predictive verbs, accessible focus and disabled-state reasons. Distinguish preview, execute, cancel and destructive actions. Preserve full paths through editing, copying, tooltips, resizing or appropriate scrolling. Support relevant keyboard and mouse operations, including selection, sorting, filtering, refresh and drag-and-drop.

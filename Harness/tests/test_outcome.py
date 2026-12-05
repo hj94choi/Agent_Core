@@ -1,7 +1,12 @@
 import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
 import unittest
 
-from harness.outcome import PROFILES, assess_outcome, outcome_requirements
+from harness.outcome import PROFILES, assess_outcome, outcome_requirements, plan_evidence_disposition
 from harness.policy import Request
 
 
@@ -174,11 +179,107 @@ class OutcomeTests(unittest.TestCase):
         row['disposition'] = 'UNVERIFIED'
         self.assertEqual(assess_outcome(plan, report).status, 'BLOCKED')
 
+    def test_branch_finalization_cli_rejects_retention_for_different_tip(self):
+        plan, report = self.branch_fixture()
+        source = Path(__file__).resolve().parents[1]
+        env = dict(os.environ, PYTHONPATH=str(source))
+        for tip, expected_exit, expected_reason in (
+                (plan['branch_tip_sha'], 0, 'SUPPLIED_REQUIRED_EVIDENCE_MATCHES'),
+                ('f'*40, 1, 'UNVERIFIED_BRANCH_RETENTION')):
+            with self.subTest(tip=tip):
+                report['stages'][1].update(disposition='RETAINED', remote_absent=False,
+                                           observed_tip_sha=tip, retention_reason='observed retained',
+                                           next_action='reconcile')
+                result = subprocess.run(
+                    [sys.executable, '-B', '-m', 'harness.outcome'],
+                    input=json.dumps(dict(plan=plan, report=report)), text=True,
+                    capture_output=True, env=env, timeout=10, check=False)
+                self.assertEqual(result.returncode, expected_exit, result.stderr or result.stdout)
+                evidence = json.loads(result.stdout)
+                self.assertEqual(evidence['reason'], expected_reason)
+                self.assertEqual(evidence['scope'], 'SUPPLIED_OUTCOME_EVIDENCE_ONLY')
+
     def test_branch_finalization_binds_branch_and_tip(self):
         plan, report = self.branch_fixture()
         for branch in ('main', 'release/v1.0.0', 'feature/../x', 'fix/other'):
             self.assertEqual(assess_outcome(dict(plan, branch=branch), report).status, 'BLOCKED')
         self.assertEqual(assess_outcome(dict(plan, branch_tip_sha='f'*40), report).status, 'BLOCKED')
+
+
+class EvidenceDispositionTests(unittest.TestCase):
+    def fixture(self):
+        identity = dict(evidence_ref='receipt-1', storage_ref='local:object-1', sha256='a'*64,
+                        source_sha='b'*40, attempt_id='attempt-1', host_id='host-1')
+        plan = dict(identity=identity)
+        observation = dict(identity=identity.copy(), identity_current=True, scope_allowed=True,
+                           owned=True, references_checked=True, retention_reviewed=True,
+                           review_ref='review-1', cleanup_reason='temporary', recovery_required=False,
+                           active_claim=False, legal_or_security_hold=False, required_for_acceptance=False,
+                           required_for_recovery=False, live_reference=False, unique_required_content=False)
+        return plan, observation
+
+    def test_local_only_candidate_without_external_storage(self):
+        plan, observed = self.fixture()
+        self.assertEqual(plan_evidence_disposition(plan, observed)['disposition'], 'CLEANUP_CANDIDATE')
+
+    def test_active_reference_hold_and_required_evidence_keep(self):
+        plan, observed = self.fixture()
+        for key in ('active_claim', 'legal_or_security_hold', 'required_for_acceptance',
+                    'required_for_recovery', 'live_reference', 'unique_required_content'):
+            with self.subTest(key=key):
+                self.assertEqual(plan_evidence_disposition(plan, dict(observed, **{key: True}))['disposition'], 'KEEP')
+
+    def test_unknown_observations_retain(self):
+        plan, observed = self.fixture()
+        for key in ('owned', 'references_checked', 'retention_reviewed', 'review_ref', 'active_claim',
+                    'legal_or_security_hold', 'required_for_acceptance', 'required_for_recovery',
+                    'live_reference', 'unique_required_content', 'scope_allowed', 'identity_current'):
+            missing = dict(observed)
+            del missing[key]
+            self.assertEqual(plan_evidence_disposition(plan, missing)['disposition'], 'RETAIN', key)
+
+    def test_denied_scope_blocks(self):
+        plan, observed = self.fixture()
+        self.assertEqual(plan_evidence_disposition(plan, dict(observed, scope_allowed=False))['disposition'], 'BLOCKED')
+
+    def test_changed_identity_and_other_attempt_retain(self):
+        plan, observed = self.fixture()
+        for key, value in (('storage_ref', 'other'), ('sha256', 'b'*64), ('source_sha', 'c'*40),
+                           ('attempt_id', 'other'), ('host_id', 'other'), ('evidence_ref', 'other')):
+            changed = dict(observed, identity=dict(observed['identity'], **{key: value}))
+            self.assertEqual(plan_evidence_disposition(plan, changed)['disposition'], 'RETAIN', key)
+        self.assertEqual(plan_evidence_disposition(plan, dict(observed, identity_current=False))['disposition'], 'RETAIN')
+
+    def test_duplicate_requires_distinct_accessible_verified_original(self):
+        plan, observed = self.fixture()
+        observed['cleanup_reason'] = 'redundant'
+        self.assertEqual(plan_evidence_disposition(plan, observed)['disposition'], 'RETAIN')
+        other = dict(observed['identity'], storage_ref='other:object-2')
+        replacement = dict(identity=other, readback_verified=True, retained=True, accessible=True, readback_ref='readback-1')
+        observed['replacement'] = replacement
+        self.assertEqual(plan_evidence_disposition(plan, observed)['disposition'], 'CLEANUP_CANDIDATE')
+        for key in ('readback_verified', 'retained', 'accessible', 'readback_ref'):
+            altered = dict(observed, replacement=dict(replacement, **{key: None}))
+            self.assertEqual(plan_evidence_disposition(plan, altered)['disposition'], 'RETAIN', key)
+        for key, value in (('storage_ref', observed['identity']['storage_ref']), ('sha256', 'c'*64), ('attempt_id', 'other')):
+            altered = dict(observed, replacement=dict(replacement, identity=dict(other, **{key: value})))
+            self.assertEqual(plan_evidence_disposition(plan, altered)['disposition'], 'RETAIN', key)
+
+    def test_recovery_policy_and_purpose_required(self):
+        plan, observed = self.fixture()
+        for reason in ('old', None, 'complete'):
+            self.assertEqual(plan_evidence_disposition(plan, dict(observed, cleanup_reason=reason))['disposition'], 'RETAIN')
+        self.assertEqual(plan_evidence_disposition(plan, dict(observed, recovery_required=None))['disposition'], 'RETAIN')
+        observed['recovery_required'] = True
+        self.assertEqual(plan_evidence_disposition(plan, observed)['disposition'], 'RETAIN')
+        observed.update(recovery_verified=True, recovery_ref='restore-1')
+        self.assertEqual(plan_evidence_disposition(plan, observed)['disposition'], 'CLEANUP_CANDIDATE')
+
+    def test_candidate_is_not_removal_or_authority(self):
+        plan, observed = self.fixture()
+        result = plan_evidence_disposition(plan, dict(observed, authorized=True, deleted=True))
+        self.assertEqual(result, dict(disposition='CLEANUP_CANDIDATE', reason='RETENTION_REVIEW_MATCHES',
+                                      scope='SUPPLIED_RETENTION_METADATA_ONLY'))
 
 
 if __name__ == '__main__':

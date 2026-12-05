@@ -403,3 +403,314 @@ class HostEntryTests(unittest.TestCase):
         del previous['policy_sha256']
         expected = hashlib.sha256(json.dumps(previous, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         self.assertEqual(_identity(plan), expected)
+
+
+class FeedbackHostTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from types import SimpleNamespace
+        from harness.ownership import Ledger, identity
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.host = Host.__new__(Host)
+        self.host.root = Path(self.temp.name)
+        self.host.config = {'host_id': 'host'}
+        self.host.config_digest = digest(self.host.config)
+        (self.host.root / 'host.json').write_text(json.dumps(self.host.config), encoding='utf-8')
+        self.request = dict(context=dict(repository='example/Private', repository_id=11,
+                            issue_number=1, issue_id=22, target_repository='example/Demo',
+                            target_repository_id=33, target_branch='main', state_commit='a'*40,
+                            state_sha256='b'*64, expected_ledger=identity(Ledger(0))),
+                            ownership=dict(generation=0, claims=[]), untouched=['fix'],
+                            capabilities=['git_read'], stop=False)
+        self.calls = []
+        self.host.remote = SimpleNamespace(get=self.get)
+
+    def get(self, endpoint):
+        self.calls.append(endpoint)
+        return {'fixture': True}
+
+    def grant(self, **overrides):
+        record = dict(grant_id='grant', host_id='host', action='feedback',
+                      request_sha256=digest(self.request), active=True, expires_at=int(time.time())+600)
+        record.update(overrides)
+        (self.host.root / 'grant.json').write_text(json.dumps(record), encoding='utf-8')
+        return record
+
+    def result(self, *, fresh=True):
+        from harness.ownership import FeedbackPlan
+        from harness.orchestration import Continuation
+        return FeedbackPlan(Continuation('fix', 'READY'), (), (10,), (), (), None, fresh, False)
+
+    def test_feedback_requires_exact_current_grant_before_read(self):
+        with self.assertRaises(OSError):
+            self.host.feedback(self.request)
+        for change in (dict(action='read'), dict(active=False), dict(expires_at=1),
+                       dict(request_sha256='f'*64), dict(host_id='other')):
+            self.grant(**change)
+            with self.subTest(change=change), self.assertRaises(ReadBlocked):
+                self.host.feedback(self.request)
+        self.assertEqual(self.calls, [])
+
+    def test_feedback_invalid_observations_never_read(self):
+        for field, value in (('stop', 1), ('untouched', ['fix','fix']),
+                             ('capabilities', ['bad/name']), ('ownership', dict(generation=0,claims=[{}]))):
+            before = self.request[field]
+            self.request[field] = value
+            self.grant()
+            with self.subTest(field=field), self.assertRaises((ValueError, ReadBlocked)):
+                self.host.feedback(self.request)
+            self.request[field] = before
+        self.request['context']['expected_ledger'] = '0'*64
+        self.grant()
+        with self.assertRaises(ValueError):
+            self.host.feedback(self.request)
+        self.assertEqual(self.calls, [])
+
+    def test_feedback_uses_scoped_get_and_returns_summary_only(self):
+        self.grant()
+        def resume(get, ledger, **kwargs):
+            self.assertEqual(kwargs['repository_id'], 11)
+            self.assertEqual(kwargs['target_repository_id'], 33)
+            self.assertEqual(kwargs['capabilities'], ('git_read',))
+            self.assertEqual(kwargs['untouched'], ('fix',))
+            self.assertEqual(get('repos/example/Demo'), {'fixture':True})
+            return self.result()
+        with patch('harness.ownership.resume_feedback_checkpoint', side_effect=resume):
+            result = self.host.feedback(self.request)
+        self.assertEqual(self.calls, ['repos/example/Demo'])
+        self.assertEqual(result, dict(status='PASS', scope='FEEDBACK_PLANNING_ONLY',
+                         authority='UNVERIFIED', dispatch='NOT_RUN', task_id='fix', reason='READY',
+                         intake_current=True, review_current=False, pending=1, missing=0, stale=0))
+
+    def test_feedback_latches_observed_revocation_even_if_restored(self):
+        original = self.grant()
+        def revoked(endpoint):
+            self.calls.append(endpoint)
+            self.grant(active=False)
+            return {'fixture':True}
+        self.host.remote.get = revoked
+        def resume(get, ledger, **kwargs):
+            with self.assertRaises(ReadBlocked):
+                get('repos/example/Private')
+            (self.host.root / 'grant.json').write_text(json.dumps(original), encoding='utf-8')
+            with self.assertRaisesRegex(ReadBlocked, 'FEEDBACK_AUTHORITY_LOST'):
+                get('repos/example/Demo')
+            return self.result(fresh=False)
+        with patch('harness.ownership.resume_feedback_checkpoint', side_effect=resume):
+            with self.assertRaisesRegex(ReadBlocked, 'FEEDBACK_AUTHORITY_LOST'):
+                self.host.feedback(self.request)
+        self.assertEqual(self.calls, ['repos/example/Private'])
+
+    def test_feedback_unavailable_intake_does_not_report_pass(self):
+        self.grant()
+        with patch('harness.ownership.resume_feedback_checkpoint', return_value=self.result(fresh=False)):
+            result = self.host.feedback(self.request)
+        self.assertEqual((result['status'], result['authority'], result['dispatch']),
+                         ('UNVERIFIED', 'UNVERIFIED', 'NOT_RUN'))
+
+    def test_feedback_cli_routes_without_exposing_grant_or_paths(self):
+        from contextlib import redirect_stdout
+        import io
+        from host_entry import main
+        self.grant()
+        path = self.host.root / 'request.json'
+        path.write_text(json.dumps(self.request), encoding='utf-8')
+        args = ['host_entry.py','feedback','--host',str(self.host.root),'--request',str(path)]
+        output = io.StringIO()
+        with patch.object(sys, 'argv', args), patch('host_entry.Host', return_value=self.host), \
+                patch('harness.ownership.resume_feedback_checkpoint', return_value=self.result()), redirect_stdout(output):
+            self.assertEqual(main(), 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result['scope'], 'FEEDBACK_PLANNING_ONLY')
+        self.assertNotIn('example/Private', output.getvalue())
+        self.assertNotIn(str(self.host.root), output.getvalue())
+
+    def test_feedback_host_context_must_match_and_remain_current(self):
+        from dataclasses import asdict
+        from harness.orchestration import HostContext
+        from harness import ownership as owner
+        ctx = HostContext('other', 'STANDARD')
+        self.request['host_context'] = asdict(ctx)
+        self.grant()
+        with self.assertRaisesRegex(ReadBlocked, 'HOST_ID_MISMATCH'):
+            self.host.feedback(self.request)
+        self.assertEqual(self.calls, [])
+        self.request['host_context'] = asdict(HostContext('host','STANDARD'))
+        self.grant()
+        with patch.object(owner, '_observe_local_token', return_value='ELEVATED'):
+            with self.assertRaisesRegex(ReadBlocked, 'HOST_TOKEN_UNVERIFIED_OR_MISMATCH'):
+                self.host.feedback(self.request)
+        self.assertEqual(self.calls, [])
+        with patch.object(owner, '_observe_local_token', return_value='STANDARD'), patch(
+                'harness.ownership.resume_feedback_checkpoint', return_value=self.result()) as planner:
+            result = self.host.feedback(self.request)
+        self.assertEqual(result['scope'], 'FEEDBACK_PLANNING_ONLY')
+        self.assertEqual(planner.call_args.kwargs['host_context'], HostContext('host','STANDARD'))
+        def resume(get, ledger, **kwargs):
+            with self.assertRaises(ReadBlocked):
+                get('repos/example/Demo')
+            return self.result()
+        with patch.object(owner, '_observe_local_token', side_effect=('STANDARD','STANDARD','ELEVATED')), patch(
+                'harness.ownership.resume_feedback_checkpoint', side_effect=resume):
+            with self.assertRaisesRegex(ReadBlocked, 'FEEDBACK_AUTHORITY_LOST'):
+                self.host.feedback(self.request)
+        self.assertEqual(self.calls, ['repos/example/Demo'])
+
+
+class SelectedRunTests(unittest.TestCase):
+    def setUp(self):
+        import hashlib
+        import tempfile
+        from types import SimpleNamespace
+        from harness.ownership import Ledger
+        from harness.orchestration import HostCheck, HostContext, Work
+        from harness.policy import Scope
+        from git_context import Binding
+        from host_entry import GitHub
+        from regression import File, Plan
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.host = Host.__new__(Host)
+        self.host.root = Path(self.temp.name)
+        self.host.config = {'host_id': 'host'}
+        self.host.config_digest = digest(self.host.config)
+        (self.host.root / 'host.json').write_text(json.dumps(self.host.config), encoding='utf-8')
+        self.host.git = 'fixture'
+        self.host.journal = self.host.root
+        self.source = Binding('Demo', str(self.host.root), 'https://github.com/example/Demo.git',
+                              'refs/heads/main', 'a'*40)
+        self.canonical = Binding('Core', str(self.host.root), 'https://github.com/example/Core.git',
+                                 'refs/heads/main', 'b'*40)
+        self.plan = Plan('fix','attempt','host',self.source,(File('tests/test_demo.py','c'*40,1),),
+                         ('test_demo.DemoTests.test_ok',),sys.executable,'d'*64)
+        self.scope = Scope('fix','Demo','a'*40,('tests/test_demo.py',))
+        self.context = HostContext('host','STANDARD',(
+            HostCheck(self.scope,'host','STANDARD','NORMAL',True,True),))
+        self.snapshot = json.dumps(dict(schema=1,work=[asdict(Work(self.scope,requires=('python',)))],
+                             outcomes=[],untouched=['fix'],ownership=asdict(Ledger(0)))).encode()
+        self.request = dict(plan=asdict(self.plan),policy=dict(binding=asdict(self.canonical)),
+                            selection=dict(mode='LOCAL_JOURNAL',scope=asdict(self.scope),
+                                source_repository_id=11,canonical_repository_id=22,
+                                snapshot_sha256=hashlib.sha256(self.snapshot).hexdigest()))
+        self.request = json.loads(json.dumps(self.request))
+        self.calls = []
+        self.host.remote = GitHub.__new__(GitHub)
+        self.host.remote.get = self.get
+        self.host.plan = lambda _: self.plan
+        self.host.execution_policy = lambda *args: None
+        self.host.freshness = lambda *args: None
+        self.dispatched = False
+        self.observations = 0
+        self.ids = {'example/Demo':11,'example/Core':22}
+        self.refs = {'example/Demo':'a'*40,'example/Core':'b'*40}
+
+    def get(self, endpoint):
+        self.calls.append(endpoint)
+        name = endpoint.removeprefix('repos/')
+        if '/git/ref/heads/' in name:
+            repo, branch = name.split('/git/ref/heads/')
+            return dict(ref='refs/heads/'+branch,object=dict(type='commit',sha=self.refs[repo]))
+        return dict(full_name=name,id=self.ids[name],permissions={'pull':True})
+
+    def grant(self):
+        record = dict(grant_id='grant',host_id='host',action='run',
+                      request_sha256=digest(self.request),active=True,expires_at=int(time.time())+600)
+        (self.host.root / 'grant.json').write_text(json.dumps(record),encoding='utf-8')
+
+    def observe(self, plan):
+        self.observations += 1
+        self.assertEqual(plan,self.plan)
+        return dict(snapshot=self.snapshot,host_context=self.context,capabilities=('python',),stop=False)
+
+    def coordinator(self, plan, *, authorize, git, journal, settled, before_dispatch):
+        self.assertTrue(authorize(plan).active)
+        before_dispatch(plan)
+        self.dispatched = True
+        self.assertFalse(settled(plan,{'execution':'COMPLETED'}))
+        return {'execution':'COMPLETED','coordination':'RETAINED'}
+
+    def execute(self, observer):
+        from harness import ownership as owner
+        with patch.object(owner,'_observe_local_token',return_value='STANDARD'), patch(
+                'host_entry.run_coordinated',side_effect=self.coordinator):
+            return self.host.run(self.request,observe_selection=observer)
+
+    def test_selected_no_observer_or_shared_mode_blocks_before_remote(self):
+        self.grant()
+        with self.assertRaisesRegex(ReadBlocked,'SELECTION_OBSERVER_REQUIRED_OR_UNEXPECTED'):
+            self.execute(None)
+        self.request['selection']['mode'] = 'SHARED'
+        self.grant()
+        with self.assertRaisesRegex(ReadBlocked,'SHARED_EXECUTION_UNAVAILABLE'):
+            self.execute(self.observe)
+        self.assertEqual(self.calls,[])
+        self.assertFalse(self.dispatched)
+
+    def test_selected_scope_and_manifest_mismatch_blocks_before_remote(self):
+        self.request['selection']['scope']['paths'] = ['tests/test_other.py']
+        self.grant()
+        with self.assertRaisesRegex(ReadBlocked,'SELECTION_PLAN_SCOPE_MISMATCH'):
+            self.execute(self.observe)
+        self.assertEqual(self.calls,[])
+        self.assertFalse(self.dispatched)
+
+    def test_selected_repository_identity_drift_blocks_before_observation(self):
+        self.grant()
+        for name in ('example/Demo','example/Core'):
+            old = self.ids[name]
+            self.ids[name] = 999
+            with self.subTest(name=name), self.assertRaisesRegex(ReadBlocked,'REMOTE_REPOSITORY_ID_MISMATCH'):
+                self.execute(self.observe)
+            self.ids[name] = old
+        self.assertEqual(self.observations,0)
+        self.assertFalse(self.dispatched)
+
+    def test_selected_current_state_checked_before_claim_and_dispatch(self):
+        self.grant()
+        report = self.execute(self.observe)
+        self.assertEqual(self.observations,2)
+        self.assertEqual(self.calls, ['repos/example/Demo','repos/example/Core',
+                         'repos/example/Demo','repos/example/Demo/git/ref/heads/main',
+                         'repos/example/Core','repos/example/Core/git/ref/heads/main']*2)
+        self.assertEqual(report['coordination'],'RETAINED')
+        self.assertTrue(self.dispatched)
+
+    def test_selected_stop_or_snapshot_drift_at_dispatch_blocks(self):
+        self.grant()
+        for field,value in (('stop',True),('snapshot',b'changed'),('capabilities',())):
+            self.observations = 0
+            def changed(plan):
+                state = self.observe(plan)
+                if self.observations == 2:
+                    state[field] = value
+                return state
+            with self.subTest(field=field), self.assertRaisesRegex(ReadBlocked,'CURRENT_SELECTION_UNVERIFIED'):
+                self.execute(changed)
+            self.assertEqual(self.observations,2)
+            self.assertFalse(self.dispatched)
+
+    def test_selected_identity_or_ref_drift_during_observation_blocks(self):
+        self.grant()
+        for field, value, reason in ((self.ids,999,'REMOTE_REPOSITORY_ID_MISMATCH'),
+                                     (self.refs,'f'*40,'REMOTE_REF_CHANGED')):
+            old = field['example/Demo']
+            self.observations = 0
+            def moved(plan):
+                state = self.observe(plan)
+                if self.observations == 2:
+                    field['example/Demo'] = value
+                return state
+            with self.subTest(reason=reason), self.assertRaisesRegex(ReadBlocked,reason):
+                self.execute(moved)
+            field['example/Demo'] = old
+            self.assertFalse(self.dispatched)
+
+    def test_selected_legacy_route_preserves_explicit_boundary(self):
+        del self.request['selection']
+        self.grant()
+        with self.assertRaisesRegex(ReadBlocked,'SELECTION_OBSERVER_REQUIRED_OR_UNEXPECTED'):
+            self.execute(self.observe)
+        self.assertEqual(self.execute(None)['coordination'],'RETAINED')
+        self.assertEqual(self.calls,[])
+        self.assertEqual(self.observations,0)

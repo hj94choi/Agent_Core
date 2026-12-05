@@ -99,20 +99,26 @@ class GitHub:
         except (OSError, ValueError, subprocess.SubprocessError):
             raise ReadBlocked('REMOTE_OBSERVATION_UNAVAILABLE') from None
 
-    def verify_repository(self, binding):
+    def verify_repository(self, binding, repository_id=None):
         name, branch = _remote(binding)
         repo = self.get('repos/' + name)
         _require(isinstance(repo, dict) and repo.get('full_name') == name
                  and isinstance(repo.get('permissions'), dict) and repo['permissions'].get('pull') is True,
                  'REMOTE_REPOSITORY_OR_PERMISSION_MISMATCH')
+        if repository_id is not None:
+            _require(type(repository_id) is int and repository_id > 0
+                     and type(repo.get('id')) is int and repo['id'] == repository_id,
+                     'REMOTE_REPOSITORY_ID_MISMATCH')
         return name, branch
 
-    def verify(self, binding):
-        name, branch = self.verify_repository(binding)
+    def verify(self, binding, repository_id=None):
+        name, branch = (self.verify_repository(binding) if repository_id is None
+                        else self.verify_repository(binding, repository_id))
         ref = self.get('repos/' + name + '/git/ref/heads/' + branch)
         _require(isinstance(ref, dict) and ref.get('ref') == 'refs/heads/' + branch
                  and isinstance(ref.get('object'), dict) and ref['object'].get('type') == 'commit'
                  and ref['object'].get('sha') == binding.revision, 'REMOTE_REF_CHANGED')
+
 
 
 class Host:
@@ -228,6 +234,58 @@ class Host:
             result.update(policy_receipt=receipt, policy_sha256=digest(receipt))
         return result
 
+    def feedback(self, request):
+        """Observe a scoped feedback plan; never issue an execution grant."""
+        from harness.ownership import Claim, Ledger, _scope, _rows, _expected, _host_cli, _local_token_gate, resume_feedback_checkpoint
+        from harness.orchestration import _ids
+        initial = self.grant('feedback', request)
+        fields = 'context ownership untouched capabilities stop'
+        _keys(request, fields + ' host_context' if 'host_context' in request else fields)
+        context = _keys(request['context'], 'repository repository_id issue_number issue_id '
+                        'target_repository target_repository_id target_branch state_commit '
+                        'state_sha256 expected_ledger')
+        owner = _keys(request['ownership'], 'generation claims')
+        ledger = Ledger(owner['generation'], tuple(
+            Claim(_scope(row['scope']), row['executor'], row['token'], row['generation'])
+            for row in (_keys(item, 'scope executor token generation') for item in _rows(owner['claims']))))
+        _expected(ledger, context['expected_ledger'])
+        untouched, capabilities = _rows(request['untouched']), _rows(request['capabilities'])
+        _require(_ids(untouched) and _ids(capabilities) and type(request['stop']) is bool,
+                 'INVALID_FEEDBACK_OBSERVATION')
+        host_context = _host_cli(json.dumps(request['host_context'])) if 'host_context' in request else None
+        if host_context is not None:
+            _require(host_context.host_id == self.config['host_id'], 'HOST_ID_MISMATCH')
+            _require(_local_token_gate(host_context) is None, 'HOST_TOKEN_UNVERIFIED_OR_MISMATCH')
+        authority_lost = False
+
+        def current():
+            nonlocal authority_lost
+            _require(not authority_lost, 'FEEDBACK_AUTHORITY_LOST')
+            try:
+                self.observed('feedback', request, initial)
+                _require(_local_token_gate(host_context) is None, 'HOST_TOKEN_UNVERIFIED_OR_MISMATCH')
+            except (ReadBlocked, OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+                authority_lost = True
+                raise
+
+        def get(endpoint):
+            current()
+            try:
+                return self.remote.get(endpoint)
+            finally:
+                current()
+
+        result = resume_feedback_checkpoint(get, ledger, **context, capabilities=capabilities,
+                                            untouched=untouched, stop=request['stop'], host_context=host_context)
+        current()
+        # Never return private comment bodies, evidence refs, scope paths or grants.
+        return dict(status='PASS' if result.intake_current else 'UNVERIFIED',
+                    scope='FEEDBACK_PLANNING_ONLY', authority='UNVERIFIED', dispatch='NOT_RUN',
+                    task_id=result.continuation.task_id, reason=result.continuation.reason,
+                    intake_current=result.intake_current, review_current=result.review_current,
+                    pending=len(result.pending), missing=len(result.missing),
+                    stale=len(result.stale_tasks))
+
     def plan(self, raw):
         raw = dict(_keys(raw, 'task_id attempt_id host_id source files tests python policy_sha256'))
         raw['source'] = Binding(**raw['source'])
@@ -238,12 +296,56 @@ class Host:
         self.scope((plan.source,))
         return plan
 
-    def run(self, request):
+    def run(self, request, *, observe_selection=None):
         initial = self.grant('run', request)
-        _keys(request, 'plan policy')
+        selected = 'selection' in request
+        _keys(request, 'plan policy selection' if selected else 'plan policy')
+        # An ordinary bounded run is not a selected-task or cross-host execution.
+        # Selected work cannot silently fall back to the ordinary route.
+        _require(callable(observe_selection) if selected else observe_selection is None,
+                 'SELECTION_OBSERVER_REQUIRED_OR_UNEXPECTED')
+        if selected:
+            from harness.ownership import _scope, _scope_ok, require_selected_scope
+            selection = _keys(request['selection'], 'mode scope source_repository_id '
+                              'canonical_repository_id snapshot_sha256')
+            _require(selection['mode'] == 'LOCAL_JOURNAL', 'SHARED_EXECUTION_UNAVAILABLE')
+            _require(all(type(selection[k]) is int and selection[k] > 0
+                         for k in ('source_repository_id', 'canonical_repository_id')),
+                     'INVALID_SELECTION_IDENTITY')
+            requested = _scope(selection['scope'])
+            _require(_scope_ok(requested), 'INVALID_SELECTION_SCOPE')
         plan = self.plan(request['plan'])
+        if selected:
+            name, _ = _remote(plan.source)
+            _require(requested.task_id == plan.task_id and requested.target == name.split('/')[1]
+                     and requested.source_sha == plan.source.revision
+                     and set(requested.paths) == {f.path for f in plan.files},
+                     'SELECTION_PLAN_SCOPE_MISMATCH')
         self.execution_policy(request, plan, initial)
         self.freshness((plan.source,))
+
+        def selection_current(p):
+            if not selected:
+                return
+            self.observed('run', request, initial)
+            canonical = Binding(**request['policy']['binding'])
+            self.remote.verify_repository(p.source, selection['source_repository_id'])
+            self.remote.verify_repository(canonical, selection['canonical_repository_id'])
+            try:
+                # Trusted in-process caller freshly observes state; the request
+                # itself is neither current state nor execution authority.
+                state = _keys(observe_selection(p), 'snapshot host_context capabilities stop')
+                require_selected_scope(state['snapshot'], selection['snapshot_sha256'],
+                                       requested=requested, host_id=p.host_id,
+                                       host_context=state['host_context'],
+                                       capabilities=state['capabilities'], stop=state['stop'])
+            except Exception:
+                raise ReadBlocked('CURRENT_SELECTION_UNVERIFIED') from None
+            self.remote.verify(p.source, selection['source_repository_id'])
+            self.remote.verify(canonical, selection['canonical_repository_id'])
+            self.observed('run', request, initial)
+
+        selection_current(plan)
 
         def authorize(observed):
             self.observed('run', request, initial)
@@ -254,14 +356,17 @@ class Host:
             self.freshness((p.source,))
             self.execution_policy(request, p, initial)
 
+        def before_dispatch(p):
+            current(p)
+            selection_current(p)
+
         def settled(p, report):
             current(p)
-            # Without a real containment/quiescence provider, completed dispatch
-            # remains retained. NOT_RUN can release only after evidence inspection.
+            # Never release a completed dispatch based on a planning observation.
             return report.get('execution') == 'NOT_RUN'
 
         return run_coordinated(plan, authorize=authorize, git=self.git, journal=self.journal, settled=settled,
-                               before_dispatch=current)
+                               before_dispatch=before_dispatch)
 
     def recover(self, request):
         initial = self.grant('recover', request)
@@ -293,7 +398,7 @@ class Host:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('read', 'run', 'recover'))
+    parser.add_argument('action', choices=('read', 'run', 'recover', 'feedback'))
     parser.add_argument('--host', type=Path, required=True)
     parser.add_argument('--request', type=Path, required=True)
     args = parser.parse_args()

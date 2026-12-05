@@ -1,4 +1,5 @@
 """Read-only recurrence checks for caller-supplied task evidence, not a live adapter."""
+import hashlib
 import json
 import re
 import sys
@@ -131,10 +132,60 @@ def completion(data):
         return 'UNVERIFIED', 'REQUIRED_CHECK_NOT_PROVEN'
     return 'PASS', 'SUPPLIED_REQUIRED_CHECKS_MATCH'
 
+def command_delivery(data):
+    """Check a single controlled command artifact against a separately trusted contract.
+
+    The caller selects applicable metadata/behavior requirements and obtains independent
+    review evidence. No parsing or execution of arbitrary scripts, no semantic proof
+    from keywords, no authentication of the caller, no hosted-response interception.
+    Only the exact single-block LF representation is supported; arbitrary Markdown
+    or multi-block handoffs must be reviewed separately by their actual controller.
+    """
+    contract, command, draft = (data.get(k) for k in ('contract', 'command', 'draft'))
+    unknown = ('UNVERIFIED', 'COMMAND_DELIVERY_CONTRACT_MISSING')
+    if (type(contract) is not dict or set(contract) != {'context_line', 'language', 'source_ref', 'required'}
+            or not ref(contract.get('source_ref'))):
+        return unknown
+    line, language, required = (contract[k] for k in ('context_line', 'language', 'required'))
+    if (not isinstance(line, str) or not 0 < len(line) <= 1024 or not line.isprintable()
+            or line != line.strip() or '```' in line or '~~~' in line
+            or not isinstance(language, str) or re.fullmatch(r'[A-Za-z0-9_+-]{1,32}', language) is None
+            or type(required) is not dict or not 1 <= len(required) <= 64
+            or not all(ref(k) and ref(v) for k, v in required.items())
+            or len(set(required.values())) != len(required)):
+        return unknown
+    if (not isinstance(command, str) or not command.strip() or len(command) > 65536
+            or any(c in command for c in ('\x00', '\r', '```', '~~~'))
+            or any(ord(c) < 32 and c not in '\n\t' for c in command)
+            or not isinstance(draft, str) or len(draft) > 68000):
+        return 'UNVERIFIED', 'COMMAND_ARTIFACT_INVALID'
+    expected = f'{line}\n```{language}\n{command}\n```\n'
+    if draft != expected:
+        return 'FAIL', 'COMMAND_ARTIFACT_CONTEXT_OR_CONTENT_MISMATCH'
+    try:
+        artifact_sha = hashlib.sha256(draft.encode('utf-8')).hexdigest()
+        contract_sha = hashlib.sha256(json.dumps(contract, ensure_ascii=True, sort_keys=True,
+                                                  separators=(',', ':')).encode('ascii')).hexdigest()
+    except UnicodeError:
+        return 'UNVERIFIED', 'COMMAND_ARTIFACT_INVALID'
+    observed = data.get('observed')
+    if type(observed) is not dict or not set(observed) <= set(required):
+        return 'UNVERIFIED', 'COMMAND_REVIEW_EVIDENCE_MISMATCH'
+    # Reuse the existing completion gate for failure precedence and missing checks.
+    # Evidence is only applicable to the exact rendered artifact and planned ref.
+    matched = {key: row for key, row in observed.items()
+               if type(row) is dict and row.get('artifact_sha256') == artifact_sha
+               and row.get('contract_sha256') == contract_sha
+               and row.get('evidence_ref') == required[key]}
+    status, reason = completion({'required': list(required), 'observed': matched})
+    if status != 'PASS':
+        return status, reason
+    return 'PASS', 'SUPPLIED_COMMAND_REVIEW_MATCHES_NOT_RUNTIME_PROOF'
+
 
 CHECKS = {'runtime': runtime, 'git_permission': git_permission, 'canonical': canonical,
           'preservation': preservation, 'design': design, 'response': response, 'response_identity': check_response_identity,
-          'completion': completion}
+          'completion': completion, 'command_delivery': command_delivery}
 
 
 def evaluate(required, evidence):
@@ -150,7 +201,12 @@ def evaluate(required, evidence):
 
 
 def main():
-    """Read a bounded JSON envelope from stdin; emit reason codes only."""
+    """Read bounded evidence; default emits reasons, explicit mode gates exact delivery."""
+    args = sys.argv[1:]
+    if args not in ([], ['--deliver-reviewed']):
+        print(json.dumps({'gate': 'BLOCKED', 'reason': 'INVALID_ARGUMENTS'}))
+        return 2
+    deliver = bool(args)
     try:
         raw = sys.stdin.read(262145)
         if len(raw) > 262144:
@@ -159,11 +215,16 @@ def main():
         if not isinstance(data, dict):
             raise ValueError('invalid envelope')
         results = evaluate(data.get('required'), data.get('evidence'))
+        if deliver and 'command_delivery' not in data['required']:
+            raise ValueError('command delivery check required')
     except (ValueError, TypeError, RecursionError):
         print(json.dumps({'gate': 'BLOCKED', 'reason': 'INVALID_INPUT'}))
         return 2
     passed = all(row.status == 'PASS' for row in results)
-    print(json.dumps({'gate': 'PASS' if passed else 'BLOCKED', 'results': [vars(row) for row in results]}))
+    if deliver and passed:
+        sys.stdout.buffer.write(data['evidence']['command_delivery']['draft'].encode('utf-8'))
+    else:
+        print(json.dumps({'gate': 'PASS' if passed else 'BLOCKED', 'results': [vars(row) for row in results]}))
     return 0 if passed else 1
 
 

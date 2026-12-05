@@ -41,6 +41,58 @@ def _nonblank(value):
     return isinstance(value, str) and bool(value.strip()) and len(value) <= 256
 
 
+def plan_evidence_disposition(plan, observation):
+    """Classify supplied retention observations; never grant or execute removal."""
+    def result(state, reason):
+        return dict(disposition=state, reason=reason, scope='SUPPLIED_RETENTION_METADATA_ONLY')
+
+    if not isinstance(plan, dict) or not isinstance(observation, dict):
+        return result('RETAIN', 'RETENTION_INPUT_UNKNOWN')
+    identity = plan.get('identity')
+    keys = {'evidence_ref', 'storage_ref', 'sha256', 'source_sha', 'attempt_id', 'host_id'}
+    if (not isinstance(identity, dict) or set(identity) != keys
+            or not all(_nonblank(identity[k]) for k in ('evidence_ref', 'storage_ref'))
+            or not isinstance(identity['sha256'], str)
+            or re.fullmatch(r'[0-9a-f]{64}', identity['sha256']) is None
+            or not valid_sha(identity['source_sha']) or not valid_id(identity['attempt_id'])
+            or not valid_id(identity['host_id']) or observation.get('identity') != identity
+            or observation.get('identity_current') is not True):
+        return result('RETAIN', 'EVIDENCE_IDENTITY_UNVERIFIED')
+    if observation.get('scope_allowed') is False:
+        return result('BLOCKED', 'RETENTION_SCOPE_DENIED')
+    protected = ('active_claim', 'legal_or_security_hold', 'required_for_acceptance',
+                 'required_for_recovery', 'live_reference', 'unique_required_content')
+    if any(observation.get(k) is True for k in protected):
+        return result('KEEP', 'EVIDENCE_STILL_REQUIRED')
+    if (not all(observation.get(k) is False for k in protected)
+            or not all(observation.get(k) is True for k in
+                       ('scope_allowed', 'owned', 'references_checked', 'retention_reviewed'))
+            or not _nonblank(observation.get('review_ref'))):
+        return result('RETAIN', 'RETENTION_PREREQUISITES_UNVERIFIED')
+    reason = observation.get('cleanup_reason')
+    if reason not in ('redundant', 'superseded', 'temporary'):
+        return result('RETAIN', 'CLEANUP_PURPOSE_UNVERIFIED')
+    if reason == 'redundant':
+        replacement = observation.get('replacement')
+        if not isinstance(replacement, dict):
+            return result('RETAIN', 'REPLACEMENT_UNVERIFIED')
+        other = replacement.get('identity')
+        if (not isinstance(other, dict) or set(other) != keys
+                or not _nonblank(other['storage_ref']) or other['storage_ref'] == identity['storage_ref']
+                or any(other[k] != identity[k] for k in keys - {'storage_ref'})
+                or replacement.get('readback_verified') is not True
+                or replacement.get('retained') is not True
+                or replacement.get('accessible') is not True
+                or not _nonblank(replacement.get('readback_ref'))):
+            return result('RETAIN', 'REPLACEMENT_UNVERIFIED')
+    recovery = observation.get('recovery_required')
+    if (type(recovery) is not bool or (recovery and
+            (observation.get('recovery_verified') is not True
+             or not _nonblank(observation.get('recovery_ref'))))):
+        return result('RETAIN', 'RECOVERY_UNVERIFIED')
+    return result('CLEANUP_CANDIDATE', 'RETENTION_REVIEW_MATCHES')
+
+
 def _branch_disposition(plan, seen):
     """Check supplied, task-bound ref evidence; never authorize or execute deletion."""
     classification = seen['branch_classification']
@@ -59,7 +111,7 @@ def _branch_disposition(plan, seen):
             return 'UNVERIFIED_BRANCH_DELETION'
     elif disposition.get('disposition') == 'RETAINED':
         if (disposition.get('remote_absent') is not False
-                or not valid_sha(disposition.get('observed_tip_sha'))
+                or disposition.get('observed_tip_sha') != plan['branch_tip_sha']
                 or not _nonblank(disposition.get('retention_reason'))
                 or not _nonblank(disposition.get('next_action'))):
             return 'UNVERIFIED_BRANCH_RETENTION'

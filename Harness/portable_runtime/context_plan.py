@@ -96,3 +96,17 @@ def discover(profile, kind, *, allowed_sources, target=None, user_context=False)
             raise ValueError('required source outside file scope')
         unique.setdefault(pair, source)
     return tuple(unique.values())
+
+
+@dataclass(frozen=True)
+class HookResult:
+    event: str
+    sources: tuple[Source, ...]
+
+
+def dispatch(event, profile, kind, *, allowed_sources, target=None, user_context=False):
+    """Explicit synchronous planning hook; no I/O or implicit host interception."""
+    if event not in ('PreTask', 'OnContextGap'):
+        raise ValueError('unsupported hook')
+    return HookResult(event, discover(profile, kind, allowed_sources=allowed_sources,
+                                      target=target, user_context=user_context))

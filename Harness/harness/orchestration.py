@@ -41,14 +41,74 @@ def _dependencies(work):
     return nodes
 
 
-def ready(work, completed=(), *, capabilities=()):
+@dataclass(frozen=True)
+class HostCheck:
+    """Fresh caller-observed eligibility of one exact planned task and token.
+
+    policy_allowed includes permission for the actual token, not merely the
+    nominal privilege label. This is metadata, not authenticated authority.
+    """
+    scope: Scope
+    host_id: str
+    token: str
+    privilege: str
+    policy_allowed: bool
+    tools_available: bool
+
+
+@dataclass(frozen=True)
+class HostContext:
+    """Current session binding; never restored from historical plan records."""
+    host_id: str
+    token: str
+    checks: tuple[HostCheck, ...] = ()
+
+
+def _host_eligible(work, context):
+    if context is None:
+        return {item.scope.task_id for item in work}
+    tokens = ('STANDARD', 'ELEVATED', 'UNKNOWN')
+    privileges = ('NORMAL', 'STANDARD_ONLY', 'ADMIN_REQUIRED', 'UNKNOWN')
+    if (not isinstance(context, HostContext) or not valid_id(context.host_id)
+            or context.token not in tokens or type(context.checks) is not tuple
+            or len(context.checks) > 64):
+        raise ValueError('invalid current host context')
+    scopes = {item.scope.task_id: item.scope for item in work}
+    eligible, seen = set(), set()
+    for check in context.checks:
+        if (not isinstance(check, HostCheck) or not isinstance(check.scope, Scope)
+                or not valid_id(check.scope.task_id) or not safe_target(check.scope.target)
+                or not valid_sha(check.scope.source_sha) or type(check.scope.paths) is not tuple
+                or not check.scope.paths or not all(map(safe_path, check.scope.paths))
+                or check.host_id != context.host_id or check.token != context.token
+                or check.privilege not in privileges or type(check.policy_allowed) is not bool
+                or type(check.tools_available) is not bool or check.scope.task_id.lower() in seen):
+            raise ValueError('invalid or stale host check')
+        key = check.scope.task_id
+        seen.add(key.lower())
+        if key not in scopes:
+            # A retired or not-yet-planned task cannot become eligible.
+            continue
+        if scopes[key] != check.scope:
+            raise ValueError('stale host task scope')
+        token_ok = (context.token in ('STANDARD', 'ELEVATED') if check.privilege == 'NORMAL'
+                    else context.token == 'STANDARD' if check.privilege == 'STANDARD_ONLY'
+                    else context.token == 'ELEVATED' if check.privilege == 'ADMIN_REQUIRED'
+                    else False)
+        if token_ok and check.policy_allowed and check.tools_available:
+            eligible.add(key)
+    return eligible
+
+
+def ready(work, completed=(), *, capabilities=(), host_context=None):
     """Return one eligible task ID in input order, or None; reject invalid graphs."""
     nodes = _dependencies(work)
     if not isinstance(completed, tuple) or not all(valid_id(x) for x in completed) or not set(completed).issubset(nodes):
         raise ValueError('invalid completed tasks')
     if not _ids(capabilities):
         raise ValueError('invalid current capabilities')
-    eligible = {item.scope.task_id for item in work if set(item.requires) <= set(capabilities)}
+    eligible = ({item.scope.task_id for item in work if set(item.requires) <= set(capabilities)}
+                & _host_eligible(work, host_context))
     done = set(completed)
     if any(not nodes[key].issubset(done) for key in done):
         raise ValueError('inconsistent completion')
@@ -71,13 +131,14 @@ class Continuation:
     states: tuple[tuple[str, str], ...] = ()
 
 
-def continue_work(work, outcomes=(), *, stop=False, capabilities=(), untouched=None):
+def continue_work(work, outcomes=(), *, stop=False, capabilities=(), untouched=None, host_context=None):
     """Select independent unfinished work; never retry or dispatch automatically.
 
     Trusted callers supply scoped outcomes and global-stop conditions. A deferred
     or failed dependency is not complete. No approval or new scope is inferred.
     Capabilities are fresh, eligible observations for the current executor, not
-    persisted results. For a capability-scoped or explicit resume plan, only
+    persisted results. Optional current host checks further restrict exact tasks;
+    missing checks cannot be treated as permission. For a capability-scoped or explicit resume plan, only
     independently observed untouched IDs may be selected. Missing records are
     UNVERIFIED, never permission to retry. Legacy unscoped planning retains its
     original behavior when untouched is omitted.
@@ -101,7 +162,7 @@ def continue_work(work, outcomes=(), *, stop=False, capabilities=(), untouched=N
     done = {key for key, status in observed.items() if status == 'VERIFIED'}
     if any(not nodes[key].issubset(done) for key in done):
         raise ValueError('inconsistent completion')
-    portable = untouched is not None or any(item.requires for item in work)
+    portable = host_context is not None or untouched is not None or any(item.requires for item in work)
     if portable:
         untouched = () if untouched is None else untouched
         if (not _ids(untouched) or not set(untouched).issubset(nodes)
@@ -110,7 +171,8 @@ def continue_work(work, outcomes=(), *, stop=False, capabilities=(), untouched=N
         pending = set(untouched)
     else:
         pending = set(nodes) - set(observed)
-    eligible = {item.scope.task_id for item in work if set(item.requires) <= set(capabilities)}
+    eligible = ({item.scope.task_id for item in work if set(item.requires) <= set(capabilities)}
+                & _host_eligible(work, host_context))
     waiting = tuple(key for key, deps in nodes.items() if key in pending and not deps.issubset(done))
     states = tuple((key, observed[key] if key in observed else
                     'UNVERIFIED' if key not in pending else
