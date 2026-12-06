@@ -153,9 +153,24 @@ def review_development(plan, *, host_id, attempt_id, base_sha, candidate_sha,
         if _development_choices(observed) != plan.constraints:
             return blocked('DEVELOPMENT_CONSTRAINT_MISMATCH')
         evidence, standards = plan.verification
-        required = {(check, subject): refs for check, subject, refs in evidence}
         revisions = dict(standards)
-        if (plan.verification != verification_identity(revisions, required)
+        # Validate the retained plan's complete inventory, not only its selected rows.
+        if (not valid_id(plan.host_id) or not valid_id(plan.attempt_id)
+                or plan.risk not in ('routine', 'elevated')
+                or type(plan.check_inventory) is not tuple or len(plan.check_inventory) != 3
+                or not all(type(section) is tuple for section in plan.check_inventory)
+                or not plan.check_inventory[0]):
+            return blocked('INVALID_DEVELOPMENT_PLAN')
+        mandatory, affected, remaining = plan.check_inventory
+        inventory = mandatory + affected + remaining
+        all_required = {(check, subject): refs for check, subject, refs in inventory}
+        canonical, bound_standards = verification_identity(revisions, all_required)
+        if (len(all_required) != len(inventory) or tuple(sorted(inventory)) != canonical
+                or any(tuple(sorted(section)) != section for section in plan.check_inventory)):
+            return blocked('INVALID_DEVELOPMENT_PLAN')
+        selected = canonical if plan.risk == 'elevated' else tuple(sorted(mandatory + affected))
+        required = {(check, subject): refs for check, subject, refs in selected}
+        if (plan.verification != (selected, bound_standards)
                 or not isinstance(report, dict) or report.get('development_plan_sha256') != plan.identity):
             return blocked('DEVELOPMENT_EVIDENCE_MISMATCH')
     except (TypeError, ValueError):

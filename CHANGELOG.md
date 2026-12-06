@@ -13,13 +13,14 @@ Material changes to Agent Core, grouped by date. Latest changes first.
 | Area / category | Before → After | Benefit |
 | --- | --- | --- |
 | Harness · Capability | Separate workflow and evidence checks → optional development preflight and candidate review, bound to the retained plan, scope, constraints and required evidence. | Makes mandatory and affected checks explicit; elevated risk selects all checks. |
+| Harness · Safety / correctness | Candidate review checked selected evidence rows → revalidates the retained mandatory, affected and remaining inventory and the risk-based selection. | Rejects omitted mandatory version checks, inconsistent partitions and incomplete elevated-risk selections. |
 | Harness · Safety | Reviewed commands only → reviewed response and continuation checks with bounded repair of missing choices. | Detects delivery omissions without inventing user actions or authority. |
 | Harness / Runtime · Performance | Per-rule slice searches and separate Git size query → direct source-boundary search and combined blob metadata read. | Removes one Git metadata subprocess per applicable blob; existing size, hash and authority checks remain. |
 | Documentation · Usability | Specification-only change summary → root change history, README navigation and existing documentation review updated. | One place to follow Core-wide changes. |
 
 **Compatibility:** Existing library routes remain. New review interfaces are optional and require independently verified host inputs; they confer no execution or merge authority.
 
-**Verification:** Focused planning, recurrence and Git read tests added in source. No fresh runtime result or measured end-to-end speedup claimed. Change-history integration observed on this date.
+**Verification:** Focused planning, recurrence and Git read tests added in source. Nine focused development-review checks and 17 workflow/checkpoint regression checks passed in local verification of the correction. No fresh full-suite regression, production host enforcement or measured end-to-end speedup is claimed. Change-history integration observed on this date.
 
 **Commits:** [7176a4d7](https://github.com/hj94choi/Agent_Core/commit/7176a4d7fa1601af2a372b9bb3f7366a3814cec7) · [f798e856](https://github.com/hj94choi/Agent_Core/commit/f798e856b4f9b5e8e4e5d513134124a1c57c8138)
 

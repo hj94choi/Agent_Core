@@ -366,6 +366,32 @@ class DevelopmentContractTests(unittest.TestCase):
                                  'DEVELOPMENT_EVIDENCE_MISMATCH')
                 self.assertEqual(self.verify(plan).status, 'PASS')
 
+    def test_review_rejects_omitted_mandatory_version_identity(self):
+        required = {('VERSION_IDENTITY', 'src/main.py'): ('observed:source',),
+                    ('VERSION_IDENTITY', 'README.md'): ('observed:mirror',)}
+        p = self.preflight(mandatory=required, affected={}, remaining={})
+        rows, revisions = p.verification
+        reduced = replace(p, verification=(rows[:1], revisions))
+        self.assertEqual(self.verify(reduced).status, 'BLOCKED')
+        self.assertEqual(self.verify(p).status, 'PASS')
+
+    def test_review_rejects_inconsistent_inventory(self):
+        routine = self.preflight()
+        elevated = self.preflight(risk='elevated')
+        mandatory, affected, remaining = routine.check_inventory
+        variants = (
+            replace(elevated, verification=routine.verification),
+            replace(routine, check_inventory=((), mandatory + affected, remaining)),
+            replace(routine, check_inventory=(mandatory, affected, mandatory)),
+            replace(routine, check_inventory=(mandatory, affected)),
+            replace(routine, risk='unknown'),
+        )
+        for plan in variants:
+            with self.subTest(plan=plan):
+                self.assertEqual(self.verify(plan).status, 'BLOCKED')
+        for plan in (routine, elevated):
+            self.assertEqual(self.verify(plan).status, 'PASS')
+
     def test_exact_candidate_review(self):
         self.assertEqual(self.verify(self.preflight()).status,'PASS')
         self.assertEqual(self.verify(self.preflight(), observed={'interface':'web'}).reason,
