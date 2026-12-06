@@ -38,18 +38,19 @@ flowchart TD
 | Logical role | Existing implementation |
 | --- | --- |
 | Policy | `Specification/`, `Engineering_Standards/`, `harness/policy.py` |
-| Context | `harness/context.py`, `portable_runtime/context_plan.py`, `git_context.py` |
-| Planning and state | `harness/orchestration.py`, `ownership.py`, `workflow.py` |
+| Routing | `harness/routing.py`, `harness/tool_routing.py`; capability-based proposals, not backend invocation |
+| Context | `harness/context.py`, `portable_runtime/context_plan.py`, `portable_runtime/git_context.py` |
+| Planning and state | `harness/orchestration.py`, `harness/ownership.py`, `harness/workflow.py` |
 | Development contract | `harness/workflow.py`: `prepare_development`, `DevelopmentPlan`, `review_development`; host-supplied metadata and independently observed evidence |
-| Verification | `harness/validation.py`, `outcome.py`, `portable_runtime/runtime_evidence.py` |
-| Runtime | `portable_runtime/host_entry.py`, `regression.py`, `coordination.py` |
-| Environment | `portable_runtime/environment_discovery.py`, `environment_inventory.py`, `environment_plan.py` |
+| Verification | `harness/validation.py`, `harness/outcome.py`, `portable_runtime/runtime_evidence.py` |
+| Runtime | `portable_runtime/host_entry.py`, `portable_runtime/regression.py`, `portable_runtime/coordination.py` |
+| Environment | `portable_runtime/environment_discovery.py`, `portable_runtime/environment_inventory.py`, `portable_runtime/environment_plan.py` |
 | Reviewed command delivery | `harness/recurrence.py`: optional `--deliver-reviewed` with a separately obtained `--review-sha256`; exact bytes and supplied checks, no execution |
 | Reviewed response delivery | `harness/recurrence.py`: `prepare_reviewed_response` / `--deliver-response`; checked artifact and bounded choice repair, host-rendered controls or terminal fallback |
-| Feedback and reporting | `harness/ownership.py`, `recurrence.py`, `response_prefix.py`, `feedback.py`, `trace.py` |
+| Feedback and reporting | `harness/ownership.py`, `harness/recurrence.py`, `harness/response_prefix.py`, `harness/feedback.py`, `harness/trace.py` |
 | Adapters | Caller-owned grants, exact committed Git sources, bounded GET, supplied native compatibility/eligibility observations; no required external service |
 
-Paths in this table are relative to Harness unless they name a top-level component. Explicit `PreTask` and `OnContextGap` hooks are synchronous planning only. No automatic interception or remote write is implied. Feedback intake and selected task proposals bind exact snapshots and current observations, never confer dispatch authority. A trusted in-process selected run adds local ownership eligibility and stable repository identity checks to the existing regression path; it cannot establish a distributed reservation. An ordinary bounded local run remains independent of this planning route.
+Paths in this table are relative to Harness unless they name a top-level component. Explicit `PreTask` and `OnContextGap` hooks are synchronous planning only. No automatic interception or remote write is implied. The lexical path predicate admits the exact lowercase terminal filenames `.gitignore` and `.gitattributes` within otherwise admissible relative paths; the same scope, data-exclusion and independent authority requirements remain. Lexical admissibility is not physical path validation or a write grant. Feedback intake and selected task proposals bind exact snapshots and current observations, never confer dispatch authority. A trusted in-process selected run adds local ownership eligibility and stable repository identity checks to the existing regression path; it cannot establish a distributed reservation. An ordinary bounded local run remains independent of this planning route.
 
 The reviewed-command delivery path is optional. A trusted controller obtains the approved digest independently of the draft, supplies the exact reviewed envelope, and enforces its result before any downstream use. The library rejects unpinned or altered envelopes; it does not authenticate the review, execute the command, intercept hosted chat, or grant authority. The optional response path reuses the independent byte pin, current continuation and recurrence checks. It permits only a deterministic omission repair and emits feedback before the cooperating host displays the accepted response; the host retains feedback and owns rendering and submission. No automatic hosted-chat interception or generic semantic validation is provided. Planning, delivery and runtime execution are separate contracts, not mandatory consecutive steps for every task.
 

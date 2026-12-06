@@ -68,6 +68,42 @@ class RegressionTests(unittest.TestCase):
         self.assertTrue((attempt / 'dispatch.json').is_file())
         self.assertEqual((attempt / 'snapshot/app.py').read_bytes(), b'VALUE = 7\n')
 
+    def test_wrong_interpreter_rejected_before_dispatch(self):
+        from regression import _valid
+        self.assertTrue(_valid(self.plan))
+        self.plan = replace(self.plan, python=sys.executable + '-other')
+        self.permit = replace(self.permit, plan=self.plan)
+        with self.assertRaisesRegex(ReadBlocked, 'INVALID_REGRESSION_PLAN'):
+            self.execute()
+        self.assertEqual(list(self.journal.iterdir()), [])
+
+    def test_total_manifest_size_boundary_before_dispatch(self):
+        from regression import _valid
+        files = tuple(File(f'file{i}.py', 'a'*40, 200_000) for i in range(40))
+        boundary = replace(self.plan, files=files)
+        self.assertTrue(_valid(boundary))
+        self.plan = replace(boundary, files=files + (File('extra.py', 'b'*40, 1),))
+        self.permit = replace(self.permit, plan=self.plan)
+        with self.assertRaisesRegex(ReadBlocked, 'INVALID_REGRESSION_PLAN'):
+            self.execute()
+        self.assertEqual(list(self.journal.iterdir()), [])
+
+    def test_explicit_git_control_files_in_committed_manifest(self):
+        for name in ('.gitignore', '.gitattributes'):
+            (self.root / name).write_bytes(b'# fixture\n')
+        self.prepare('self.assertEqual(Path(".gitignore").read_bytes(), b"# fixture\\n"); '
+                     'self.assertEqual(Path(".gitattributes").read_bytes(), b"# fixture\\n")')
+        entries = tuple(File(name, self.command('rev-parse', 'HEAD:' + name).decode().strip(),
+                             (self.root / name).stat().st_size) for name in ('.gitignore', '.gitattributes'))
+        self.plan = replace(self.plan, files=self.plan.files + entries)
+        self.permit = replace(self.permit, plan=self.plan)
+        before = self.command('status', '--porcelain')
+        result = self.execute()
+        self.assertEqual((result['status'], result['execution']), ('PASS', 'COMPLETED'), result)
+        for entry in entries:
+            self.assertEqual((self.journal / 'attempt/snapshot' / entry.path).read_bytes(), b'# fixture\n')
+        self.assertEqual(self.command('status', '--porcelain'), before)
+
     def test_duplicate_attempt_blocks(self):
         self.assertEqual(self.execute()['status'], 'PASS')
         with self.assertRaisesRegex(ReadBlocked, 'ATTEMPT_EXISTS_RECONCILE'):

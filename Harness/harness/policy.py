@@ -34,7 +34,12 @@ def safe_target(value):
 def safe_path(value):
     if not isinstance(value, str) or not value or len(value) > 240:
         return False
-    for part in value.split("/"):
+    parts = value.split("/")
+    for index, part in enumerate(parts):
+        # Permit only the standard Git control filenames as leaves, not hidden
+        # directories. Exact scope, exclusions and host authority still apply.
+        if index == len(parts) - 1 and part in (".gitignore", ".gitattributes"):
+            continue
         if not _PART.fullmatch(part) or part.endswith(".") or _excluded_name(part):
             return False
         name = part.lower()

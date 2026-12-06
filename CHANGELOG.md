@@ -8,6 +8,18 @@ Material changes to Agent Core, grouped by date. Latest changes first.
 
 ## 2026-12-06
 
+**Conservative Git control-file compatibility and boundary verification**
+
+| Area / category | Before → After | Benefit |
+| --- | --- | --- |
+| Harness · Compatibility / safety | All leading-dot path components rejected → only exact lowercase terminal `.gitignore` and `.gitattributes` accepted within otherwise admissible paths. | Allows explicitly scoped tracked Git control-file metadata and fixture reads without opening arbitrary hidden directories or excluded names. |
+| Harness / Runtime · Verification | Existing identity, interpreter and aggregate manifest limits → five additional regression methods covering the exact candidate/base identity, interpreter pin, byte cap and Git control-file boundaries. | Strengthens regression coverage without relaxing the existing guards. |
+| Documentation · Usability | Historical test counts and incomplete module references → distinct evidence and expected inventory counts, explicit routing/module references and path-authority boundaries. | Clarifies adoption and verification requirements. |
+
+**Compatibility:** Existing APIs, scope and independent authority checks remain. Lexical path admissibility does not grant write access, establish physical path safety or permit arbitrary hidden directories, sensitive names, Git metadata or workflows.
+
+**Verification:** 105 distinct candidate test methods passed in scoped Linux runs; 317 earlier method results were reconciled for unchanged inputs and unaffected fixture paths. The combined 422-ID evidence inventory is not a newly executed full suite. Six separate boundary fixture audits passed; three selected deliberate guard mutations were detected. Actual protected-host execution, Windows verification for this candidate and production write enforcement are not established.
+
 **Development review, safer delivery and lighter document reads**
 
 | Area / category | Before → After | Benefit |

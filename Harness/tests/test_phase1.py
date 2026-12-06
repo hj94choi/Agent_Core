@@ -51,6 +51,29 @@ class PolicyTests(unittest.TestCase):
                 self.assertFalse(safe_path(path))
                 self.assertEqual(evaluate(self.scope, replace(self.req, paths=(path,))).reason, "UNSAFE_PATH")
 
+    def test_standard_git_control_files_are_scoped_metadata_only(self):
+        for path in (".gitignore", "Specification/.gitattributes", "src/.gitignore"):
+            with self.subTest(path=path):
+                self.assertTrue(safe_path(path))
+                req = replace(self.req, paths=(path,))
+                self.assertEqual(evaluate(self.scope, req).reason, "OUT_OF_SCOPE")
+                scope = replace(self.scope, paths=(path,))
+                self.assertEqual(evaluate(scope, req).reason, "METADATA_ONLY")
+                for action in ("edit", "merge", "delete"):
+                    mutation = replace(req, action=action, change_sha="b" * 40)
+                    self.assertEqual(evaluate(scope, mutation, Approval(mutation)).reason,
+                                     "MUTATION_DISABLED")
+        for path in (".git/config", ".github/workflows/ci.yml", ".env",
+                     ".gitignore/child.py", ".gitattributes/child.py",
+                     "../.gitignore", "C:/.gitignore", "a//.gitignore",
+                     "private/.gitignore", "config/.gitattributes", "NUL/.gitignore",
+                     ".gitignore.", ".gitignore ", ".GITIGNORE", "src/api_key.py",
+                     "config.py", "state.py", "state_manager.py", "한글.py", "My Docs/a.py"):
+            with self.subTest(path=path):
+                self.assertFalse(safe_path(path))
+                self.assertEqual(evaluate(replace(self.scope, paths=(path,)),
+                                          replace(self.req, paths=(path,))).reason, "UNSAFE_PATH")
+
     def test_empty_scope_or_request(self):
         self.assertFalse(evaluate(replace(self.scope, paths=()), self.req).allowed)
         self.assertFalse(evaluate(self.scope, replace(self.req, paths=())).allowed)
@@ -403,6 +426,14 @@ class DevelopmentContractTests(unittest.TestCase):
                         dict(changed_paths=('src/main.py','src/main.py')),dict(host_id='other'),
                         dict(attempt_id='other'),dict(base_sha='d'*40),dict(candidate_sha='a'*40)):
             self.assertEqual(self.verify(p,**changes).status,'BLOCKED')
+
+    def test_candidate_equal_to_base_rejected_with_matching_report(self):
+        plan = self.preflight()
+        self.assertEqual(self.verify(plan).status, 'PASS')
+        report = self.report(plan)
+        report['snapshot']['id'] = self.request.source_sha
+        gate = self.verify(plan, candidate_sha=self.request.source_sha, report=report)
+        self.assertEqual((gate.status, gate.reason), ('BLOCKED', 'DEVELOPMENT_IDENTITY_MISMATCH'))
 
     def test_missing_failed_or_stale_evidence(self):
         p=self.preflight()

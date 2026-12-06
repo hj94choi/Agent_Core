@@ -37,10 +37,10 @@ The first command is a structure check, not integration evidence. Tests use supp
 Read the [runtime guide](Harness/portable_runtime/README.md) before configuring any real host. From the Harness directory, the synthetic runtime tests require only Python and Git; they do not require a GitHub login.
 
 ```sh
-python -B -c "import os,sys,unittest;p=os.path.abspath('portable_runtime');sys.path[:0]=[p,os.getcwd()];os.environ['PYTHONPATH']=os.pathsep.join([p,os.getcwd()]);r=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover('portable_runtime'));sys.exit(not r.wasSuccessful() or bool(r.skipped or r.expectedFailures or r.unexpectedSuccesses) or r.testsRun!=172)"
+python -B -c "import os,sys,unittest;p=os.path.abspath('portable_runtime');sys.path[:0]=[p,os.getcwd()];os.environ['PYTHONPATH']=os.pathsep.join([p,os.getcwd()]);r=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover('portable_runtime'));sys.exit(not r.wasSuccessful() or bool(r.skipped or r.expectedFailures or r.unexpectedSuccesses) or r.testsRun!=175)"
 ```
 
-The command expects the test count stated for this revision and rejects skips, expected failures and incomplete discovery. It is a local fixture check, not a release verification receipt. A real GitHub read additionally needs an independently approved host configuration and existing authorized GitHub CLI login. The runtime does not issue its own grants or automatically clear uncertain execution claims.
+The command expects the 175 runtime tests for this revision and rejects skips, expected failures and incomplete discovery. The expected count is not an execution result. The specification and library fixtures are verified separately above. It is a local fixture check, not a release verification receipt. A real GitHub read additionally needs an independently approved host configuration and existing authorized GitHub CLI login. The runtime does not issue its own grants or automatically clear uncertain execution claims.
 
 ## 5. Review the outcome
 
