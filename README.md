@@ -30,6 +30,8 @@ This is the current logical component and information-flow view, not a deploymen
 | [Engineering Standards](Engineering_Standards/README.md) | Select relevant development, Git, build, performance and UI guidance |
 | [Harness](Harness/README.md) | Python policy, planning and evidence primitives; optional bounded host integration |
 
+See the [change history](CHANGELOG.md) for material changes, compatibility notes and verification scope.
+
 ## Get started
 
 1. Read the [quick start](QUICKSTART.md).
