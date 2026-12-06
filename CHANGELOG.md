@@ -8,6 +8,18 @@ Material changes to Agent Core, grouped by date. Latest changes first.
 
 ## 2026-12-06
 
+**Local complete-distribution verification entry point**
+
+| Area / category | Before → After | Benefit |
+| --- | --- | --- |
+| Verification · Usability | Separate component commands and a manually maintained runtime count → optional root `verify.py` with an independent committed test-ID inventory. | One explicit local command; mismatched discovery or execution, duplicate/missing IDs and non-success outcomes fail closed. |
+| Verification · Source integrity | Host newline defaults could alter archived bytes → command-local LF settings and exact blob/mode verification. | Preserves the trusted committed source without changing Git configuration. |
+| Evidence · Traceability | Separate command output → exact source identities, per-stage commands, IDs, logs and digests in a new local directory outside the checkout. | Supports scoped review and evidence retention without an external service or authority grant; rejects a default temporary location inside the checkout. |
+
+**Compatibility:** Existing component commands, policy and runtime APIs, authorization boundaries and validators remain. The optional full-distribution command requires an existing trusted Git checkout and Python 3.10+. Unsupported inventory layouts are rejected rather than silently omitted.
+
+**Verification:** Retained evidence for 422 existing tests; twelve new verifier fixture methods have scoped evidence, including CRLF configuration, omission/baseline and temporary-output boundary regressions. This is mixed evidence, not a freshly executed 434-test suite. Linux CRLF configuration simulation does not establish native Windows or actual protected-host operation. No additional dependencies, network service or permission are required.
+
 **Conservative Git control-file compatibility and boundary verification**
 
 | Area / category | Before → After | Benefit |

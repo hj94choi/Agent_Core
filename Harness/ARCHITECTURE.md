@@ -60,4 +60,6 @@ Read-only environment discovery and inventory are not installation, restoration 
 
 The local coordination journal and OS lock cover cooperating controllers within the documented host boundary. A read-only or disjoint-scope proposal is not proof of an independently enforced write reservation. No general concurrent-write or cross-host execution claim follows from a scoped fixture.
 
+The optional distribution-root `verify.py` is a local trusted-fixture verification entry point, outside the policy and runtime dispatch pipeline. It reuses the existing specification validator and unittest suites, compares independent committed-source declarations with observed IDs, and records local evidence; it grants no host authority and is not an integration or execution mediator.
+
 See [library usage](README.md) and [bounded Runtime](portable_runtime/README.md) for entry points and verification instructions. Maintain this view and the root overview with the same candidate under the [documentation lifecycle](../Engineering_Standards/REPOSITORY_GOVERNANCE.md#documentation-lifecycle). The architecture describes included contracts and code, not verified production operation, automatic chat rollover, background scheduling, actual cross-host execution or host-independent containment.

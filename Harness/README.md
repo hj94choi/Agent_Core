@@ -66,7 +66,7 @@ The host owns authorization, source observation, evidence authenticity, actual d
 python -B -m unittest discover -s tests -v
 ```
 
-Git is required for the local ownership fixture. No private project, remote authentication or AI service is needed for the intended library scope. The prior distribution candidate has recorded evidence for 129 library checks, reused for matching inputs. The optional host runtime has separate verification evidence; neither result establishes verification of changed inputs. Recheck the applicable tests for the revision and environment you adopt.
+For the complete distribution, the [optional root verification command](../QUICKSTART.md) runs these fixtures with independent test-ID checks and local evidence. The new verifier tests in this library suite require the distribution-root `verify.py` and the existing Specification validator; use the full Core checkout to run them. Git is required for the local ownership fixture. No private project, remote authentication or AI service is needed for the intended library scope. The prior distribution candidate has recorded evidence for 129 library checks, reused for matching inputs. The optional host runtime has separate verification evidence; neither result establishes verification of changed inputs. Recheck the applicable tests for the revision and environment you adopt.
 
 ## Optional bounded runtime
 

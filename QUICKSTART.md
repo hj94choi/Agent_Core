@@ -20,27 +20,23 @@ An example task:
 
 Use an existing compatible Python 3.10+ environment and Git. No dependency installation is part of this preview. The [Harness guide](Harness/README.md) describes the included modules and a synthetic planning example.
 
-From the distribution root, verify the specification and the library separately:
+From the root of an existing trusted Git checkout of the complete Core distribution, run the optional local verification command:
 
 ```sh
-cd Specification
-python -B tools/validate_protocol.py
-python -B -m unittest discover -s tests -v
-cd ../Harness
-python -B -m unittest discover -s tests -v
+python -I -B verify.py --commit <full-commit-sha>
 ```
 
-The first command is a structure check, not integration evidence. Tests use supplied metadata and local synthetic fixtures. They do not prove automatic execution, authenticated authorization or operation on untested hosts.
+Replace the placeholder with the exact lowercase commit SHA. This command verifies the committed source, not uncommitted edits, and runs the existing specification validator and three unittest suites in temporary source snapshots. It derives expected flat unittest IDs from committed test declarations before imports, then compares expected, discovered, started and successful IDs. Missing, duplicate or extra IDs, loader errors, failures, errors, skips and expected/unexpected failures cannot produce PASS. Unsupported test layouts or altered/missing snapshot files require review. A dirty working tree is not modified or tested. Only run trusted committed code.
+
+For specification integration validation, add `--base-ref <full-ancestor-sha>` (or `--integration` for a verified initial root). The existing validator checks the actual committed specification inputs and ancestry. Without either option the baseline is explicitly NOT_RUN (structure only); a successful fixture run is not integration authority. Git newline defaults are overridden for the archive command only; repository settings are preserved and any transformed or omitted committed blob is rejected.
+
+Each invocation records the exact commit/tree, tracked inventory count and digest, interpreter and Git information, expected and observed IDs, per-stage command and elapsed time, raw logs and their SHA-256 digests in a new local evidence directory. The default is a retained OS temporary directory outside the checkout; if the configured temporary location is inside the checkout, the default is rejected. Use `--output` with a new path outside the checkout for durable local retention. The temporary source snapshot is created inside that external evidence directory and normally removed after execution. Keep evidence private unless transfer is separately authorized. A digest does not authenticate the producer or prove host authority. The inventory is independent of discovery, not independent of the trusted commit: review intentional test source removals against the applicable baseline separately. There is no upload, installation, new authority or automatic retry.
+
+For a scoped task, keep the existing component commands rather than repeating an unrelated full suite. For example, in `Specification` use `python -B tools/validate_protocol.py` and `python -B -m unittest discover -s tests -v`; in `Harness` use the applicable targeted unittest commands. These component checks do not establish the integrated inventory result.
 
 ## 4. Evaluate the bounded runtime (optional)
 
-Read the [runtime guide](Harness/portable_runtime/README.md) before configuring any real host. From the Harness directory, the synthetic runtime tests require only Python and Git; they do not require a GitHub login.
-
-```sh
-python -B -c "import os,sys,unittest;p=os.path.abspath('portable_runtime');sys.path[:0]=[p,os.getcwd()];os.environ['PYTHONPATH']=os.pathsep.join([p,os.getcwd()]);r=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover('portable_runtime'));sys.exit(not r.wasSuccessful() or bool(r.skipped or r.expectedFailures or r.unexpectedSuccesses) or r.testsRun!=175)"
-```
-
-The command expects the 175 runtime tests for this revision and rejects skips, expected failures and incomplete discovery. The expected count is not an execution result. The specification and library fixtures are verified separately above. It is a local fixture check, not a release verification receipt. A real GitHub read additionally needs an independently approved host configuration and existing authorized GitHub CLI login. The runtime does not issue its own grants or automatically clear uncertain execution claims.
+Read the [runtime guide](Harness/portable_runtime/README.md) before configuring any real host. The complete verification command above includes the synthetic runtime tests; these require only Python and Git and no GitHub login. A real GitHub read additionally needs an independently approved host configuration and an existing authorized GitHub CLI login. The runtime does not issue its own grants or automatically clear uncertain execution claims.
 
 ## 5. Review the outcome
 
