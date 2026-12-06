@@ -231,5 +231,150 @@ class CommandDeliveryTests(unittest.TestCase):
         self.assertNotIn(b'Get-Date', other_failure.stdout)
 
 
+class ResponseDeliveryTests(unittest.TestCase):
+    """Observe the actual CLI output, not only the recurrence helper's status."""
+
+    def envelope(self, *, complete=False, user_action='USER_TURN'):
+        from harness.orchestration import Work, Disposition, continue_work
+        from harness.policy import Scope
+        work = (Work(Scope('prepare', 'Example_App', 'a'*40, ('README.md',))),
+                Work(Scope('check', 'Example_App', 'a'*40, ('README.md',)), ('prepare',)))
+        observed = tuple(Disposition(w.scope, 'VERIFIED', 'fixture:' + w.scope.task_id)
+                         for w in (work if complete else work[:1]))
+        next_work = continue_work(work, observed, untouched=() if complete else ('check',))
+        choices = [] if user_action == 'NONE' else [dict(label='계속 진행',
+            instruction='검증된 기준을 유지하여 남은 검사만 진행해. 추가 비용이나 권한 확대 금지.')]
+        contract = dict(source_ref='fixture:reviewed-plan', task_id='response', source_sha='a'*40,
+                        reason=next_work.reason, next_task_id=next_work.task_id,
+                        user_action=user_action, choices=choices)
+        body = '[fixture]\n' + ('검증 완료.' if complete else '남은 검사: check.')
+        required = ['response']
+        evidence = {'response': {'expected_prefix': '[fixture]', 'actual_prefix': '[fixture]'}}
+        if complete:
+            required.append('completion')
+            evidence['completion'] = {'required': ['check'], 'observed': {'check':
+                {'status': 'PASS', 'evidence_ref': 'fixture:check'}}}
+        return dict(contract=contract, draft=dict(body=body, choices=[]), required=required, evidence=evidence)
+
+    def invoke(self, data, *, pinned=None, mode='--deliver-response'):
+        import subprocess
+        import sys
+        from pathlib import Path
+        raw = json.dumps(data, ensure_ascii=False).encode('utf-8')
+        if pinned is None:
+            pinned = hashlib.sha256(raw).hexdigest()
+        return subprocess.run([sys.executable, '-B', '-m', 'harness.recurrence', mode,
+                               '--review-sha256', pinned], cwd=Path(__file__).resolve().parents[1],
+                              input=raw, capture_output=True, timeout=10)
+
+    def test_omitted_choice_is_repaired_and_feedback_precedes_delivery(self):
+        data = self.envelope()
+        expected = (data['draft']['body'] + '\n\n' + data['contract']['choices'][0]['label'] + '\n' +
+                    data['contract']['choices'][0]['instruction'] + '\n').encode()
+        for draft in (data['draft'], {'body': data['draft']['body']}):
+            result = self.invoke(dict(data, draft=draft))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.stdout, expected)
+            event = json.loads(result.stderr)
+            self.assertEqual(event['reason'], 'CONTINUATION_OMITTED')
+            self.assertEqual(event['next_step'], 'REGRESSION_TEST')
+            self.assertIs(event['corrected'], True)
+            self.assertNotEqual(event['evidence_sha256'], event['corrected_sha256'])
+            self.assertNotIn(data['contract']['choices'][0]['instruction'].encode(), result.stderr)
+
+    def test_existing_choice_does_not_create_feedback_or_duplicate_output(self):
+        data = self.envelope()
+        data['draft']['choices'] = data['contract']['choices']
+        result = self.invoke(data)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.count(data['contract']['choices'][0]['instruction'].encode()), 1)
+        self.assertEqual(result.stderr, b'')
+
+    def test_complete_has_no_unnecessary_prompt(self):
+        data = self.envelope(complete=True, user_action='NONE')
+        result = self.invoke(data)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, (data['draft']['body'] + '\n').encode())
+        self.assertEqual(result.stderr, b'')
+        data['required'] = ['response']
+        result = self.invoke(data)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)['reason'], 'COMPLETION_CHECK_REQUIRED')
+        self.assertEqual(json.loads(result.stderr)['next_step'], 'COLLECT_EVIDENCE')
+
+    def test_false_prefix_and_missing_evidence_block_actual_output(self):
+        data = self.envelope()
+        data['draft']['body'] = 'wrong\nThis must not be delivered.'
+        result = self.invoke(data)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)['reason'], 'PREFIX_MISMATCH')
+        self.assertEqual(json.loads(result.stderr)['next_step'], 'REGRESSION_TEST')
+        self.assertNotIn(b'This must not be delivered.', result.stdout + result.stderr)
+        data = self.envelope()
+        data['evidence'] = {}
+        result = self.invoke(data)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)['reason'], 'CHECK_EVIDENCE_MISSING')
+        self.assertEqual(json.loads(result.stderr)['next_step'], 'COLLECT_EVIDENCE')
+
+    def test_wrong_or_unnecessary_choice_is_not_silently_replaced(self):
+        for data in (self.envelope(), self.envelope(complete=True, user_action='NONE')):
+            data['draft']['choices'] = [dict(label='Other', instruction='Unreviewed action')]
+            result = self.invoke(data)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(json.loads(result.stdout)['reason'], 'CONTINUATION_CHOICES_MISMATCH')
+            self.assertIs(json.loads(result.stderr)['corrected'], False)
+            self.assertNotIn(b'Unreviewed action', result.stdout + result.stderr)
+
+    def test_eligible_independent_work_blocks_terminal_delivery(self):
+        data = self.envelope(user_action='NONE')
+        result = self.invoke(data)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)['reason'], 'INDEPENDENT_WORK_REMAINS')
+        self.assertIs(json.loads(result.stderr)['corrected'], False)
+
+    def test_fresh_process_and_no_new_evidence_challenge(self):
+        data = self.envelope()
+        raw = json.dumps(data, ensure_ascii=False).encode('utf-8')
+        pinned = hashlib.sha256(raw).hexdigest()
+        first = self.invoke(data, pinned=pinned)
+        again = self.invoke(data, pinned=pinned)
+        self.assertEqual(first.returncode, 0)
+        self.assertEqual((first.stdout, first.stderr), (again.stdout, again.stderr))
+        data['contract']['choices'][0]['instruction'] = 'Changed scope'
+        result = self.invoke(data, pinned=pinned)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)['reason'], 'REVIEW_IDENTITY_MISMATCH')
+        self.assertNotIn(b'Changed scope', result.stdout + result.stderr)
+
+    def test_invalid_contract_and_unsafe_text_block(self):
+        for patch in ({'reason': 'ALL_VERIFIED'}, {'user_action': 'OWNER_DECISION'},
+                      {'choices': [{'label': 'bad\nlabel', 'instruction': 'a'}]},
+                      {'choices': []}, {'source_sha': 'unknown'}):
+            data = self.envelope()
+            data['contract'].update(patch)
+            result = self.invoke(data)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(json.loads(result.stdout)['reason'], 'INVALID_INPUT')
+        data = self.envelope()
+        data['draft']['body'] += '\x1b[2J'
+        self.assertEqual(self.invoke(data).returncode, 2)
+
+    def test_reserved_decision_and_global_stop_are_distinct(self):
+        from harness.orchestration import Work, Disposition, continue_work
+        from harness.policy import Scope
+        data = self.envelope()
+        task = Work(Scope('check', 'Example_App', 'a'*40, ('README.md',)))
+        state = continue_work((task,), (Disposition(task.scope, 'OWNER_WAIT', 'fixture:reserved'),))
+        data['contract'].update(reason=state.reason, next_task_id=state.task_id, user_action='OWNER_DECISION')
+        data['contract']['choices'] = [dict(label='결정', instruction='승인된 범위의 선택만 제출해.')]
+        result = self.invoke(data)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(data['contract']['choices'][0]['instruction'].encode(), result.stdout)
+        state = continue_work((task,), stop=True)
+        data['contract'].update(reason=state.reason, next_task_id=state.task_id, user_action='NONE', choices=[])
+        self.assertEqual(self.invoke(data).stdout, (data['draft']['body'] + '\n').encode())
+
+
 if __name__ == '__main__':
     unittest.main()

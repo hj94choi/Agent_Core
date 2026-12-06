@@ -82,6 +82,37 @@ class GitContextTests(unittest.TestCase):
         self.assertEqual(self.command(self.core, 'status', '--porcelain'), before)
         self.assertNotIn('canonical\\n', repr(docs[0]))
 
+    def test_blob_size_and_path_share_one_tree_read(self):
+        from git_context import _Git
+        real_run = _Git.run
+        calls = []
+        def observe(reader, root, *args, **kwargs):
+            calls.append(args)
+            return real_run(reader, root, *args, **kwargs)
+        with patch.object(_Git, 'run', observe):
+            docs = self.read()
+        self.assertEqual(sum(args[:2] == ('ls-tree', '-lz') for args in calls), len(docs))
+        self.assertFalse(any(args[:2] == ('cat-file', '-s') for args in calls))
+        self.assertEqual(sum(args[:2] == ('cat-file', 'blob') for args in calls), len(docs))
+
+    def test_empty_and_maximum_size_documents(self):
+        for data in (b'', b'x' * 200000):
+            with self.subTest(size=len(data)):
+                self.change_document(data)
+                self.assertEqual(self.read()[-1].content.encode('utf-8'), data)
+
+    def test_size_observation_must_match_actual_blob(self):
+        from git_context import _Git
+        real_run = _Git.run
+        def wrong_size(reader, root, *args, **kwargs):
+            result = real_run(reader, root, *args, **kwargs)
+            if args[:2] == ('ls-tree', '-lz') and args[-1] == 'README.md':
+                import re
+                return re.sub(rb'(blob [a-f0-9]{40} +)[0-9]+\t', rb'\g<1>1\t', result)
+            return result
+        with patch.object(_Git, 'run', wrong_size), self.assertRaisesRegex(ReadBlocked, 'DOCUMENT_IDENTITY_MISMATCH'):
+            self.read()
+
     def test_missing_scope_blocks_before_git(self):
         with patch('git_context._Git') as reader, self.assertRaises(ValueError):
             self.read(allowed_sources=self.scope[:-1])

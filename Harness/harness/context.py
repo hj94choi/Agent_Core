@@ -50,5 +50,18 @@ def select(text, expected_blob, kind, *, user_context=False):
         wanted |= {'USR'}
     if not wanted.issubset({m[1].split('-')[0] for m in parts}):
         raise ValueError('required rule category missing')
-    sections = tuple((m[1], re.split(r'^## ', text[m.start():parts[i+1].start() if i+1 < len(parts) else len(text)], maxsplit=1, flags=re.M)[0].strip()) for i, m in enumerate(parts) if m[1].split('-')[0] in wanted)
-    return Context(version, expected_blob, sections)
+    sections = []
+    for i, match in enumerate(parts):
+        rule = match[1]
+        if rule[:3] not in wanted:
+            continue
+        start = match.start()
+        end = parts[i + 1].start() if i + 1 < len(parts) else len(text)
+        # The rule starts with '### ', so only a later line can start '## '.
+        # Search the original text rather than allocating and scanning a slice
+        # with the regular expression for each selected rule.
+        boundary = text.find('\n## ', start, end)
+        if boundary != -1:
+            end = boundary
+        sections.append((rule, text[start:end].strip()))
+    return Context(version, expected_blob, tuple(sections))

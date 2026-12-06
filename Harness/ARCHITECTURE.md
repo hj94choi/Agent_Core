@@ -15,6 +15,12 @@ flowchart TD
     D -->|Pinned digest and supplied checks| H
     H -->|Denied or uncertain| B[Block dispatch]
     H -->|Rules or library only| V[Verification and outcome]
+    H -->|Optional cooperating development host| DP[Development preflight]
+    DP -->|Accepted metadata and independent authority| W[Host-owned authorized development]
+    DP -->|Blocked| B
+    W --> DR[Host observations and candidate review]
+    DR -->|Supplied evidence accepted| V
+    DR -->|Rejected| BI[Block integration]
     H -->|Independent bounded run grant| R[Runtime: read, select, coordinate, run]
     R --> J[Local journal and exact evidence]
     J --> Q{Independent terminal settlement and recovery grant}
@@ -22,6 +28,10 @@ flowchart TD
     Q -->|Missing or uncertain| K[Retain claim]
     J --> V
     V --> F[Feedback and recurrence]
+    V -->|Optional reviewed response| A[Response delivery and bounded omission repair]
+    O -->|Current continuation| A
+    A -->|Feedback receipt| F
+    A -->|Accepted body and choices| U[Cooperating host display]
     F -->|Proposal, not dispatch| O
 ```
 
@@ -30,16 +40,20 @@ flowchart TD
 | Policy | `Specification/`, `Engineering_Standards/`, `harness/policy.py` |
 | Context | `harness/context.py`, `portable_runtime/context_plan.py`, `git_context.py` |
 | Planning and state | `harness/orchestration.py`, `ownership.py`, `workflow.py` |
+| Development contract | `harness/workflow.py`: `prepare_development`, `DevelopmentPlan`, `review_development`; host-supplied metadata and independently observed evidence |
 | Verification | `harness/validation.py`, `outcome.py`, `portable_runtime/runtime_evidence.py` |
 | Runtime | `portable_runtime/host_entry.py`, `regression.py`, `coordination.py` |
 | Environment | `portable_runtime/environment_discovery.py`, `environment_inventory.py`, `environment_plan.py` |
 | Reviewed command delivery | `harness/recurrence.py`: optional `--deliver-reviewed` with a separately obtained `--review-sha256`; exact bytes and supplied checks, no execution |
+| Reviewed response delivery | `harness/recurrence.py`: `prepare_reviewed_response` / `--deliver-response`; checked artifact and bounded choice repair, host-rendered controls or terminal fallback |
 | Feedback and reporting | `harness/ownership.py`, `recurrence.py`, `response_prefix.py`, `feedback.py`, `trace.py` |
 | Adapters | Caller-owned grants, exact committed Git sources, bounded GET, supplied native compatibility/eligibility observations; no required external service |
 
 Paths in this table are relative to Harness unless they name a top-level component. Explicit `PreTask` and `OnContextGap` hooks are synchronous planning only. No automatic interception or remote write is implied. Feedback intake and selected task proposals bind exact snapshots and current observations, never confer dispatch authority. A trusted in-process selected run adds local ownership eligibility and stable repository identity checks to the existing regression path; it cannot establish a distributed reservation. An ordinary bounded local run remains independent of this planning route.
 
-The reviewed-command delivery path is optional. A trusted controller obtains the approved digest independently of the draft, supplies the exact reviewed envelope, and enforces its result before any downstream use. The library rejects unpinned or altered envelopes; it does not authenticate the review, execute the command, intercept hosted chat, or grant authority. Planning, delivery and runtime execution are separate contracts, not mandatory consecutive steps for every task.
+The reviewed-command delivery path is optional. A trusted controller obtains the approved digest independently of the draft, supplies the exact reviewed envelope, and enforces its result before any downstream use. The library rejects unpinned or altered envelopes; it does not authenticate the review, execute the command, intercept hosted chat, or grant authority. The optional response path reuses the independent byte pin, current continuation and recurrence checks. It permits only a deterministic omission repair and emits feedback before the cooperating host displays the accepted response; the host retains feedback and owns rendering and submission. No automatic hosted-chat interception or generic semantic validation is provided. Planning, delivery and runtime execution are separate contracts, not mandatory consecutive steps for every task.
+
+The optional development contract binds approved constraint values and the full mandatory/affected/remaining inventory to a host-retained plan identity. The cooperating host must enforce preflight before edit dispatch and candidate review before its independently authorized integration route. Its evidence and observations must come from the actual candidate, not the proposed plan. The library cannot grant edit authority, intercept other effect paths or authenticate supplied observations. A stale plan receipt is not reusable after its inventory changes.
 
 Read-only environment discovery and inventory are not installation, restoration or permission to execute. An independent host grant and actual environment verification are required. Terminal receipts, verified exact log evidence and independent settlement are separate from planning. Uncertain execution remains held; never infer that a child stopped because a controller exited, or automatically replay it. Shared task state requires an independently protected authority and verified atomic state transport; the included local journal is not that transport.
 

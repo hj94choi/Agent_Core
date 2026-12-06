@@ -6,6 +6,8 @@ import sys
 from dataclasses import dataclass
 
 from .response_prefix import check_response_identity
+from .feedback import propose
+from .policy import valid_id
 
 
 @dataclass(frozen=True)
@@ -200,6 +202,151 @@ def evaluate(required, evidence):
     return tuple(results)
 
 
+def _choices(rows):
+    """Bound plain-text choices; the host must render them as text, never code."""
+    if type(rows) is not list or len(rows) > 8:
+        raise ValueError('invalid choices')
+    result = []
+    for row in rows:
+        if type(row) is not dict or set(row) != {'label', 'instruction'}:
+            raise ValueError('invalid choice')
+        label, instruction = row['label'], row['instruction']
+        if not all(isinstance(v, str) and 0 < len(v) <= limit and v == v.strip()
+                   and v.isprintable() for v, limit in ((label, 120), (instruction, 4096))):
+            raise ValueError('invalid choice text')
+        result.append((label, instruction))
+    if len({label for label, _ in result}) != len(result) or len({text for _, text in result}) != len(result):
+        raise ValueError('ambiguous choices')
+    return tuple(result)
+
+
+def _prepare_response(data):
+    """Prepare a reviewed response for a trusted controller, not a hosted-chat hook.
+
+    The controller must obtain the continuation from its current planning/outcome
+    state, decide whether the surface actually needs user action, and independently
+    review the exact envelope. Only a missing choice list can be repaired, from
+    that reviewed contract. No user action, authority or semantic PASS is inferred.
+    The caller must retain returned feedback and deliver only a PASS artifact.
+    """
+    if type(data) is not dict or set(data) != {'contract', 'draft', 'required', 'evidence'}:
+        raise ValueError('invalid response envelope')
+    contract, draft = data['contract'], data['draft']
+    if (type(contract) is not dict or set(contract) != {'source_ref', 'task_id', 'source_sha',
+            'reason', 'next_task_id', 'user_action', 'choices'} or not ref(contract['source_ref'])
+            or not valid_id(contract['task_id']) or not digest(contract['source_sha'])):
+        raise ValueError('invalid response contract')
+    reason, next_id, action = (contract[k] for k in ('reason', 'next_task_id', 'user_action'))
+    expected = _choices(contract['choices'])
+    modes = {'READY': ('NONE', 'USER_TURN'), 'ALL_VERIFIED': ('NONE',), 'GLOBAL_STOP': ('NONE',),
+             'CAPABILITY_BLOCKED': ('NONE', 'OWNER_DECISION', 'HANDOFF'),
+             'BLOCKED_REMAINDER': ('NONE', 'OWNER_DECISION', 'HANDOFF')}
+    if (not isinstance(reason, str) or reason not in modes or action not in modes[reason]
+            or (not valid_id(next_id) if reason == 'READY' else next_id is not None)
+            or bool(expected) != (action != 'NONE')):
+        raise ValueError('invalid continuation contract')
+    if (type(draft) is not dict or set(draft) not in ({'body'}, {'body', 'choices'})
+            or not isinstance(draft['body'], str) or not draft['body'].strip()
+            or len(draft['body']) > 65536
+            or any(not c.isprintable() and c not in '\n\t' for c in draft['body'])):
+        raise ValueError('invalid response draft')
+    body = draft['body']
+    actual = _choices(draft.get('choices', []))
+    before = json.dumps(data, sort_keys=True,
+                        ensure_ascii=True, separators=(',', ':')).encode('ascii')
+
+    def feedback(reason_code, *, corrected=None, confirmed=True):
+        after = (json.dumps(dict(data, draft=corrected), sort_keys=True,
+                            ensure_ascii=True, separators=(',', ':')).encode('ascii')
+                 if corrected is not None else before)
+        old_sha, new_sha = hashlib.sha1(before).hexdigest(), hashlib.sha1(after).hexdigest()
+        proposal = propose(cause='noncompliance' if confirmed else None, evidence_sha=old_sha,
+                           previous_condition=old_sha, current_condition=new_sha, attempts=0, limit=1)
+        return dict(reason=reason_code, task_id=contract['task_id'], source_sha=contract['source_sha'],
+                    evidence_sha256=hashlib.sha256(before).hexdigest(),
+                    corrected_sha256=hashlib.sha256(after).hexdigest() if proposal.retry_allowed else None,
+                    next_step=proposal.next_step, corrected=proposal.retry_allowed)
+
+    def blocked(reason_code, *, confirmed=True):
+        return dict(gate='BLOCKED', reason=reason_code, feedback=feedback(reason_code, confirmed=confirmed))
+
+    # A READY task is not a reason to ask for approval. Only the independently
+    # observed surface constraint may require a user turn instead of continuing.
+    if reason == 'READY' and action == 'NONE':
+        return blocked('INDEPENDENT_WORK_REMAINS')
+    required, evidence = data['required'], data['evidence']
+    if not isinstance(required, list) or 'command_delivery' in required or not isinstance(evidence, dict):
+        raise ValueError('invalid response checks')
+    if reason == 'ALL_VERIFIED' and 'completion' not in required:
+        return blocked('COMPLETION_CHECK_REQUIRED', confirmed=False)
+    evidence = dict(evidence)
+    for name in ('response', 'response_identity'):
+        if name in required and isinstance(evidence.get(name), dict):
+            # Observe the actual rendered first line, not the draft's assertion.
+            evidence[name] = dict(evidence[name], actual_prefix=body.split('\n', 1)[0])
+    results = evaluate(required, evidence)
+    failed = next((row for row in results if row.status == 'FAIL'), None)
+    if failed is None:
+        failed = next((row for row in results if row.status != 'PASS'), None)
+    if failed is not None:
+        return blocked(failed.reason, confirmed=failed.status == 'FAIL')
+    event = None
+    if actual != expected:
+        if actual or not expected:
+            return blocked('CONTINUATION_CHOICES_MISMATCH')
+        # One deterministic correction, not a model retry or a work replay.
+        corrected = dict(draft, choices=contract['choices'])
+        event = feedback('CONTINUATION_OMITTED', corrected=corrected)
+        if not event['corrected'] or _choices(corrected['choices']) != expected:
+            return blocked('CONTINUATION_CORRECTION_BLOCKED')
+        actual = expected
+    return dict(gate='PASS', reason='REVIEWED_RESPONSE_READY', body=body,
+                choices=actual, feedback=event)
+
+
+def prepare_reviewed_response(raw, review_sha256):
+    """Shared byte-pinned response entry point for terminal and interactive hosts.
+
+    The expected digest must come from an independent current review. This API
+    does not authenticate the controller or submit a choice. A host must retain
+    feedback before rendering a PASS result, and bind its actual controls to the
+    returned exact choices; a direct draft-rendering bypass is not protected.
+    """
+    def blocked(reason):
+        return dict(gate='BLOCKED', reason=reason, feedback=None)
+
+    if not digest(review_sha256, 64):
+        return blocked('REVIEW_IDENTITY_REQUIRED')
+    if type(raw) is not bytes or not 0 < len(raw) <= 262144:
+        return blocked('INVALID_INPUT')
+    if hashlib.sha256(raw).hexdigest() != review_sha256:
+        return blocked('REVIEW_IDENTITY_MISMATCH')
+    try:
+        return _prepare_response(json.loads(raw.decode('utf-8'), object_pairs_hook=_unique_fields))
+    except (ValueError, TypeError, RecursionError):
+        return blocked('INVALID_INPUT')
+
+
+def _deliver_response(raw, review_sha256):
+    result = prepare_reviewed_response(raw, review_sha256)
+    if result['feedback'] is not None:
+        # A host retains this sanitized receipt in its existing evidence route.
+        sys.stderr.write(json.dumps(result['feedback'], sort_keys=True) + '\n')
+        sys.stderr.flush()
+    if result['gate'] != 'PASS':
+        print(json.dumps({'gate': result['gate'], 'reason': result['reason']}))
+        return 2 if result['reason'] in ('INVALID_INPUT', 'REVIEW_IDENTITY_REQUIRED') else 1
+    # The terminal is a plain-text fallback; interactive hosts render the same
+    # approved choices and submit only after an actual user selection.
+    text = result['body']
+    if not text.endswith('\n'):
+        text += '\n'
+    for label, instruction in result['choices']:
+        text += '\n' + label + '\n' + instruction + '\n'
+    sys.stdout.buffer.write(text.encode('utf-8'))
+    return 0
+
+
 def _unique_fields(pairs):
     value = dict(pairs)
     if len(value) != len(pairs):
@@ -215,7 +362,7 @@ def main():
     behavior. This entry point never executes the artifact.
     """
     args = sys.argv[1:]
-    deliver = bool(args) and args[0] == '--deliver-reviewed'
+    deliver = bool(args) and args[0] in ('--deliver-reviewed', '--deliver-response')
     if deliver and (len(args) != 3 or args[1] != '--review-sha256' or not digest(args[2], 64)):
         print(json.dumps({'gate': 'BLOCKED', 'reason': 'REVIEW_IDENTITY_REQUIRED'}))
         return 2
@@ -224,6 +371,8 @@ def main():
         return 2
     try:
         raw = sys.stdin.buffer.read(262145)
+        if deliver and args[0] == '--deliver-response':
+            return _deliver_response(raw, args[2])
         if not 0 < len(raw) <= 262144:
             raise ValueError('input limit')
         if deliver and hashlib.sha256(raw).hexdigest() != args[2]:

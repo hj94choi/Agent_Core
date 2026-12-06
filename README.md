@@ -22,7 +22,7 @@ flowchart TD
     F -->|Next-step proposal| P
 ```
 
-This is the current logical component and information-flow view, not a deployment diagram or an automatically executed pipeline. Consumers may adopt the rules alone, use the library, or integrate the optional bounded runtime. Authority, dispatch and independent settlement remain with the trusted host or operator. The [implementation architecture](Harness/ARCHITECTURE.md) expands the planning, exact reviewed-command, local coordination and recovery boundaries; the [runtime guide](Harness/portable_runtime/README.md) defines actual entry points.
+This is the current logical component and information-flow view, not a deployment diagram or an automatically executed pipeline. Consumers may adopt the rules alone, use the library, or integrate the optional bounded runtime. Authority, dispatch and independent settlement remain with the trusted host or operator. The [implementation architecture](Harness/ARCHITECTURE.md) expands the planning, optional development preflight and candidate review, reviewed command and response delivery, local coordination and recovery boundaries; the [runtime guide](Harness/portable_runtime/README.md) defines actual entry points.
 
 | Component | Role |
 | --- | --- |
@@ -35,7 +35,7 @@ This is the current logical component and information-flow view, not a deploymen
 1. Read the [quick start](QUICKSTART.md).
 2. Select the specification and relevant engineering guidance for your project.
 3. Define the allowed task, sources, paths and acceptance criteria before acting.
-4. Use the Harness library or the optional [bounded runtime](Harness/portable_runtime/README.md) when its documented host requirements fit the task.
+4. Use the [Harness library](Harness/README.md) for cooperating host development preflight and candidate review, or the optional [bounded runtime](Harness/portable_runtime/README.md) when its documented host requirements fit the task.
 
 No account belonging to the maintainer, paid API, specific model or private project is required for the documentation or the synthetic runtime fixtures.
 

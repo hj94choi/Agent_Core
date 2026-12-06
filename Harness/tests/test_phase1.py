@@ -303,5 +303,114 @@ class MergePreflightTests(unittest.TestCase):
         report['results'].append(report['results'][0])
         self.assertEqual(self.assess(report=report).reason, 'DUPLICATE_RESULT')
 
+class DevelopmentContractTests(unittest.TestCase):
+    def setUp(self):
+        from harness.workflow import prepare_development, review_development
+        self.prepare = prepare_development
+        self.review = review_development
+        self.scope = Scope('task', 'Example', 'a'*40, ('src/main.py',))
+        self.request = Request('task', 'Example', 'a'*40, 'inspect_metadata', ('src/main.py',))
+        self.approved = {'interface': 'native'}
+        self.mandatory = {('VERIFICATION_STATE', 'acceptance'): ('observed:acceptance',)}
+        self.affected = {('VERIFICATION_STATE', 'ui'): ('observed:ui',)}
+        self.remaining = {('VERIFICATION_STATE', 'unrelated'): ('observed:unrelated',)}
+        self.standards = {'AOS': 'c'*40}
+
+    def preflight(self, **changes):
+        args = dict(host_id='fixture', attempt_id='attempt', approved=self.approved,
+                    proposed=self.approved, standards=self.standards, mandatory=self.mandatory,
+                    affected=self.affected, remaining=self.remaining, risk='routine')
+        args.update(changes)
+        return self.prepare(self.scope, self.request, **args)
+
+    def report(self, plan):
+        rows, revisions = plan.verification
+        return dict(schema_version=1, repository='Example', snapshot={'id':'b'*40,'dirty':False},
+                    standards=dict(revisions), development_plan_sha256=plan.identity,
+                    results=[dict(check_id=check, subject=subject, status='PASS', applicability='APPLICABLE',
+                                  requirement='REQUIRED', evidence=list(refs), reason_code='OBSERVED',
+                                  message='fixture', exception_ref=None) for check,subject,refs in rows])
+
+    def verify(self, plan, **changes):
+        args = dict(host_id='fixture', attempt_id='attempt', base_sha='a'*40, candidate_sha='b'*40,
+                    changed_paths=('src/main.py',), observed=self.approved, report=self.report(plan))
+        args.update(changes)
+        return self.review(plan, **args)
+
+    def test_preflight_rejects_drift_before_dispatch(self):
+        for proposed in ({'interface':'web'}, {}, {'interface':'native','extra':'x'}):
+            with self.subTest(proposed=proposed):
+                self.assertEqual(self.preflight(proposed=proposed).status,'BLOCKED')
+        self.request = replace(self.request, action='edit', change_sha='b'*40)
+        self.assertEqual(self.preflight().status,'BLOCKED')
+
+    def test_risk_selection_preserves_mandatory(self):
+        a,b=self.preflight(),self.preflight(risk='elevated')
+        self.assertEqual({r[1] for r in a.verification[0]}, {'acceptance','ui'})
+        self.assertEqual({r[1] for r in b.verification[0]}, {'acceptance','ui','unrelated'})
+        for args in (dict(mandatory={}),dict(remaining=self.mandatory),dict(risk='unknown')):
+            self.assertEqual(self.preflight(**args).status,'BLOCKED')
+
+    def test_review_rejects_plan_from_different_check_inventory(self):
+        original = self.preflight()
+        deferred_changed = self.preflight(
+            remaining={('VERIFICATION_STATE', 'different'): ('observed:different',)})
+        reclassified = self.preflight(
+            mandatory=self.affected, affected=self.mandatory)
+        old_report = self.report(original)
+        for plan in (deferred_changed, reclassified):
+            with self.subTest(inventory=plan.check_inventory):
+                self.assertEqual(plan.verification, original.verification)
+                self.assertNotEqual(plan.identity, original.identity)
+                self.assertEqual(self.verify(plan, report=old_report).reason,
+                                 'DEVELOPMENT_EVIDENCE_MISMATCH')
+                self.assertEqual(self.verify(plan).status, 'PASS')
+
+    def test_exact_candidate_review(self):
+        self.assertEqual(self.verify(self.preflight()).status,'PASS')
+        self.assertEqual(self.verify(self.preflight(), observed={'interface':'web'}).reason,
+                         'DEVELOPMENT_CONSTRAINT_MISMATCH')
+
+    def test_outside_scope_and_stale_identity(self):
+        p=self.preflight()
+        for changes in (dict(changed_paths=('src/other.py',)),dict(changed_paths=()),
+                        dict(changed_paths=('src/main.py','src/main.py')),dict(host_id='other'),
+                        dict(attempt_id='other'),dict(base_sha='d'*40),dict(candidate_sha='a'*40)):
+            self.assertEqual(self.verify(p,**changes).status,'BLOCKED')
+
+    def test_missing_failed_or_stale_evidence(self):
+        p=self.preflight()
+        for status in ('FAIL','NOT_RUN','UNVERIFIED'):
+            r=self.report(p);r['results'][0]['status']=status
+            self.assertEqual(self.verify(p,report=r).status,'BLOCKED')
+        r=self.report(p);r['results'].pop()
+        self.assertEqual(self.verify(p,report=r).status,'BLOCKED')
+        for changes in (dict(development_plan_sha256='0'*64),dict(snapshot={'id':'d'*40,'dirty':False}),
+                        dict(snapshot={'id':'b'*40,'dirty':True}),dict(standards={'AOS':'d'*40})):
+            self.assertEqual(self.verify(p,report=dict(self.report(p),**changes)).status,'BLOCKED')
+
+    def test_real_host_rejects_design_and_observes_actual_file(self):
+        import ast, tempfile, hashlib
+        from pathlib import Path
+        from harness.workflow import DevelopmentPlan
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'main.py'; path.write_text('INTERFACE = "old"\n')
+            before=path.read_bytes()
+            def guarded_edit(value):
+                p=self.preflight(proposed={'interface':value})
+                if isinstance(p,DevelopmentPlan):
+                    path.write_text(f'INTERFACE = {value!r}\n')
+                return p
+            self.assertEqual(guarded_edit('web').status,'BLOCKED')
+            self.assertEqual(path.read_bytes(),before)
+            p=guarded_edit('native')
+            data=path.read_bytes(); candidate=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+            observed=ast.literal_eval(ast.parse(data).body[0].value)
+            r=self.report(p); r['snapshot']['id']=candidate
+            self.assertEqual(self.verify(p, candidate_sha=candidate, observed={'interface':observed},report=r).status,'PASS')
+            path.write_text('INTERFACE = "web"\n')
+            self.assertEqual(self.verify(p, candidate_sha=candidate, observed={'interface':ast.literal_eval(ast.parse(path.read_bytes()).body[0].value)},report=r).status,'BLOCKED')
+
+
 if __name__ == "__main__":
     unittest.main()

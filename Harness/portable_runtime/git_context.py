@@ -131,16 +131,16 @@ class _Git:
 
     def blob(self, root, binding, source):
         path = source.path.encode('ascii')
-        entry = self.run(root, 'ls-tree', '-z', '--full-tree', binding.revision, '--', source.path)
-        match = re.fullmatch(rb'100644 blob ([a-f0-9]{40})\t' + re.escape(path) + rb'\x00', entry)
+        # ls-tree reports mode, object identity and object size in one read.
+        entry = self.run(root, 'ls-tree', '-lz', '--full-tree', binding.revision, '--', source.path)
+        match = re.fullmatch(rb'100644 blob ([a-f0-9]{40}) +([0-9]{1,12})\t' + re.escape(path) + rb'\x00', entry)
         _require(match is not None, 'NOT_A_REGULAR_TRACKED_DOCUMENT')
         blob = match[1].decode('ascii')
-        size = self.run(root, 'cat-file', '-s', blob).strip()
-        _require(re.fullmatch(rb'[0-9]{1,8}', size) is not None and int(size) <= _MAX_BLOB,
-                 'DOCUMENT_SIZE_LIMIT')
+        size = int(match[2])
+        _require(size <= _MAX_BLOB, 'DOCUMENT_SIZE_LIMIT')
         raw = self.run(root, 'cat-file', 'blob', blob, limit=_MAX_BLOB)
         digest = hashlib.sha1(b'blob ' + str(len(raw)).encode('ascii') + b'\0' + raw).hexdigest()
-        _require(len(raw) == int(size) and digest == blob and b'\0' not in raw, 'DOCUMENT_IDENTITY_MISMATCH')
+        _require(len(raw) == size and digest == blob and b'\0' not in raw, 'DOCUMENT_IDENTITY_MISMATCH')
         try:
             content = raw.decode('utf-8')
         except UnicodeError:

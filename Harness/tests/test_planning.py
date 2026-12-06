@@ -98,6 +98,21 @@ class ContextTests(unittest.TestCase):
         self.assertIn('COD-010', dict(c.sections))
         self.assertNotIn('NUM-010', dict(c.sections))
 
+    def test_selection_stops_at_section_heading(self):
+        for newline in ('\n', '\r\n'):
+            with self.subTest(newline=newline):
+                text = self.text().replace('body\n', 'body\ninline ## text\n'
+                                           '#### nested\n## Section\nignored\n')
+                text = text.replace('\n', newline)
+                # The version parser intentionally requires its original LF form.
+                text = text.replace('**Version:** 0.5.1\r\n', '**Version:** 0.5.1\n')
+                # Rule headings retain their CRLF bytes; trimming strips the trailing CR.
+                result = select(text, self.digest(text), 'code')
+                expected = newline.join(('### COD-010 — Example', 'body',
+                                         'inline ## text', '#### nested'))
+                self.assertEqual(dict(result.sections)['COD-010'], expected)
+                self.assertTrue(all('ignored' not in body for _, body in result.sections))
+
     def test_mismatch_and_missing(self):
         s = self.text()
         with self.assertRaises(ValueError): select(s, SHA, 'code')

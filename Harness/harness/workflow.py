@@ -5,8 +5,8 @@ import json
 import os
 from pathlib import Path
 import stat
-from .policy import Request, matches_metadata, metadata_request, valid_id, valid_sha
-from .validation import Gate, verification_identity
+from .policy import Request, evaluate, matches_metadata, metadata_request, safe_path, valid_id, valid_sha
+from .validation import Gate, assess, verification_identity
 
 
 @dataclass(frozen=True)
@@ -65,6 +65,104 @@ def advance(task, event, *, source_sha, decision=None, gate=None):
     if (task.state, event) == ('REVIEW', 'finish_report'):
         return replace(task, state='FINALIZE' if metadata_request(task.request) and task.verification and task.attempts > 0 else 'BLOCKED')
     raise ValueError('invalid transition')
+
+
+@dataclass(frozen=True)
+class DevelopmentPlan:
+    """Host-retained, private metadata; not permission to edit or publish."""
+    request: Request
+    host_id: str
+    attempt_id: str
+    risk: str
+    constraints: tuple
+    check_inventory: tuple
+    verification: tuple
+
+    @property
+    def identity(self):
+        raw = json.dumps(asdict(self), sort_keys=True, separators=(',', ':'),
+                         ensure_ascii=True).encode('ascii')
+        return hashlib.sha256(raw).hexdigest()
+
+
+def _development_choices(values):
+    if (type(values) is not dict or not 0 < len(values) <= 64
+            or not all(valid_id(k) and valid_id(v) for k, v in values.items())):
+        raise ValueError('invalid development choices')
+    return tuple(sorted(values.items()))
+
+
+def prepare_development(scope, request, *, host_id, attempt_id, approved, proposed,
+                        standards, mandatory, affected, remaining, risk):
+    """Preflight for cooperating project hosts, with no tool or write authority.
+
+    The host independently establishes the approved constraint values, authority,
+    risk and complete check inventory. Use opaque local IDs, not private text.
+    A routine task selects mandatory plus affected checks; elevated tasks select
+    all checks. Mandatory checks never depend on the caller's risk label. The
+    host must recheck mutable authority immediately before any sensitive effect.
+    """
+    decision = evaluate(scope, request)
+    if not matches_metadata(decision, request):
+        return Gate('BLOCKED', decision.reason)
+    try:
+        if not valid_id(host_id) or not valid_id(attempt_id) or risk not in ('routine', 'elevated'):
+            raise ValueError('invalid development context')
+        constraints = _development_choices(approved)
+        choices = _development_choices(proposed)
+        if constraints != choices:
+            return Gate('BLOCKED', 'DEVELOPMENT_CONSTRAINT_MISMATCH')
+        if (not all(type(x) is dict for x in (mandatory, affected, remaining))
+                or not mandatory or set(mandatory) & (set(affected) | set(remaining))
+                or set(affected) & set(remaining)):
+            raise ValueError('invalid development check inventory')
+        checks = dict(mandatory)
+        checks.update(affected)
+        all_checks = dict(checks)
+        all_checks.update(remaining)
+        inventory, revisions = verification_identity(standards, all_checks)
+        partitions = tuple(tuple(row for row in inventory if row[:2] in section)
+                           for section in (mandatory, affected, remaining))
+        selected = inventory if risk == 'elevated' else tuple(
+            row for row in inventory if row[:2] in checks)
+        return DevelopmentPlan(request, host_id, attempt_id, risk, constraints,
+                               partitions, (selected, revisions))
+    except (TypeError, ValueError):
+        return Gate('BLOCKED', 'INVALID_DEVELOPMENT_PLAN')
+
+
+def review_development(plan, *, host_id, attempt_id, base_sha, candidate_sha,
+                       changed_paths, observed, report):
+    """Review host-observed candidate, independent project checks and exact plan.
+
+    Actual path/commit observations and evidence authenticity belong to the host.
+    A PASS is only supplied-evidence acceptance, never permission to merge or
+    evidence that all effects were intercepted. No source data or network I/O.
+    """
+    blocked = lambda reason: Gate('BLOCKED', reason)
+    if not isinstance(plan, DevelopmentPlan) or not metadata_request(plan.request):
+        return blocked('INVALID_DEVELOPMENT_PLAN')
+    if ((host_id, attempt_id, base_sha) != (plan.host_id, plan.attempt_id, plan.request.source_sha)
+            or not valid_sha(candidate_sha) or candidate_sha == base_sha):
+        return blocked('DEVELOPMENT_IDENTITY_MISMATCH')
+    if (type(changed_paths) is not tuple or not changed_paths
+            or not all(map(safe_path, changed_paths)) or len(set(changed_paths)) != len(changed_paths)
+            or not set(changed_paths) <= set(plan.request.paths)):
+        return blocked('DEVELOPMENT_SCOPE_MISMATCH')
+    try:
+        if _development_choices(observed) != plan.constraints:
+            return blocked('DEVELOPMENT_CONSTRAINT_MISMATCH')
+        evidence, standards = plan.verification
+        required = {(check, subject): refs for check, subject, refs in evidence}
+        revisions = dict(standards)
+        if (plan.verification != verification_identity(revisions, required)
+                or not isinstance(report, dict) or report.get('development_plan_sha256') != plan.identity):
+            return blocked('DEVELOPMENT_EVIDENCE_MISMATCH')
+    except (TypeError, ValueError):
+        return blocked('INVALID_DEVELOPMENT_EVIDENCE')
+    request = replace(plan.request, source_sha=candidate_sha, paths=changed_paths)
+    return assess(report, repository=request.target, snapshot=candidate_sha,
+                  standards=revisions, required=required, request=request)
 
 
 def checkpoint(task):

@@ -12,8 +12,8 @@ See [implementation architecture](ARCHITECTURE.md) for the logical roles, actual
 | Context | `context` | Select applicable AOS rules from supplied, digest-matched text |
 | Planning | `orchestration`, `ownership` | Dependencies, continuation, fresh host eligibility, ownership proposals and scoped feedback/checkpoints; no scheduler or atomic publisher |
 | Verification | `validation`, `outcome` | Match evidence requirements, scope, source and result metadata; evidence retention classifications (not deletion authority) |
-| Workflow | `workflow` | Simulated state transitions and explicit local checkpoint handling |
-| Reporting | `response_prefix`, `recurrence`, `trace`, `feedback` | Check supplied response identity and exact reviewed command artifacts; classify observed recurrence and record bounded metadata |
+| Workflow | `workflow` | State transitions, local checkpoints, and host-supplied development preflight and candidate review |
+| Reporting | `response_prefix`, `recurrence`, `trace`, `feedback` | Check response identity, reviewed command/response delivery and bounded omission correction; classify observed recurrence |
 | Routing | `routing`, `tool_routing` | Select from caller-observed eligible options; no tool or model invocation |
 
 The [shared Harness contract](../Engineering_Standards/AGENT_HARNESS.md) describes additional target-runtime responsibilities. It is a design contract, not a list of implemented features.
@@ -43,6 +43,22 @@ The example uses synthetic SHA and evidence values. The VERIFIED disposition is 
 The read-only portable planner accepts explicit current host/token observations. `require_selected_scope` checks an exact selected task against a fresh snapshot before trusted execution; it is not a grant. Use the bounded Runtime for eligible local execution and recovery. The feedback reader takes an independently authorized GET callback; it returns a plan, not execution authority.
 
 For an exact reviewed single command artifact, `python -B -m harness.recurrence --deliver-reviewed --review-sha256 <digest>` emits the command only when the exact UTF-8 stdin envelope matches a digest obtained independently by the trusted controller and every required supplied observation matches its contract and artifact. The controller must obtain the current approved review digest separately from the draft producer; computing it from an unreviewed draft is not independent review. Unpinned delivery and duplicate JSON fields are rejected. The default diagnostic mode still emits findings without delivering commands. This interface does not execute the command, authenticate authority or freshness, or enforce hosted-chat output.
+
+### Reviewed response delivery (optional)
+
+A cooperating controller can use `harness.recurrence.prepare_reviewed_response(raw, review_sha256)` or `python -B -m harness.recurrence --deliver-response --review-sha256 <digest>` before exposing a response. The independent review pins the exact UTF-8 JSON bytes. The envelope has `contract`, `draft`, `required` and `evidence` fields. The contract carries `source_ref`, `task_id`, `source_sha`, the current continuation `reason` and `next_task_id` from the existing planner, `user_action` (`NONE`, `USER_TURN`, `OWNER_DECISION` or `HANDOFF`) and exact `choices` (plain-text `label`/`instruction` pairs). The draft carries `body` and optionally `choices`. The controller must determine the real need for a user action from current state and surface capability, not from the draft or an old approval. Existing recurrence checks remain the verification inputs; a claim of `ALL_VERIFIED` also requires the completion check.
+
+The entry point checks the actual first line when a prefix check is required, blocks a terminal response while independently eligible work remains, rejects unexpected or changed choices and unproven required checks, and repairs only an omitted choice list from the reviewed contract. The repair calls the existing feedback planner and rechecks the choice list; it never retries work or modifies policy. The CLI emits the plain-text response and copyable choices only on PASS; on a diagnosed failure or correction it emits a sanitized feedback receipt on stderr before the response. The library returns the same approved body/choices and feedback for a trusted interactive host. Preserve the receipt in the existing evidence route before display; deduplicate repeated observations by their evidence identity. A corrected draft is not proof of delivery, durable feedback retention or task completion.
+
+The host must render only accepted content, bind actual controls to the exact returned instructions, and submit a choice only after user selection. If it cannot provide clickable controls, use the terminal fallback. Neither entry point authenticates the independent review, decides semantic correctness of arbitrary prose, observes the final UI, intercepts an external chat, or grants authority. Direct draft rendering bypasses this boundary and is not protected.
+
+## Cooperating project development host
+
+Use `harness.workflow.prepare_development` before the host dispatches an authorized edit. Supply an independently established metadata scope and request, host and attempt IDs, approved and proposed opaque constraint values, standard revisions, and disjoint mandatory, affected and remaining check inventories. A routine task selects mandatory plus affected checks; an elevated task selects all checks. Treat uncertain impact conservatively. A blocked Gate must not dispatch an edit.
+
+The host retains the returned `DevelopmentPlan` independently of the draft producer and binds the complete check inventory to its identity. After autonomous work, independently observe the candidate commit, actual changed paths, technical constraints and required check results. Call `review_development` with the retained plan, exact host/attempt/base/candidate identities, observations and report containing `development_plan_sha256` equal to the retained plan identity. A changed inventory requires a new plan and applicable evidence; do not relabel an old receipt. Reject missing or failed required checks, stale evidence or a mismatched candidate.
+
+The host owns authorization, source observation, evidence authenticity, actual dispatch and final Git integration. Recheck mutable authority and candidate identity at sensitive effects; a review PASS is supplied-evidence acceptance, not permission to write or merge. Keep project-specific source, constraints, logs and credentials in authorized private locations. These library calls neither invoke models nor intercept an external chat, and provide no sandbox or independent proof of production enforcement.
 
 ## Verify locally
 
