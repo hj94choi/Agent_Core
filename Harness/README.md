@@ -64,6 +64,8 @@ The host retains the returned `DevelopmentPlan` independently of the draft produ
 
 The host owns authorization, source observation, evidence authenticity, actual dispatch and final Git integration. Recheck mutable authority and candidate identity at sensitive effects; a review PASS is supplied-evidence acceptance, not permission to write or merge. Keep project-specific source, constraints, logs and credentials in authorized private locations. These library calls neither invoke models nor intercept an external chat, and provide no sandbox or independent proof of production enforcement.
 
+An eligible manually controlled host may prepare an isolated candidate without automatic interception; the same actual authorization, tool permissions, path protections and independently retained preflight still apply. Report missing automatic interception separately, not as an edit denial on its own. Missing required post-edit evidence or independent review blocks integration; retain an eligible candidate. A same-executor manual call does not establish independent review or automatic enforcement.
+
 ## Verify locally
 
 ```sh
