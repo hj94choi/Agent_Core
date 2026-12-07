@@ -70,6 +70,23 @@ Use existing GitHub issues for work that needs to survive a conversation or deve
 
 Reference for practice, not copied text: [freeCodeCamp contribution guide](https://github.com/freeCodeCamp/contribute/blob/main/README.md) and [GitHub contribution workflow](https://docs.github.com/en/get-started/exploring-projects-on-github/contributing-to-open-source).
 
+## Issue and PR titles
+
+For new issues and pull requests, use a concise English title in the form `[Type] Specific subject`. Use one primary type; select the dominant purpose rather than stacking prefixes.
+
+| Type | Use |
+| --- | --- |
+| `[Bug]` (Issue), `[Fix]` (PR) | Report an observed defect or describe its correction |
+| `[Feature]` | New functionality |
+| `[Improvement]` | Improve existing functionality or usability |
+| `[Performance]` | Improve speed or resource use |
+| `[Refactor]` | Internal structural improvement |
+| `[Maintenance]` | Upkeep, documentation or environment cleanup |
+| `[Security]` | Security or data protection |
+| `[Release]` | Version release, e.g. `[Release] v1.2.0` |
+
+An issue identifies the problem or desired outcome, e.g. `[Bug] Window border rendering error`. A PR describes the actual change, e.g. `[Fix] Correct window border rendering`. Distinguish reported symptoms from confirmed defects in the issue body. Keep progress, verification, model names, dates, internal identifiers and redundant repository names out of titles; include version numbers only when relevant to a release. Use an existing label or a brief priority marker only when useful. Retain details in the body and existing metadata. Apply this convention to new records; do not rename historical records in bulk or add mandatory labels, automation or enforcement for title formatting alone.
+
 ## Design decision records
 
 For consequential decisions (framework or UI-stack replacement, data-format changes, shared interfaces, dependencies, persistence or costly architectural changes), retain a compact decision in the existing PR or relevant project document:
