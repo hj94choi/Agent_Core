@@ -14,8 +14,8 @@ No particular model, execution method, Python runtime, controller, paid service 
 
 - [Specification](Specification/README.md): current concise rules; existing optional maintainer validator.
 - [Engineering Standards](Engineering_Standards/README.md): practical task-specific references, not required reading for every task.
-- [Legacy Harness](Harness/README.md): the previous protected-runtime and review APIs remain available at the exact historical revision, not a prerequisite for ordinary work. Active consumers of those APIs must keep their approved revision and original gates until a verified migration; this candidate grants no migration or operational approval.
+- [Legacy Harness](Harness/README.md): the previous protected-runtime and review APIs remain available at the exact historical revision, not a prerequisite for ordinary work. Active consumers of those APIs must keep their approved revision and original gates until a verified migration; the redesign grants no migration or operational approval.
 
 ## Status and licensing
 
-This is a proposed 0.10.0 redesign, not an integrated or operationally accepted release. [Change history](CHANGELOG.md) distinguishes the proposal from historical integrated changes. Existing source history, Apache-2.0 [LICENSE](LICENSE), [NOTICE](NOTICE) and prior license rights remain intact. See [publication requirements](PUBLICATION.md) before disclosure or release.
+Version 0.10.0 was integrated into public main on 2026-12-08 JST ([source commit](https://github.com/hj94choi/Agent_Core/commit/b60b2db5e5c2dc03a8271c158afb093164e5b015)). This is source integration, not a formal release or operational acceptance. Core is in maintenance mode: use it in actual project work and correct demonstrated defects; no speculative framework expansion. [Change history](CHANGELOG.md) records the integrated changes and verification scope. Existing source history, Apache-2.0 [LICENSE](LICENSE), [NOTICE](NOTICE) and prior license rights remain intact. See [publication requirements](PUBLICATION.md) before disclosure or release.
