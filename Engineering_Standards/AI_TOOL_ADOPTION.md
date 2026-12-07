@@ -33,11 +33,11 @@ Stars alone never justify adoption. Defer candidates without confirmed upstream,
 
 ### Ordinary bug fixes and feature changes
 
-Use [DEVELOPMENT.md](DEVELOPMENT.md) for reproduction, targeted edits, verification and reporting; [UPSTREAM_REUSE.md](UPSTREAM_REUSE.md#practical-implementation-loop) for adaptation. For complex AI work define objective, exclusions, acceptance criteria, files and rollback; split only independent tasks per [AGENT_HARNESS.md](AGENT_HARNESS.md). No mandatory ceremony, delegation, full suite or new Markdown for minor fixes.
+Use [DEVELOPMENT.md](DEVELOPMENT.md) for reproduction, targeted edits, verification and reporting; [UPSTREAM_REUSE.md](UPSTREAM_REUSE.md#practical-implementation-loop) for adaptation. For complex AI work define objective, exclusions, acceptance criteria, files and rollback; split only independent tasks when doing so has an actual benefit. No mandatory ceremony, delegation, full suite or new Markdown for minor fixes.
 
 ### Skill, hook or agent extension review
 
-- Prefer a short project entrypoint pointing at authoritative documents; apply the [shared context contract](AGENT_HARNESS.md#proactive-context-discovery-and-hooks) for selective loading.
+- Prefer a short project entrypoint pointing at authoritative documents; read only the relevant guidance under the canonical specification.
 - Inspect executable scripts, installation hooks, permissions, prompt-injection surfaces, data export, auto-update and background execution **before** enabling them.
 - Avoid copying third-party rule sets wholesale into the canonical Agent Operations Specification; extract only nonduplicate principles compatible with existing Owner authority.
 - For an optional tool, define a single-project trial with an exit condition: measurable time savings or reduced escaped regressions, with no new paid dependencies or startup performance regression.

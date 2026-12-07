@@ -1,13 +1,7 @@
 # Publication Requirements
 
-Keep a distribution candidate private until explicit release approval. The [Apache License, Version 2.0](LICENSE) applies to the original Agent Core material in the proposed distribution; see [NOTICE](NOTICE) for copyright attribution. Applicable third-party terms and previously granted licenses remain in effect. A selected file set, license selection and successful static checks do not authorize a staging operator to publish.
+Keep proposed distributions private until explicit approval of the exact output, scope, license and publication action. No review, test or source candidate authorizes publication by itself. Preserve [Apache-2.0](LICENSE), [NOTICE](NOTICE), applicable third-party terms and previous license grants.
 
-Before publication:
+Before public integration or release, verify the exact source and export inventory, applicable tests and supported-host claims; review every included file, example, path and dependency for credentials, personal information and private identifiers. Review links, current documentation and compatibility; retain required evidence and mark missing checks. Confirm distribution rights. Do not copy private history or metadata into a public repository; when needed use an independently rooted private staging snapshot. Review reachable history and hosting metadata before disclosure, including refs, authors, issues, PRs, attachments, workflows and releases.
 
-1. Verify the exact source and output inventory. Review every included file, example, path and dependency for personal information, credentials, private project identifiers and unnecessary operational history.
-2. Verify English documentation, navigation, implementation claims, applicable tests and supported clean-host behavior. Reconcile architecture views and affected current-state guidance with the exact reviewed candidate under the [documentation lifecycle](Engineering_Standards/REPOSITORY_GOVERNANCE.md#documentation-lifecycle); retain applicable review evidence before approval. Record unrun checks explicitly.
-3. Confirm the rights to distribute the documentation and code, including applicable third-party notices and the exact approved license and attribution.
-4. Use an independently rooted staging repository rather than copying private Git history. Review commit metadata, refs, issues, pull requests, attachments and release artifacts.
-5. Require explicit approval of the reviewed output tree, scope, license and publication action.
-
-Never use public disclosure, history rewriting or deletion as a substitute for a proper review. The [specification checklist](Specification/PUBLICATION.md) describes additional AOS-specific verification.
+Existing approved protected-operation and project-specific acceptance conditions remain binding. Changes to visibility, releases, tags, history or permissions require applicable authority. Verify actual public integration separately from runtime acceptance. See [specification checks](Specification/README.md#maintainer-checks). The [previous exact publication contract](https://github.com/hj94choi/Agent_Core/blob/9915fa8a6970957d663f576695972c63306048b4/PUBLICATION.md) remains available for tasks already bound to it.

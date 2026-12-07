@@ -1,28 +1,16 @@
 # Agent Operations Specification (AOS)
 
-A vendor-neutral operating specification for human-directed AI agents. It defines scope, authority, context, execution, verification, error recovery and reporting.
+[Current rules and version](SPECIFICATION.md) · [Adoption](QUICKSTART.md) · [Change history](CHANGELOG.md)
 
-## Read and adopt
+The specification is a vendor-neutral instruction contract. It does not grant permissions or enforce external AI hosts. Personal settings and project-specific checks stay in their authorized sources.
 
-- [Specification and contents](SPECIFICATION.md#contents): normative rules and the single current version declaration.
-- [Quick start](QUICKSTART.md): adopt the rules in a project or chat workflow.
-- [Example agent entry point](examples/AGENTS.md): replace the placeholders with approved scope and sources.
-- [Rule ID retirement register](RETIRED_IDS.txt): retired identifiers are permanently reserved.
+## Maintainer checks
 
-Stable IDs such as `CAN-010` identify rules across revisions. The category prefix and number are not priority or effective-date indicators. Rule bodies are normative; headings support navigation. Do not renumber existing rules or reuse retired IDs.
-
-The specification does not require a paid service, particular model, private account or execution engine. Host support, actual access and authorization are separate prerequisites. Personal preferences and deployment details remain in private configuration. The user's conversation language is independent of the specification's English text.
-
-## Checks
-
-From this directory, with an existing compatible Python 3.10+ runtime and Git:
+For a change to the specification itself, retain existing rule IDs and [retired IDs](RETIRED_IDS.txt) without reuse. The existing optional Python 3.10+ standard-library validator checks structure and, with Git, a trusted baseline:
 
 ```sh
 python -B tools/validate_protocol.py
-python -B -m unittest discover -s tests -v
 python -B tools/validate_protocol.py --base-ref HEAD
 ```
 
-The first command verifies structure only. The third compares working changes against HEAD when a trusted Git baseline exists. For committed integration, use `--integration --base-ref <verified-prior-commit-SHA>`; omit the baseline only for a verified initial Git root. Preserve rule IDs, retirement history and version changes required by the validator. These checks do not prove agent compliance.
-
-See the [change summary](CHANGELOG.md) and [publication requirements](PUBLICATION.md). For implementation guidance, see [Engineering Standards](../Engineering_Standards/README.md).
+Run the validator's existing focused tests when changing its code or contract. For a committed integration use its `--integration --base-ref <verified-prior-commit-SHA>` mode. These checks concern the rules document; they are not required to use the rules in another project and do not establish host enforcement. [Publication requirements](PUBLICATION.md) remain separate.
