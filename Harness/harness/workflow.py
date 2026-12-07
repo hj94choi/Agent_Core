@@ -93,7 +93,7 @@ def _development_choices(values):
 
 
 def prepare_development(scope, request, *, host_id, attempt_id, approved, proposed,
-                        standards, mandatory, affected, remaining, risk):
+                        standards, mandatory, affected, remaining, risk, remaining_inputs=None):
     """Preflight for cooperating project hosts, with no tool or write authority.
 
     The host independently establishes the approved constraint values, authority,
@@ -101,6 +101,13 @@ def prepare_development(scope, request, *, host_id, attempt_id, approved, propos
     A routine task selects mandatory plus affected checks; elevated tasks select
     all checks. Mandatory checks never depend on the caller's risk label. The
     host must recheck mutable authority immediately before any sensitive effect.
+
+    Optional remaining_inputs maps a remaining check to the host-reviewed complete
+    set of its file inputs (including indirect and non-code dependencies). An
+    omitted or unknown input set promotes that check to affected, as does any
+    intersection with the entire planned change scope. This is a conservative
+    selection aid, not dependency discovery, proof of evidence reuse or a waiver
+    of any mandatory check. Omission of the option preserves the existing API.
     """
     decision = evaluate(scope, request)
     if not matches_metadata(decision, request):
@@ -116,6 +123,18 @@ def prepare_development(scope, request, *, host_id, attempt_id, approved, propos
                 or not mandatory or set(mandatory) & (set(affected) | set(remaining))
                 or set(affected) & set(remaining)):
             raise ValueError('invalid development check inventory')
+        if remaining_inputs is not None:
+            if type(remaining_inputs) is not dict or not set(remaining_inputs) <= set(remaining):
+                raise ValueError('invalid remaining input inventory')
+            affected, remaining = dict(affected), dict(remaining)
+            planned = {path.casefold() for path in request.paths}
+            for key, refs in tuple(remaining.items()):
+                inputs = remaining_inputs.get(key)
+                if (type(inputs) is not tuple or not inputs
+                        or not all(map(safe_path, inputs))
+                        or any(path.casefold() in planned for path in inputs)):
+                    affected[key] = refs
+                    del remaining[key]
         checks = dict(mandatory)
         checks.update(affected)
         all_checks = dict(checks)

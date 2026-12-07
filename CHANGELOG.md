@@ -8,6 +8,16 @@ Material changes to Agent Core, grouped by date. Latest changes first.
 
 ## 2026-12-07
 
+**Conservative development check selection**
+
+| Area / category | Before → After | Benefit |
+| --- | --- | --- |
+| Harness · Verification planning | Caller-classified mandatory, affected and remaining checks → optional host-reviewed file inputs promote overlapping or unknown remaining checks. | Helps avoid omitted affected checks without adding a dependency graph or relaxing mandatory verification. |
+
+**Compatibility:** Existing calls remain valid; elevated tasks still select all checks. File-input completeness and evidence applicability remain the host's responsibility.
+
+**Verification:** Twenty-seven existing regression methods and four additional boundary assertions passed in scoped Linux verification. Five focused methods have retained local logs; the expected complete inventory is 446, not a newly executed full suite. No native Windows result, production adoption, automatic evidence reuse or measured execution-time improvement is claimed.
+
 **Controlled execution-report evidence binding**
 
 | Area / category | Before → After | Benefit |
