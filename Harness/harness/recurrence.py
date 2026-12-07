@@ -220,7 +220,54 @@ def _choices(rows):
     return tuple(result)
 
 
-def _prepare_response(data):
+def _execution_report(contract, evidence, body, observation_sha256):
+    """Bind controlled report text to a separately pinned host observation.
+
+    The host owns the observed stages, evidence, sanitization and freshness.
+    This is not authentication of a host or semantic validation of free prose.
+    """
+    unknown = ('UNVERIFIED', 'EXECUTION_OBSERVATION_REQUIRED')
+    plan, record = contract.get('execution'), evidence.get('execution_report')
+    if (not digest(observation_sha256, 64) or type(plan) is not dict
+            or set(plan) != {'attempt_id', 'required'} or not valid_id(plan['attempt_id'])
+            or type(record) is not dict
+            or set(record) != {'task_id', 'source_sha', 'attempt_id', 'prefix', 'rows'}):
+        return unknown
+    required = plan['required']
+    if (type(required) is not list or not 1 <= len(required) <= 64
+            or not all(map(valid_id, required)) or len(set(required)) != len(required)):
+        return unknown
+    if hashlib.sha256(json.dumps(record, sort_keys=True, ensure_ascii=True,
+                                  separators=(',', ':')).encode('ascii')).hexdigest() != observation_sha256:
+        return 'UNVERIFIED', 'EXECUTION_OBSERVATION_MISMATCH'
+    if (record['task_id'], record['source_sha'], record['attempt_id']) != (
+            contract['task_id'], contract['source_sha'], plan['attempt_id']):
+        return 'UNVERIFIED', 'EXECUTION_IDENTITY_MISMATCH'
+    def line(value, limit):
+        return (isinstance(value, str) and 0 < len(value) <= limit
+                and value == value.strip() and value.isprintable())
+    prefix, rows = record['prefix'], record['rows']
+    if ((prefix is not None and not line(prefix, 256)) or type(rows) is not list
+            or len(rows) != len(required)):
+        return unknown
+    rendered = [] if prefix is None else [prefix]
+    statuses = []
+    for name, row in zip(required, rows):
+        if (type(row) is not dict or set(row) != {'id', 'status', 'detail', 'evidence_ref'}
+                or row['id'] != name or row['status'] not in (
+                    'PASS', 'FAIL', 'NOT_RUN', 'UNVERIFIED', 'BLOCKED', 'INFRA_ERROR', 'CONFIG_ERROR')
+                or not line(row['detail'], 512) or not line(row['evidence_ref'], 256)):
+            return unknown
+        statuses.append(row['status'])
+        rendered.append(f"{name}: {row['status']} | {row['detail']}")
+    if body != '\n'.join(rendered):
+        return 'FAIL', 'EXECUTION_REPORT_MISMATCH'
+    if contract['reason'] == 'ALL_VERIFIED' and any(status != 'PASS' for status in statuses):
+        return 'FAIL', 'EXECUTION_NOT_ALL_VERIFIED'
+    return 'PASS', 'SUPPLIED_EXECUTION_OBSERVATION_MATCHES'
+
+
+def _prepare_response(data, observation_sha256=None):
     """Prepare a reviewed response for a trusted controller, not a hosted-chat hook.
 
     The controller must obtain the continuation from its current planning/outcome
@@ -232,8 +279,9 @@ def _prepare_response(data):
     if type(data) is not dict or set(data) != {'contract', 'draft', 'required', 'evidence'}:
         raise ValueError('invalid response envelope')
     contract, draft = data['contract'], data['draft']
-    if (type(contract) is not dict or set(contract) != {'source_ref', 'task_id', 'source_sha',
-            'reason', 'next_task_id', 'user_action', 'choices'} or not ref(contract['source_ref'])
+    fields = {'source_ref', 'task_id', 'source_sha', 'reason', 'next_task_id', 'user_action', 'choices'}
+    if (type(contract) is not dict or set(contract) not in (fields, fields | {'execution'})
+            or not ref(contract['source_ref'])
             or not valid_id(contract['task_id']) or not digest(contract['source_sha'])):
         raise ValueError('invalid response contract')
     reason, next_id, action = (contract[k] for k in ('reason', 'next_task_id', 'user_action'))
@@ -279,6 +327,10 @@ def _prepare_response(data):
         raise ValueError('invalid response checks')
     if reason == 'ALL_VERIFIED' and 'completion' not in required:
         return blocked('COMPLETION_CHECK_REQUIRED', confirmed=False)
+    if ('execution' in contract or 'execution_report' in evidence or observation_sha256 is not None):
+        status, code = _execution_report(contract, evidence, body, observation_sha256)
+        if status != 'PASS':
+            return blocked(code, confirmed=status == 'FAIL')
     evidence = dict(evidence)
     for name in ('response', 'response_identity'):
         if name in required and isinstance(evidence.get(name), dict):
@@ -304,13 +356,15 @@ def _prepare_response(data):
                 choices=actual, feedback=event)
 
 
-def prepare_reviewed_response(raw, review_sha256):
+def prepare_reviewed_response(raw, review_sha256, *, observation_sha256=None):
     """Shared byte-pinned response entry point for terminal and interactive hosts.
 
     The expected digest must come from an independent current review. This API
     does not authenticate the controller or submit a choice. A host must retain
     feedback before rendering a PASS result, and bind its actual controls to the
     returned exact choices; a direct draft-rendering bypass is not protected.
+    For controlled execution reports, the observation digest must be obtained
+    separately from the draft and bound to the current host-observed attempt.
     """
     def blocked(reason):
         return dict(gate='BLOCKED', reason=reason, feedback=None)
@@ -322,13 +376,14 @@ def prepare_reviewed_response(raw, review_sha256):
     if hashlib.sha256(raw).hexdigest() != review_sha256:
         return blocked('REVIEW_IDENTITY_MISMATCH')
     try:
-        return _prepare_response(json.loads(raw.decode('utf-8'), object_pairs_hook=_unique_fields))
+        return _prepare_response(json.loads(raw.decode('utf-8'), object_pairs_hook=_unique_fields),
+                                 observation_sha256)
     except (ValueError, TypeError, RecursionError):
         return blocked('INVALID_INPUT')
 
 
-def _deliver_response(raw, review_sha256):
-    result = prepare_reviewed_response(raw, review_sha256)
+def _deliver_response(raw, review_sha256, observation_sha256=None):
+    result = prepare_reviewed_response(raw, review_sha256, observation_sha256=observation_sha256)
     if result['feedback'] is not None:
         # A host retains this sanitized receipt in its existing evidence route.
         sys.stderr.write(json.dumps(result['feedback'], sort_keys=True) + '\n')
@@ -363,6 +418,11 @@ def main():
     """
     args = sys.argv[1:]
     deliver = bool(args) and args[0] in ('--deliver-reviewed', '--deliver-response')
+    observation = None
+    if (deliver and args[0] == '--deliver-response' and len(args) == 5
+            and args[3] == '--observation-sha256' and digest(args[4], 64)):
+        observation = args[4]
+        args = args[:3]
     if deliver and (len(args) != 3 or args[1] != '--review-sha256' or not digest(args[2], 64)):
         print(json.dumps({'gate': 'BLOCKED', 'reason': 'REVIEW_IDENTITY_REQUIRED'}))
         return 2
@@ -372,7 +432,7 @@ def main():
     try:
         raw = sys.stdin.buffer.read(262145)
         if deliver and args[0] == '--deliver-response':
-            return _deliver_response(raw, args[2])
+            return _deliver_response(raw, args[2], observation)
         if not 0 < len(raw) <= 262144:
             raise ValueError('input limit')
         if deliver and hashlib.sha256(raw).hexdigest() != args[2]:

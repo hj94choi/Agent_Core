@@ -6,6 +6,19 @@ Material changes to Agent Core, grouped by date. Latest changes first.
 
 > **Date convention (UTC):** Older entries use Git committer dates because their first public integration dates are unverified. All historical commits below were observed on public main by December 6, 2026. New entries use the verified public main integration date. This is source history, not a release list.
 
+## 2026-12-07
+
+**Controlled execution-report evidence binding**
+
+| Area / category | Before → After | Benefit |
+| --- | --- | --- |
+| Harness · Reporting / verification | Reviewed response body could include execution claims outside the supplied checks → optional separately pinned host observation, bound to the task, source, attempt, stage inventory and exact controlled report text. | Prevents mismatched or unsupported stage status claims in this controlled delivery path; non-PASS stages cannot be reported as ALL_VERIFIED. |
+| Harness · Delivery | Existing reviewed response and bounded omitted-choice repair → reuse the same response boundary for exact observed execution reports. | Preserves continuation instructions and feedback without a new dispatcher, authority source or management service. |
+
+**Compatibility:** Existing response and command delivery envelopes remain supported; the additional observation pin is required when the controlled report contract is used. The cooperating host owns actual observations, evidence retention and rendering. No claim of automatic hosted-chat interception, production writer adoption, native Windows verification or generic semantic validation.
+
+**Verification:** Seven new focused test methods and ten directly affected existing CLI methods passed in scoped isolated Linux execution. The original missing observation-binding case was reproduced with a failed child process and an unrun dependent build; the controlled path rejects the mismatched report. The expected complete inventory is 441, not a newly executed full suite. Complete distribution and clean-host verification remain separate requirements.
+
 ## 2026-12-06
 
 **Local complete-distribution verification entry point**
