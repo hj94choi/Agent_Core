@@ -1,5 +1,11 @@
 # Change history
 
+## 0.10.1 — 2026-12-08 JST
+
+- Clarify existing [MEM-010](Specification/SPECIFICATION.md#mem-010--memory-is-not-a-canonical-database): preserve verified recovery checkpoints during substantive work, before interruptible operations, rather than depending on chat termination or a context-limit signal. Reconcile actual effects before resuming; use existing authorized records, not a new management layer.
+- Clarify existing [RSK-020](Specification/SPECIFICATION.md#rsk-020--protect-secrets-and-private-data): determine source-management mode and data boundaries separately from sensitivity; retain local-only material locally and require authorization for remote destinations.
+- Compatible specification maintenance; 19 rule IDs and retirement history retained. No runtime or license change, automatic checkpoint enforcement or formal release/tag. Structural and baseline validation applies to the specification only; actual interruption recovery and host data-boundary behavior remain unverified.
+
 ## 0.10.0 maintenance — 2026-12-08 JST
 
 - Clarify [development guidance](Engineering_Standards/DEVELOPMENT.md) on host eligibility, privilege requirements and verification dependencies. Instead of treating an unavailable environment or console as a general development blocker, inspect the actual command and preserve binding host/token conditions while continuing independently eligible work.
