@@ -8,7 +8,7 @@ Lightweight operating rules and optional engineering guidance for human-directed
 2. Establish the authorized objective, change scope and acceptance criteria. Use the current executor's available tools; read only the [relevant standards](Engineering_Standards/README.md).
 3. Perform the work with the project's own checks and existing Git route. Reuse applicable evidence; report what ran and what remains. Resume from existing Git/PR/task state rather than creating mandatory tracking files.
 
-No particular model, execution method, Python runtime, controller, paid service or extra project file is required for ordinary use. Written rules are not automatic enforcement. See [quick start](QUICKSTART.md) for adoption.
+No particular model, execution method, Python runtime, controller, paid service or extra project file is required for ordinary use. Written rules are not automatic enforcement. See [quick start](QUICKSTART.md) for adoption, including [optional private user context](QUICKSTART.md#optional-private-user-context). You can start with a single request; no separate user-context repository is required.
 
 ## Components
 

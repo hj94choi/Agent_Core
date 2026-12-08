@@ -6,4 +6,58 @@ Define the goal, allowed scope, exclusions and acceptance criteria in the reques
 
 Keep resume information in the existing PR, issue, commit or handoff when needed: goal/scope, current candidate, observed effects/checks, remaining work and recovery point. Do not create a separate state file by default. User intervention is reserved for real decisions or a necessary unavailable capability.
 
+## Start in an AI host
+
+1. In your existing chat, project instructions or agent entry point, identify the canonical Core source (for example, the repository URL and `Specification/SPECIFICATION.md` path). Use a host-supported, authorized read mechanism or provide a verified exact copy. A URL alone does not grant access.
+2. Give the AI one concrete task with its allowed scope, exclusions and acceptance criteria. The [optional project example](Specification/examples/AGENTS.md) shows how to link existing project guidance and checks rather than copying the rules.
+3. Ask it to report the source/version it actually read and any unavailable source or capability. Confirm that the first task follows your scope and uses your project's checks. For subsequent chats, reuse the short pointer and check that it is loaded; do not assume automatic cross-chat enforcement.
+
+For a first chat or a host that does not load project instructions automatically, adapt this short message:
+
+```text
+Use the current Agent Core Specification at <canonical URL or verified copy>.
+Read only the relevant engineering standards and project guidance.
+My task: <goal>. Allowed scope: <scope>. Exclusions: <limits>.
+Acceptance: <existing checks or expected result>.
+Report the source used, actual results and remaining limitations.
+```
+
+## Optional private user context
+
+For simple use, keep preferences and boundaries in the request or existing personal instructions. If the same context is needed across projects, create a private local folder or, if you want authorized remote access, your own private repository named `User_Context` (the name and layout are optional). Do not clone or publish another person's context. Start with only the information you need.
+
+### Minimal example
+
+The following fictional templates are deliberately empty of personal data and grants. Replace placeholders privately; omit irrelevant fields. Keep facts and preferences separate from operating instructions.
+
+**User_Context/AGENTS.md** — user-specific instructions and authority boundaries:
+
+```markdown
+# User instructions
+- Core source: <canonical URL or verified exact copy>
+- User profile: PROFILE.md
+- Response and work preferences: <your preferences>
+- Allowed routine actions: <explicit scope; none implied>
+- Ask before: <decisions or effects you reserve>
+- Exclusions: <data, hosts or actions outside scope>
+```
+
+**User_Context/PROFILE.md** — relevant facts, environment and preferences:
+
+```markdown
+# User profile
+- Preferred language: <your choice>
+- Relevant working environment: <verified facts, if needed>
+- Workflow preferences: <your preferences>
+- Last reviewed: <date>
+```
+
+Use these as examples, not mandatory files. Do not put passwords, tokens, sensitive logs or unnecessary personal information in the context, even in a private repository. Keep secrets in an appropriate secret store. Instructions and repository access do not themselves confer permission to execute actions.
+
+### Connect and maintain it
+
+- In the AI host's supported personal instructions, project instructions or private agent entry point, add a short pointer to your own private source, alongside the Core pointer. For example: "For my tasks, read the relevant authorized User_Context/AGENTS.md and PROFILE.md at <private source or verified local copy>. Use the current Core rules and applicable project guidance. If access is unavailable, report that limitation; do not invent preferences or grants." Keep private pointers and contents out of public project files. Authorize only the necessary access through the host; never paste credentials into a prompt.
+- Check that the host can actually retrieve the intended files in a fresh conversation. If it cannot, supply only the relevant, permitted excerpts or a verified copy. Missing optional context need not block independent work, but missing authority blocks the affected action. Different hosts may have different access.
+- Update the private source when your confirmed preferences, facts or grants change. Review the exact change and verify persistence before relying on it. Keep existing project requirements in their owning project; do not duplicate Core rules or treat memory, stale copies or generated summaries as a second authority. Refresh relevant context at task start or when it changes. No automatic creation, synchronization, memory update or permission grant is implied.
+
 For Core rule maintenance only, see the [optional validator](Specification/README.md#maintainer-checks). Previous Harness users should keep their [exact historical revision](Harness/README.md) for in-flight work. No installation or migration is implied.
