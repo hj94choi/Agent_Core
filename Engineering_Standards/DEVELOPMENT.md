@@ -3,7 +3,7 @@
 ## Before editing
 
 1. Confirm the request and prohibited scope.
-2. Establish the project's latest accepted branch or working commit, actual environment and known-good behavior.
+2. Establish the project's latest accepted source, actual environment and known-good behavior. Before dispatching a command, compare the selected entry point and its host/privilege guards with the actual host, token, approved scope and acceptance requirements. Distinguish a protected requirement, host policy, concrete technical or safety prerequisite, and an unsubstantiated executor assumption. Do not dispatch a known-ineligible command or ask for an unavailable console; preserve binding conditions until legitimately changed.
 3. Determine which shared standards apply and check project-specific exceptions. Do not turn inaccessible or uncertain information into established facts.
 4. Use `git diff --name-only`, recent changes and reproduction steps to identify relevant entry points, modules, UI boundaries, build scripts and tests. Retrieve entire repositories or logs only when necessary.
 5. For recurring defects, unfamiliar core functionality or consequential designs, review a small number of relevant upstream implementations, tests and maintenance practices under [UPSTREAM_REUSE.md](UPSTREAM_REUSE.md) when helpful. Stars alone do not justify adoption. Skip additional research or installation when existing tools suffice.
@@ -31,7 +31,7 @@ Follow [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) for work intake, pri
 | Ordinary change verification | Features, state, file handling, Git operations | Changed-function unit tests and relevant regression/contract tests | Public interfaces, shared modules, installation/build or data-loss risk |
 | Formal build and release | Executable replacement, automatic update, release candidate | Required full regression, build, startup/GUI smoke and backup/recovery gates | On failure, stop release and preserve the working version |
 
-- Expand verification when impact is uncertain. Use automated test selection only with trustworthy dependency information; escalate to full regression when omissions are possible.
+- Expand verification when impact is uncertain. Use automated test selection only with trustworthy dependency information; escalate to full regression when omissions are possible. Separate ordinary development checks from actual host-, token- or acceptance-specific checks. A missing mandatory check blocks its dependent actions, not independent authorized work. Preserve protected candidates and their evidence; keep independent changes noncolliding, re-evaluate evidence against changed inputs, and run only genuinely outstanding or affected checks before the applicable integration or release.
 - Prefer deterministic, isolated small tests without external network/authentication, real Git pushes or unnecessary processes. Verify real integrations separately with bounded tests.
 - Avoid indiscriminate repetition of full suites, builds, dependency reinstallation and remote reads. Never skip formal release gates to accelerate development checks.
 
@@ -76,7 +76,7 @@ Check the current AOS, this standard and relevant project guidance; select only 
 ## Agent isolation and context management
 
 - Give agents a clear goal and allowed files. Keep AGENTS.md a short entry point linking technology, exceptions and test commands to project documentation rather than duplicating long rules.
-- Where practical, edit and verify in a separate Git worktree, then review the diff. Worktrees do not isolate OS permissions or GUI focus. Check compatibility, permissions and resource cost of supported VM/sandbox/separate sessions before UI automation alongside user activity.
+- Where practical, edit and verify in a separate Git worktree or an authorized isolated local workspace, then review the diff. Distinguish privilege required by the operation from the actual console and child-process token. No elevation required does not mean elevation is prohibited; an already elevated session is eligible only when the operation is authorized and demonstrably safe there. Scope eligible work to reviewed paths, task-owned files, synthetic data and identified processes; verify relevant ownership, ACLs and effects without altering existing protections. Worktrees, directory boundaries and file ACLs do not lower process privilege or establish process or GUI isolation. Do not substitute them for a required non-elevated token or host-specific acceptance. Check compatibility, permissions and resource cost of supported VM/sandbox/separate sessions before UI automation alongside user activity.
 - Limit parallelism to independent reading and checks. Avoid concurrent edits to the same files or simultaneous full builds that create conflicts, CPU or memory pressure. Do not expand access to unrelated projects, personal files or accounts.
 - Retain logs, screenshots and profiles in the working environment where possible. Share concise diffs, check results, timings, log locations and decisions in conversation. Hand off long tasks with exact commits, unresolved work and known-good baseline.
 

@@ -1,5 +1,11 @@
 # Change history
 
+## 0.10.0 maintenance — 2026-12-08 JST
+
+- Clarify [development guidance](Engineering_Standards/DEVELOPMENT.md) on host eligibility, privilege requirements and verification dependencies. Instead of treating an unavailable environment or console as a general development blocker, inspect the actual command and preserve binding host/token conditions while continuing independently eligible work.
+- Preserve protected candidates and applicable evidence; verify affected inputs before integration. Scoped files, worktrees and ACLs are not substitutes for required process privileges or host acceptance.
+- Documentation-only maintenance; no AOS version, runtime, mandatory gate or license change. Exact wording and scope reviewed; actual host adoption, security outcomes and delay reduction remain unverified. No formal release/tag.
+
 ## 0.10.0 — integrated 2026-12-08 JST
 
 Public main source integration: [`b60b2db`](https://github.com/hj94choi/Agent_Core/commit/b60b2db5e5c2dc03a8271c158afb093164e5b015). Exact reviewed tree `4b989f70e5a2dfc17dcda9e0a8c3baf864cd1c6b`; 83 to 36 source files and 83 to 19 rules. Source identity and remote readback verified; actual project adoption, performance and protected-operation acceptance remain unverified. No formal release/tag is claimed.
