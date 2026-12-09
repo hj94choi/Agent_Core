@@ -43,6 +43,18 @@ The first command extracts the copyable instructions. The second reads those ins
 
 The check validates the committed instruction block and version and confirms that the existing maintainer validator is present. It does not run a build, test the model's behavior, or change the host's settings.
 
+## Prepare context in an executor
+
+An executor with Python can obtain the rule text and source identity before making its own model request.
+
+```sh
+python -B tools/core.py prepare --live
+```
+
+The command reads public GitHub without credentials and retrieves the specification at the observed commit. It returns JSON with the text, file, version, Git commit, and Git blob. A runner can require `READY` from `GITHUB_MAIN` before using the text. On an unavailable or invalid source, the command reports `UNVERIFIED` and exits nonzero. With `--live --ref HEAD`, the caller expressly allows a local commit fallback labeled `LOCAL_COMMIT`. Omit `--live` for an entirely local read.
+
+The executor owns when and whether to call the command, how to transfer the text, and how to validate the answer. The ordinary ChatGPT website follows the instructions route above.
+
 ## Review Python cleanup
 
 After preparing a candidate commit, compare it with the reviewed starting commit.

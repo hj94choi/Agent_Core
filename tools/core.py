@@ -3,7 +3,6 @@
 import argparse
 from collections import Counter
 import json
-import os
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
@@ -12,36 +11,13 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from Harness.context import SPECIFICATION, SPECIFICATION_URL, prepare_context, specification_version
+from Harness.git_source import SourceError as ContextError, git, resolve_commit
+
 GUIDE = "CHATGPT.md"
-SPECIFICATION = "Specification/SPECIFICATION.md"
 VALIDATOR = "Specification/tools/validate_protocol.py"
-SPECIFICATION_URL = f"https://github.com/hj94choi/Agent_Core/blob/main/{SPECIFICATION}"
 INSTRUCTION_LIMIT = 1500
-
-
-class ContextError(RuntimeError):
-    """A source could not be read or did not satisfy the export contract."""
-
-
-def git(root, *args):
-    try:
-        result = subprocess.run(
-            ["git", "--no-replace-objects", "-C", str(root), *args],
-            capture_output=True,
-            check=True,
-            timeout=10,
-            env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
-        )
-    except (OSError, subprocess.SubprocessError) as error:
-        raise ContextError(f"Git could not complete {args[0]} for the requested source.") from error
-    return result.stdout.decode("utf-8", errors="strict")
-
-
-def resolve_commit(root, ref):
-    commit = git(root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").strip()
-    if not re.fullmatch(r"[0-9a-f]{40}", commit):
-        raise ContextError("Expected a full GitHub commit ID.")
-    return commit
 
 
 def read_context(root, ref):
@@ -54,10 +30,7 @@ def read_context(root, ref):
     instructions = blocks[0].strip()
     if len(instructions) > INSTRUCTION_LIMIT or SPECIFICATION_URL not in instructions.split():
         raise ContextError("The instructions must fit 1,500 characters and include the canonical URL.")
-    versions = re.findall(r"^\*\*Version:\*\* (\d+\.\d+\.\d+)$", specification, flags=re.MULTILINE)
-    if len(versions) != 1:
-        raise ContextError("The committed specification must declare one version.")
-    return commit, versions[0], instructions, specification
+    return commit, specification_version(specification), instructions, specification
 
 
 def python_files(root, commit):
@@ -151,8 +124,9 @@ def verify_core(root, base_ref, ref):
 
 def main(argv=None, *, root=ROOT):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify"))
-    parser.add_argument("--ref", default="HEAD", help="Local Git ref or commit to read (default: HEAD)")
+    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare"))
+    parser.add_argument("--ref", help="Local ref (default: HEAD); explicit fallback for prepare --live")
+    parser.add_argument("--live", action="store_true", help="Read the current public GitHub main for prepare")
     parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit or verify")
     parser.add_argument("--repo", type=Path, help="Audit a different local Git repository")
     parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
@@ -163,14 +137,25 @@ def main(argv=None, *, root=ROOT):
         parser.error("--base-ref is required for audit and verify only")
     if args.mode != "audit" and args.repo:
         parser.error("--repo is only for audit")
+    if args.mode != "prepare" and args.live:
+        parser.error("--live is only for prepare")
+    if args.mode == "prepare":
+        try:
+            result = prepare_context(root, args.live, args.ref)
+        except (ContextError, OSError, UnicodeError) as error:
+            print(json.dumps({"status": "UNVERIFIED", "reason": str(error)}))
+            return 2
+        print(json.dumps(result, ensure_ascii=True))
+        return 0
+    ref = args.ref or "HEAD"
     try:
         if args.mode == "verify":
-            return verify_core(root, args.base_ref, args.ref)
+            return verify_core(root, args.base_ref, ref)
         if args.mode == "audit":
-            output, status = audit_python(args.repo or root, args.base_ref, args.ref)
+            output, status = audit_python(args.repo or root, args.base_ref, ref)
             sys.stdout.buffer.write(output.encode("utf-8"))
             return status
-        context = read_context(root, args.ref)
+        context = read_context(root, ref)
         commit, version, instructions, specification = context
         if args.mode == "check":
             output = check_context(root, context) + "\n"

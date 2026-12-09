@@ -12,13 +12,15 @@ No particular model, execution method, Python runtime, controller, paid service 
 
 For ordinary ChatGPT, see the [one-time setup and offline snapshot](CHATGPT.md). The optional tool exports an exact Git revision and [checks for Python source loss](CHATGPT.md#review-python-cleanup) between reviewed commits.
 
+For callers that can run Python before a model request, [prepare the rules and source record](CHATGPT.md#prepare-context-in-an-executor).
+
 Changes to Agent Core run [Python verification](QUICKSTART.md#verify-agent-core-changes) on pull requests into `main`. The same command can run locally.
 
 ## Components
 
 - [Specification](Specification/README.md): current concise rules; existing optional maintainer validator.
 - [Engineering Standards](Engineering_Standards/README.md): practical task-specific references, not required reading for every task.
-- [Legacy Harness](Harness/README.md): the previous protected-runtime and review APIs remain available at the exact historical revision, not a prerequisite for ordinary work. Active consumers of those APIs must keep their approved revision and original gates until a verified migration; the redesign grants no migration or operational approval.
+- [Harness](Harness/README.md) contains the active Git source reader and chat context preparation. The [legacy runtime](Harness/README.md#legacy-harness) retains separate acceptance requirements.
 
 ## Status and licensing
 
