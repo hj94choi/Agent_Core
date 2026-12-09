@@ -9,7 +9,8 @@ import sys
 from pathlib import Path
 from .checkpoint import (LocalStore, resolve, plan_prune, decode, LIMIT, raw,
                          empty, git_snapshot, git_postimages, transition, digest,
-                         checked_dir, fields, ident, require, event_plan, resume_decision, Conflict)
+                         checked_dir, fields, ident, require, event_plan, resume_decision, Conflict,
+                         get_task, settlement_required)
 from .command_guard import render, run_python, actual_environment, select_command, source_plan, optimized_source_plan, failure_guidance, file_hash, git_switch_plan, GitObservationError
 
 
@@ -36,6 +37,10 @@ def plan_remote(data, domain, head):
     require(type(op['expected_generation']) is int, 'invalid generation')
     if op['expected_generation'] != s['generation']:
         raise Conflict('stale generation')
+    if op['action']=='save':
+        args=op['args']
+        old=get_task(s,args['project_id'],args['task_id'])
+        require(not settlement_required(old,args['record']), 'settlement requires git-event-plan')
     n = transition(s, op['expected_generation'], op['operation_id'], op['action'], expected_record=op['expected_record'], **op['args'])
     return dict(base=head, expected_generation=s['generation'], generation=n['generation'],
                 last_sequence=n['last_sequence'], operation_id=op['operation_id'],

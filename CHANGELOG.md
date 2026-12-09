@@ -6,6 +6,7 @@
 - Add pinned Git checkout planning for narrow fetch refspecs and independently reviewed partial transitions; retain collision protection and existing fetch configuration. Report bounded Git observation failure stages and exit codes.
 - Transport independently reviewed PowerShell, CMD and Python entrypoints without changing their bytes or interpreter.
 - Observe actual child-process progress and log activity through the existing guard-run CLI; preserve known exit codes and unresolved claims on interruption without forcing a process to stop.
+- Require independently bound evidence for completion, pending-check removal and effect settlement; reject legacy git-plan settlement bypass while retaining ordinary operations. Add isolated event and native CLI regressions; no hosted or Windows production acceptance implied.
 - Focused local CLI and disposable Git tests support the changed paths. Production Windows operation, automatic hosted-chat invocation and existing protected-operation acceptance are not established. No release is claimed.
 
 ## 2026-12-08 JST

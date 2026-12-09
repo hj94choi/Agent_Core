@@ -455,6 +455,17 @@ CHECKPOINT_EVENTS = {'START','DECISION','IMPLEMENTED','VERIFIED','BLOCKER',
                      'BEFORE_EFFECT','AFTER_EFFECT','WAITING_OWNER','COMPLETE','NO_CHANGE','BLOCKER_RESOLVED'}
 
 
+def settlement_required(old, rec):
+    """Identify effect/check settlement without inferring evidence or authority."""
+    if rec.get('status')=='COMPLETE':
+        return True
+    if old is None:
+        return False
+    prior=old.get('attempt'); current=rec.get('attempt')
+    return bool(set(old['pending'])-set(rec.get('pending',[])) or
+                (prior and prior['state']!='SETTLED' and current and current.get('state')=='SETTLED'))
+
+
 def event_plan(s, event, operation, *, observation=None, observation_pin=None, now=None):
     """Plan the existing save transaction; no new ledger or implicit authority."""
     require(event in CHECKPOINT_EVENTS, 'unknown checkpoint event')
@@ -506,6 +517,37 @@ def event_plan(s, event, operation, *, observation=None, observation_pin=None, n
         require(rec.get('status')=='WAITING_OWNER', 'owner status required')
     if event=='COMPLETE':
         require(rec.get('status')=='COMPLETE', 'completion status required')
+    # Removing pending work is a settlement, not a planning/source-write result.
+    # Existing blocker recovery has its own independently bound observation above.
+    terminal = rec.get('status') == 'COMPLETE'
+    if terminal:
+        require(old is not None and event in {'COMPLETE','AFTER_EFFECT'}, 'explicit completion of existing task required')
+    if old is not None and event!='BLOCKER_RESOLVED':
+        removed = set(old['pending']) - set(rec.get('pending', []))
+        if settlement_required(old, rec):
+            require(isinstance(observation,dict) and digest_ok(observation_pin)
+                    and digest(observation)==observation_pin
+                    and observation.get('record_digest')==digest(old)
+                    and observation.get('proposed_digest')==digest(rec), 'settlement observation binding')
+            require(now is not None and observation.get('source')==rec.get('source')==old['source']
+                    and all(observation.get(k) is True for k in ('authority_verified','host_verified','effects_verified','evidence_applicable'))
+                    and reconcile(rec,observation,now) in {'READY','WAITING_OWNER','BLOCKED','COMPLETE'}, 'settlement prerequisites unresolved')
+            refs=observation.get('settled_checks')
+            evidence=rec.get('evidence_refs',[])
+            require(isinstance(refs,dict) and set(refs)==removed
+                    and all(fields(v,'status evidence_ref') and v['status']=='PASS'
+                            and isinstance(v['evidence_ref'],str) and bool(v['evidence_ref'].strip())
+                            and v['evidence_ref'] in evidence for v in refs.values())
+                    and set(old['evidence_refs'])<=set(evidence), 'missing verified pending-work settlement')
+            if terminal:
+                ref=observation.get('completion_ref')
+                require(isinstance(ref,str) and bool(ref.strip()) and ref in evidence, 'missing completion evidence')
+            prior=old.get('attempt')
+            if prior and prior['state']!='SETTLED':
+                current=rec.get('attempt')
+                require(event=='AFTER_EFFECT' and isinstance(current,dict) and current.get('state')=='SETTLED'
+                        and current.get('observed_effect_ref')==observation.get('effect_ref')
+                        and current.get('observed_effect_ref') in evidence, 'unsettled effect cannot be completed')
     post=transition(s,operation['expected_generation'],operation['operation_id'],'save',
                     expected_record=operation['expected_record'],**args)
     return post
