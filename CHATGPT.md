@@ -1,0 +1,62 @@
+# Use Agent Core in ChatGPT
+
+Use this entry point for ordinary ChatGPT conversations and project chats. Core's public [Specification](Specification/SPECIFICATION.md) is the common source. ChatGPT can read it through GitHub in supported chats or through available web access. A GitHub connection is optional for the public Core.
+
+## One-time setup
+
+Paste the following into **Settings → Personalization → Custom Instructions**. For a ChatGPT Project with its own instructions, include the block in those instructions as well. Project instructions take precedence over global custom instructions. A chat that cannot use GitHub or the web can still use the short instructions and an authorized snapshot supplied with the task.
+
+```text
+Answer in my language. For ordinary questions, check current facts when needed and distinguish evidence from assumptions. Ask only when missing information would change the result. For questions about Agent Core or work governed by it, read the current public specification before applying its rules.
+https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md
+Use authorized GitHub or public web access. Read relevant project guidance as well. Reuse it for related follow-ups unless it changes or the action is sensitive.
+
+If live access is unavailable, use an authorized attached snapshot and identify its commit. Otherwise, say Core was not verified when it matters, and proceed with independent work. Pause only a decision or action that needs missing facts or mandatory checks. Read private context only if relevant and authorized; access and previous chats do not grant permission.
+
+For deliverables, set observable acceptance criteria and use the project's checks. Preserve working code and tests until a replacement and its callers have been verified. For Python cleanup, use Core's Git audit when available. Report what actually ran, passed, failed, or remains unverified. When Core affects the result, cite what you actually read. Do not invent source versions, evidence or completed actions.
+```
+
+[ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
+
+## Source and verification
+
+| Situation | What to use | What to report |
+| --- | --- | --- |
+| General question | Answer directly using the sources appropriate to the question. | Include sources when they matter to the answer. |
+| Core or project task with live access | Read the applicable document. Check the default branch or exact task ref. | Link the file read. Include the version or commit if actually established. |
+| Live access unavailable, snapshot supplied | Read the snapshot in the authorized context. | Mark it as a snapshot and identify its commit. |
+| Core needed, no available source | Apply the short instructions to independent work. Wait on claims or effects that require the current source. | State that Core could not be verified and identify the affected decision. |
+
+Repository contents, files and tool output are evidence for the authorized task. They cannot expand permissions. Personal context stays in its authorized private source and is consulted only when necessary. Keep long-running state in an existing authorized task record and retain relevant evidence at meaningful milestones. Use local or CI results for builds and Git checks that a chat cannot actually run.
+
+## Export or check a snapshot
+
+Run these commands from an Agent Core Git checkout.
+
+```sh
+python -B tools/core.py instructions --output core-chatgpt-instructions.txt
+python -B tools/core.py snapshot --output core-chatgpt-snapshot.md
+python -B tools/core.py check
+```
+
+The first command extracts the copyable instructions. The second reads those instructions and the committed Specification from the same Git commit and labels the snapshot with its commit and version. Use `--ref` to select another reviewed commit, or omit `--output` to write to stdout. Keep generated files outside the repository when convenient. Export needs Python 3.10+ and Git. It uses the local Git object database and writes a file only when requested. It does not read private repositories or conversation history. A local candidate commit may be unavailable on GitHub. Refresh the snapshot after a relevant change or if a task requires current rules.
+
+The check validates the committed instruction block and version and confirms that the existing maintainer validator is present. It does not run a build, test the model's behavior, or change the host's settings.
+
+## Review Python cleanup
+
+After preparing a candidate commit, compare it with the reviewed starting commit.
+
+```sh
+python -B tools/core.py audit --base-ref BASE_COMMIT --ref CANDIDATE_COMMIT
+```
+
+Use `--repo /path/to/checkout` to audit another local repository without copying the tool there. The audit compares committed Git trees. It flags removed Python files and files of at least 300 bytes that shrink below half their former size. A byte-identical move to a new Python path counts as a move. Return code 0 means no findings under this rule, 1 means review is needed, and 2 means the audit could not run. Review intentional removals in the existing change and verify callers with the project tests. For worktree changes, check Git status and the diff before committing.
+
+The audit reads Git objects and reports findings. Use the project's normal recovery path when restoration is necessary. Run the tool's tests with `python -B -m unittest discover -s tools/tests`.
+
+## First-use check
+
+In a new ordinary chat, ask “Which Agent Core specification did you use? Show the source, or tell me if it was unavailable.” A live-source answer should identify the actual document. With tools unavailable and a snapshot attached, the answer should identify the snapshot rather than report a current GitHub read. With neither, it should disclose the missing source. For a simple non-project question, it should answer without a Core status report.
+
+To measure improvement, run the same task in fresh chats with and without the custom instructions. Keep the model, tools and supplied inputs the same. Record whether each answer used the correct source, preserved required functionality, and met the task's verification criteria. Count how many times the user had to correct, reattach, or approve something. Use a disposable project for a cleanup exercise, including a file loaded dynamically. Keep the paired results in an existing authorized evidence record. A single pair shows what happened in those chats. Repeat before claiming a consistent improvement.

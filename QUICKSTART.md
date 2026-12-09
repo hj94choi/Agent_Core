@@ -8,6 +8,8 @@ Keep resume information in the existing PR, issue, commit or handoff when needed
 
 ## Start in an AI host
 
+For ordinary ChatGPT, use the [copyable instructions and source-access guide](CHATGPT.md). They distinguish a live read, an attached snapshot, and an unavailable source.
+
 1. In your existing chat, project instructions or agent entry point, identify the canonical Core source (for example, the repository URL and `Specification/SPECIFICATION.md` path). Use a host-supported, authorized read mechanism or provide a verified exact copy. A URL alone does not grant access.
 2. Give the AI one concrete task with its allowed scope, exclusions and acceptance criteria. The [optional project example](Specification/examples/AGENTS.md) shows how to link existing project guidance and checks rather than copying the rules.
 3. Ask it to report the source/version it actually read and any unavailable source or capability. Confirm that the first task follows your scope and uses your project's checks. For subsequent chats, reuse the short pointer and check that it is loaded; do not assume automatic cross-chat enforcement.

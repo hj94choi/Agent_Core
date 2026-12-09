@@ -1,5 +1,10 @@
 # Change history
 
+## Unreleased
+
+- Add an ordinary ChatGPT entry point with copyable instructions, a live-source fallback, and a first-use check. The optional local exporter pins instructions and the Specification to the same Git commit. Legacy runtime adoption and the Specification's rule version are unchanged.
+- Add a read-only Git comparison for removed or heavily reduced Python source and guidance for comparing ChatGPT runs with and without the instructions.
+
 ## 0.10.1 — 2026-12-08 JST
 
 - Clarify existing [MEM-010](Specification/SPECIFICATION.md#mem-010--memory-is-not-a-canonical-database): preserve verified recovery checkpoints during substantive work, before interruptible operations, rather than depending on chat termination or a context-limit signal. Reconcile actual effects before resuming; use existing authorized records, not a new management layer.

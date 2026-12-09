@@ -10,6 +10,8 @@ Lightweight operating rules and optional engineering guidance for human-directed
 
 No particular model, execution method, Python runtime, controller, paid service or extra project file is required for ordinary use. Written rules are not automatic enforcement. See [quick start](QUICKSTART.md) for adoption, including [optional private user context](QUICKSTART.md#optional-private-user-context). You can start with a single request; no separate user-context repository is required.
 
+For ordinary ChatGPT, see the [one-time setup and offline snapshot](CHATGPT.md). The optional tool exports an exact Git revision and [checks for Python source loss](CHATGPT.md#review-python-cleanup) between reviewed commits.
+
 ## Components
 
 - [Specification](Specification/README.md): current concise rules; existing optional maintainer validator.
