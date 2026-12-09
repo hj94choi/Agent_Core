@@ -24,6 +24,18 @@ Acceptance: <existing checks or expected result>.
 Report the source used, actual results and remaining limitations.
 ```
 
+## Verify Agent Core changes
+
+Run the same verification command locally or on a pull request into `main`.
+
+```sh
+python -B tools/core.py verify --base-ref BASE_COMMIT
+```
+
+Use a clean checkout of the candidate and the reviewed baseline commit. Python checks for lost or heavily reduced source, validates the conversation entry point and Specification, and runs the existing Specification and Core tool tests. A failed check returns a nonzero exit code.
+
+The [GitHub workflow](.github/workflows/core-verification.yml) runs the Python command on the proposed merge commit. GitHub repository rules determine whether the job is required for merging. Other repositories can keep their own builds, tests, and review requirements.
+
 ## Optional private user context
 
 For simple use, keep preferences and boundaries in the request or existing personal instructions. If the same context is needed across projects, create a private local folder or, if you want authorized remote access, your own private repository named `User_Context` (the name and layout are optional). Do not clone or publish another person's context. Start with only the information you need.

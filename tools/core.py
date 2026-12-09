@@ -1,4 +1,4 @@
-"""Export committed chat guidance and audit Python source changes."""
+"""Export chat guidance, audit Python changes, and verify Agent Core."""
 
 import argparse
 from collections import Counter
@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
+import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,41 +87,93 @@ def audit_python(root, base_ref, ref):
             else:
                 findings.append(f"REMOVED {label}")
         elif old_size >= 300 and after[path][1] * 2 < old_size:
-            findings.append(f"SHRUNK {label} ({old_size} → {after[path][1]} bytes)")
+            findings.append(f"SHRUNK {label} ({old_size} -> {after[path][1]} bytes)")
 
     status = "REVIEW" if findings else "PASS"
-    summary = f"{status} {base}..{candidate} | Python files {len(before)} → {len(after)}"
+    summary = f"{status} {base}..{candidate} | Python files {len(before)} -> {len(after)}"
     return ("\n".join((summary, *findings)) + "\n", int(bool(findings)))
+
+
+def check_context(root, context):
+    commit, version, instructions, _ = context
+    try:
+        object_type = git(root, "cat-file", "-t", f"{commit}:{VALIDATOR}").strip()
+    except ContextError as error:
+        raise ContextError(f"The committed maintainer validator is unavailable at {VALIDATOR}.") from error
+    if object_type != "blob":
+        raise ContextError(f"The committed maintainer validator is not a file at {VALIDATOR}.")
+    return f"PASS {commit} | AOS {version} | custom instructions {len(instructions)}/{INSTRUCTION_LIMIT} chars"
+
+
+def require_checkout(root, commit):
+    if resolve_commit(root, "HEAD") != commit or git(root, "status", "--porcelain").strip():
+        raise ContextError("Verification requires a clean checkout of the candidate commit.")
+
+
+def run_checks(root, baseline):
+    print("Running Specification integration", flush=True)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-B", "tools/validate_protocol.py", "--integration", "--base-ref", baseline],
+            cwd=root / "Specification",
+            timeout=120,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise ContextError("Specification integration timed out.") from error
+    if result.returncode:
+        print(f"FAIL Specification integration (exit {result.returncode})", file=sys.stderr)
+        return False
+    for directory in ("Specification/tests", "tools/tests"):
+        print(f"Running {directory}", flush=True)
+        tests = unittest.TestLoader().discover(str(root / directory))
+        results = unittest.TextTestRunner().run(tests)
+        if results.testsRun == 0 or results.skipped or not results.wasSuccessful():
+            print(f"FAIL mandatory tests in {directory}", file=sys.stderr)
+            return False
+    return True
+
+
+def verify_core(root, base_ref, ref):
+    baseline = resolve_commit(root, base_ref)
+    commit = resolve_commit(root, ref)
+    require_checkout(root, commit)
+    summary, status = audit_python(root, baseline, commit)
+    print(summary, end="", flush=True)
+    if status:
+        return status
+    print(check_context(root, read_context(root, commit)), flush=True)
+    if not run_checks(root, baseline):
+        return 1
+    require_checkout(root, commit)
+    print(f"PASS Agent Core verification {baseline}..{commit}")
+    return 0
 
 
 def main(argv=None, *, root=ROOT):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit"))
+    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify"))
     parser.add_argument("--ref", default="HEAD", help="Local Git ref or commit to read (default: HEAD)")
-    parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit")
+    parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit or verify")
     parser.add_argument("--repo", type=Path, help="Audit a different local Git repository")
     parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
     args = parser.parse_args(argv)
-    if args.mode in {"check", "audit"} and args.output:
+    if args.mode not in {"instructions", "snapshot"} and args.output:
         parser.error("--output is only for instructions and snapshot")
-    if args.mode == "audit" and not args.base_ref:
-        parser.error("audit requires --base-ref")
-    if args.mode != "audit" and (args.base_ref or args.repo):
-        parser.error("--base-ref and --repo are only for audit")
+    if (args.mode in {"audit", "verify"}) != bool(args.base_ref):
+        parser.error("--base-ref is required for audit and verify only")
+    if args.mode != "audit" and args.repo:
+        parser.error("--repo is only for audit")
     try:
+        if args.mode == "verify":
+            return verify_core(root, args.base_ref, args.ref)
         if args.mode == "audit":
             output, status = audit_python(args.repo or root, args.base_ref, args.ref)
             sys.stdout.buffer.write(output.encode("utf-8"))
             return status
-        commit, version, instructions, specification = read_context(root, args.ref)
+        context = read_context(root, args.ref)
+        commit, version, instructions, specification = context
         if args.mode == "check":
-            try:
-                object_type = git(root, "cat-file", "-t", f"{commit}:{VALIDATOR}").strip()
-            except ContextError as error:
-                raise ContextError(f"The committed maintainer validator is unavailable at {VALIDATOR}.") from error
-            if object_type != "blob":
-                raise ContextError(f"The committed maintainer validator is not a file at {VALIDATOR}.")
-            output = f"PASS {commit} | AOS {version} | custom instructions {len(instructions)}/{INSTRUCTION_LIMIT} chars\n"
+            output = check_context(root, context) + "\n"
         elif args.mode == "snapshot":
             output = (
                 f"# Agent Core conversation snapshot\n\n"
@@ -139,8 +192,8 @@ def main(argv=None, *, root=ROOT):
         else:
             sys.stdout.buffer.write(output.encode("utf-8"))
     except (ContextError, OSError, UnicodeError) as error:
-        print(f"Agent Core chat context: {error}", file=sys.stderr)
-        return 2 if args.mode == "audit" else 1
+        print(f"Agent Core: {error}", file=sys.stderr)
+        return 2 if args.mode in {"audit", "verify"} else 1
     return 0
 
 

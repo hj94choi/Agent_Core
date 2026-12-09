@@ -4,6 +4,7 @@
 
 - Add an ordinary ChatGPT entry point with copyable instructions, a live-source fallback, and a first-use check. The optional local exporter pins instructions and the Specification to the same Git commit. Legacy runtime adoption and the Specification's rule version are unchanged.
 - Add a read-only Git comparison for removed or heavily reduced Python source and guidance for comparing ChatGPT runs with and without the instructions.
+- Run the Python audit, specification validator and regression suites through one command and the Agent Core pull request check.
 
 ## 0.10.1 — 2026-12-08 JST
 

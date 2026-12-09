@@ -1,6 +1,6 @@
 """Exercise conversation exports without a network or a real profile."""
 
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 import shutil
@@ -8,11 +8,12 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import (
     GUIDE, INSTRUCTION_LIMIT, SPECIFICATION, SPECIFICATION_URL, VALIDATOR,
-    ContextError, audit_python, main, read_context,
+    ContextError, audit_python, main, read_context, verify_core,
 )
 
 
@@ -111,7 +112,7 @@ class ChatContextTests(unittest.TestCase):
         (self.root / "app/new.py").unlink()
         output, status = audit_python(self.root, baseline, candidate)
         self.assertEqual(status, 0)
-        self.assertIn("Python files 2 → 2", output)
+        self.assertIn("Python files 2 -> 2", output)
 
     def test_audit_same_bytes_moved_to_text_still_counts_as_loss(self):
         self.write("working.pyw", "main()\n")
@@ -123,6 +124,27 @@ class ChatContextTests(unittest.TestCase):
         output, status = audit_python(self.root, baseline, self.commit())
         self.assertEqual(status, 1)
         self.assertEqual(output.count("REMOVED"), 1)
+
+    def test_verify_refuses_dirty_checkout_before_tests(self):
+        self.write(GUIDE, "Uncommitted work")
+        with patch("core.run_checks") as runner, redirect_stderr(StringIO()) as errors:
+            self.assertEqual(main(["verify", "--base-ref", self.initial], root=self.root), 2)
+        runner.assert_not_called()
+        self.assertIn("clean checkout", errors.getvalue())
+
+    def test_verify_propagates_audit_findings(self):
+        (self.root / VALIDATOR).unlink()
+        candidate = self.commit()
+        with patch("core.run_checks") as runner, redirect_stdout(StringIO()) as output:
+            self.assertEqual(verify_core(self.root, self.initial, candidate), 1)
+        runner.assert_not_called()
+        self.assertIn("REMOVED", output.getvalue())
+
+    def test_verify_propagates_test_failure(self):
+        with patch("core.run_checks", return_value=False) as runner, redirect_stdout(StringIO()) as output:
+            self.assertEqual(verify_core(self.root, self.initial, self.initial), 1)
+        runner.assert_called_once_with(self.root, self.initial)
+        self.assertNotIn("PASS Agent Core verification", output.getvalue())
 
 
 if __name__ == "__main__":

@@ -12,6 +12,8 @@ No particular model, execution method, Python runtime, controller, paid service 
 
 For ordinary ChatGPT, see the [one-time setup and offline snapshot](CHATGPT.md). The optional tool exports an exact Git revision and [checks for Python source loss](CHATGPT.md#review-python-cleanup) between reviewed commits.
 
+Changes to Agent Core run [Python verification](QUICKSTART.md#verify-agent-core-changes) on pull requests into `main`. The same command can run locally.
+
 ## Components
 
 - [Specification](Specification/README.md): current concise rules; existing optional maintainer validator.
