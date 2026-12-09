@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add Actions-aware verification planning to the existing source-plan: reuse receipts and prefer local checks; consider independently observed quota and automatic triggers before Git effects; keep blocked required checks pending. No dispatch, billing reservation or gate waiver.
 - Restore optional Runtime utilities for source and verification planning, evidence reuse, context identity reuse, exact artifact delivery and checkpoint recovery.
 - Add pinned Git checkout planning for narrow fetch refspecs and independently reviewed partial transitions; retain collision protection and existing fetch configuration. Report bounded Git observation failure stages and exit codes.
 - Transport independently reviewed PowerShell, CMD and Python entrypoints without changing their bytes or interpreter.

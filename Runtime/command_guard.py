@@ -457,7 +457,8 @@ def optimized_source_plan(reviewed, current, review_pin, current_pin, verificati
     out=source_plan(reviewed,current,review_pin,current_pin)
     if out['status'] not in {'PLAN_READY','NO_CHANGE'}:
         return out
-    require(fields(verification,'review_pin current_pin candidate_digest context_digest risk checks')
+    require((fields(verification,'review_pin current_pin candidate_digest context_digest risk checks')
+             or fields(verification,'review_pin current_pin candidate_digest context_digest risk checks actions'))
             and digest_ok(verification_pin) and digest(verification)==verification_pin,
             'verification inventory pin mismatch')
     require(verification['review_pin']==review_pin and verification['current_pin']==current_pin,
@@ -520,10 +521,68 @@ def optimized_source_plan(reviewed, current, review_pin, current_pin, verificati
     pending=[key for key,row in rows.items() if row['action']=='RUN']
     next_action=('APPLY_REVIEWED_SOURCE' if out['writes'] else
                  'RUN_REQUIRED_CHECKS' if pending else 'REVIEW_ACCEPTANCE')
+    extra={}
+    if 'actions' in verification:
+        extra['actions'],next_action=_actions_plan(out,verification,checks,rows,pending,next_action)
     return dict(out,verification=dict(status='PLAN_ONLY',candidate_digest=candidate,
                 context_digest=context,inventory_digest=verification_pin,checks=rows,counts=totals,
                 pending_checks=pending,next_action=next_action,
-                dispatch=False,acceptance='UNVERIFIED'))
+                dispatch=False,acceptance='UNVERIFIED',**extra))
+
+
+def _actions_plan(out, verification, checks, rows, pending, next_action):
+    """Budget only independently observed, necessary CI; keep every pending gate."""
+    a=verification['actions']
+    require(fields(a,'effect trigger trigger_minutes remaining_minutes checks observation_ref'), 'Actions inventory fields')
+    def minutes(v):return v is None or (type(v) is int and v>=0)
+    effect=a['effect']; trigger=a['trigger']; cost=a['trigger_minutes']; remaining=a['remaining_minutes']; remote=a['checks']; ref=a['observation_ref']
+    require(type(effect) is bool and trigger in {'NONE','REQUIRED','UNNECESSARY','UNKNOWN'}
+            and minutes(cost) and minutes(remaining), 'invalid Actions budget or trigger')
+    require((ref is None or (isinstance(ref,str) and 0<len(ref.strip())<=2048))
+            and (ref is not None or (remaining is None and (not effect or trigger=='UNKNOWN'))), 'Actions observation required')
+    require(isinstance(remote,dict) and set(remote)<=set(checks) and all(fields(c,'minutes automatic')
+            and minutes(c['minutes']) and type(c['automatic']) is bool for c in remote.values()), 'invalid Actions check inventory')
+    automatic={k for k,c in remote.items() if c['automatic']}
+    require((effect or not out['writes']) and (effect or trigger=='NONE')
+            and (trigger!='NONE' or (cost==0 and not automatic))
+            and (trigger!='REQUIRED' or bool(automatic)), 'Actions effect binding mismatch')
+    local=[k for k in pending if k not in remote]
+    write_reason=None; reserved=0
+    if effect and trigger!='NONE':
+        if trigger=='UNKNOWN':write_reason='ACTIONS_TRIGGER_UNKNOWN'
+        elif trigger=='UNNECESSARY' or not automatic.intersection(pending):write_reason='ACTIONS_TRIGGER_UNNECESSARY'
+        elif local:write_reason='LOCAL_CHECKS_FIRST'
+        elif remaining is None or cost is None:write_reason='ACTIONS_BUDGET_UNKNOWN'
+        elif cost>remaining:write_reason='ACTIONS_BUDGET_INSUFFICIENT'
+        else:reserved=cost
+    withheld=[]
+    if write_reason:
+        withheld=sorted(out['writes']);out.update(status='BLOCKED',reason=write_reason,writes={})
+    order={'mandatory':0,'affected':1,'remaining':2}
+    for k in sorted(pending,key=lambda k:(order[checks[k]['class']],k)):
+        row=rows[k]
+        if k not in remote:row.update(execution='LOCAL');continue
+        c=remote[k]; estimate=c['minutes']
+        if write_reason:route,reason='BLOCKED',write_reason
+        elif local:route,reason='DEFER_LOCAL','LOCAL_CHECKS_FIRST'
+        elif k in automatic:route,reason='WAIT_TRIGGER','COVERED_BY_REVIEWED_TRIGGER'
+        elif remaining is None or estimate is None:route,reason='BLOCKED','ACTIONS_BUDGET_UNKNOWN'
+        elif estimate>remaining-reserved:route,reason='BLOCKED','ACTIONS_BUDGET_INSUFFICIENT'
+        else:
+            route,reason='ACTIONS','REVIEWED_BUDGET_AVAILABLE';reserved+=estimate
+        row.update(execution=route,execution_reason=reason)
+    blocked=[k for k in pending if rows[k].get('execution')=='BLOCKED']
+    eligible=[k for k in pending if rows[k].get('execution')=='ACTIONS']
+    if local:next_action='RUN_LOCAL_CHECKS'
+    elif write_reason:next_action='REVIEW_ACTIONS_BLOCKER'
+    elif effect:next_action='APPLY_REVIEWED_SOURCE' if out['writes'] else 'REVIEW_GIT_EFFECT'
+    elif eligible:next_action='REVIEW_ACTIONS_PLAN'
+    elif blocked:
+        next_action='REVIEW_ACTIONS_BLOCKER';out.update(status='BLOCKED',reason='REQUIRED_ACTIONS_CHECK_PENDING')
+    return dict(effect=effect,write_status='BLOCKED' if write_reason else 'READY' if effect else 'NOT_REQUESTED',
+                write_reason=write_reason,withheld_paths=withheld,trigger=trigger,remaining_minutes=remaining,
+                planned_minutes=reserved,remaining_after_plan=None if remaining is None else remaining-reserved,
+                local_pending=local,blocked_checks=blocked,dispatch=False),next_action
 
 
 class GitObservationError(ValueError):
