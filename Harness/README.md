@@ -4,4 +4,4 @@ The previous planning, policy, reviewed-delivery, verification and bounded-runti
 
 Existing tasks and integrations using these APIs must continue with their verified approved revision, original grants, required evidence, recovery and acceptance conditions. Do not silently switch their plan, test inventory or runtime to the redesign. Incomplete protected-operation checks remain incomplete; removal from the ordinary path is not a waiver or proof of operational adoption.
 
-For new ordinary tasks use the [current Specification](../Specification/SPECIFICATION.md) and the project's own authorized tools and checks. No replacement runtime or automatic host enforcement is supplied.
+For new ordinary tasks use the [current Specification](../Specification/SPECIFICATION.md) and the project's own authorized tools and checks. The [optional Runtime](../Runtime/README.md) provides a separate bounded interface for cooperating executors. It does not migrate existing protected integrations or establish automatic host enforcement.

@@ -14,6 +14,7 @@ No particular model, execution method, Python runtime, controller, paid service 
 
 - [Specification](Specification/README.md): current concise rules; existing optional maintainer validator.
 - [Engineering Standards](Engineering_Standards/README.md): practical task-specific references, not required reading for every task.
+- [Optional Runtime](Runtime/README.md): cooperating execution, source and verification planning, context reuse, exact delivery and checkpoint recovery. Not required for ordinary work; see its documented limitations.
 - [Legacy Harness](Harness/README.md): the previous protected-runtime and review APIs remain available at the exact historical revision, not a prerequisite for ordinary work. Active consumers of those APIs must keep their approved revision and original gates until a verified migration; the redesign grants no migration or operational approval.
 
 ## Status and licensing
