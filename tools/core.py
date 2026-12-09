@@ -1,125 +1,16 @@
-"""Export chat guidance, audit Python changes, and verify Agent Core."""
+"""Command-line entry point for Agent Core."""
 
 import argparse
-from collections import Counter
 import json
-from pathlib import Path, PurePosixPath
-import re
-import subprocess
+from pathlib import Path
 import sys
-import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from Harness.context import SPECIFICATION, SPECIFICATION_URL, prepare_context, specification_version
-from Harness.git_source import SourceError as ContextError, git, resolve_commit
-
-GUIDE = "CHATGPT.md"
-VALIDATOR = "Specification/tools/validate_protocol.py"
-INSTRUCTION_LIMIT = 1500
-
-
-def read_context(root, ref):
-    commit = resolve_commit(root, ref)
-    guide = git(root, "show", f"{commit}:{GUIDE}")
-    specification = git(root, "show", f"{commit}:{SPECIFICATION}")
-    blocks = re.findall(r"^```text\n(.*?)^```[ \t]*$", guide, flags=re.MULTILINE | re.DOTALL)
-    if len(blocks) != 1:
-        raise ContextError("The chat guide must contain exactly one text instruction block.")
-    instructions = blocks[0].strip()
-    if len(instructions) > INSTRUCTION_LIMIT or SPECIFICATION_URL not in instructions.split():
-        raise ContextError("The instructions must fit 1,500 characters and include the canonical URL.")
-    return commit, specification_version(specification), instructions, specification
-
-
-def python_files(root, commit):
-    files = {}
-    for record in git(root, "ls-tree", "-rlz", "--full-tree", commit).split("\0"):
-        if not record:
-            continue
-        metadata, path = record.split("\t", 1)
-        mode, _, object_id, size = metadata.split()
-        if mode in {"100644", "100755"} and PurePosixPath(path).suffix.lower() in {".py", ".pyw"}:
-            files[path] = (object_id, int(size))
-    return files
-
-
-def audit_python(root, base_ref, ref):
-    base = resolve_commit(root, base_ref)
-    candidate = resolve_commit(root, ref)
-    before = python_files(root, base)
-    after = python_files(root, candidate)
-    added_objects = Counter(after[path][0] for path in after.keys() - before.keys())
-    findings = []
-    for path, (object_id, old_size) in sorted(before.items()):
-        label = json.dumps(path, ensure_ascii=True)
-        if path not in after:
-            if added_objects[object_id]:
-                added_objects[object_id] -= 1
-            else:
-                findings.append(f"REMOVED {label}")
-        elif old_size >= 300 and after[path][1] * 2 < old_size:
-            findings.append(f"SHRUNK {label} ({old_size} -> {after[path][1]} bytes)")
-
-    status = "REVIEW" if findings else "PASS"
-    summary = f"{status} {base}..{candidate} | Python files {len(before)} -> {len(after)}"
-    return ("\n".join((summary, *findings)) + "\n", int(bool(findings)))
-
-
-def check_context(root, context):
-    commit, version, instructions, _ = context
-    try:
-        object_type = git(root, "cat-file", "-t", f"{commit}:{VALIDATOR}").strip()
-    except ContextError as error:
-        raise ContextError(f"The committed maintainer validator is unavailable at {VALIDATOR}.") from error
-    if object_type != "blob":
-        raise ContextError(f"The committed maintainer validator is not a file at {VALIDATOR}.")
-    return f"PASS {commit} | AOS {version} | custom instructions {len(instructions)}/{INSTRUCTION_LIMIT} chars"
-
-
-def require_checkout(root, commit):
-    if resolve_commit(root, "HEAD") != commit or git(root, "status", "--porcelain").strip():
-        raise ContextError("Verification requires a clean checkout of the candidate commit.")
-
-
-def run_checks(root, baseline):
-    print("Running Specification integration", flush=True)
-    try:
-        result = subprocess.run(
-            [sys.executable, "-B", "tools/validate_protocol.py", "--integration", "--base-ref", baseline],
-            cwd=root / "Specification",
-            timeout=120,
-        )
-    except subprocess.TimeoutExpired as error:
-        raise ContextError("Specification integration timed out.") from error
-    if result.returncode:
-        print(f"FAIL Specification integration (exit {result.returncode})", file=sys.stderr)
-        return False
-    for directory in ("Specification/tests", "tools/tests"):
-        print(f"Running {directory}", flush=True)
-        tests = unittest.TestLoader().discover(str(root / directory))
-        results = unittest.TextTestRunner().run(tests)
-        if results.testsRun == 0 or results.skipped or not results.wasSuccessful():
-            print(f"FAIL mandatory tests in {directory}", file=sys.stderr)
-            return False
-    return True
-
-
-def verify_core(root, base_ref, ref):
-    baseline = resolve_commit(root, base_ref)
-    commit = resolve_commit(root, ref)
-    require_checkout(root, commit)
-    summary, status = audit_python(root, baseline, commit)
-    print(summary, end="", flush=True)
-    if status:
-        return status
-    print(check_context(root, read_context(root, commit)), flush=True)
-    if not run_checks(root, baseline):
-        return 1
-    require_checkout(root, commit)
-    print(f"PASS Agent Core verification {baseline}..{commit}")
-    return 0
+from agent_harness.context import SPECIFICATION_URL, prepare_context, read_context
+from agent_harness.git_source import SourceError
+from agent_harness.verification import audit_python, check_context, verify_core
 
 
 def main(argv=None, *, root=ROOT):
@@ -142,7 +33,7 @@ def main(argv=None, *, root=ROOT):
     if args.mode == "prepare":
         try:
             result = prepare_context(root, args.live, args.ref)
-        except (ContextError, OSError, UnicodeError) as error:
+        except (SourceError, OSError, UnicodeError) as error:
             print(json.dumps({"status": "UNVERIFIED", "reason": str(error)}))
             return 2
         print(json.dumps(result, ensure_ascii=True))
@@ -176,7 +67,7 @@ def main(argv=None, *, root=ROOT):
                 destination.write(output.encode("utf-8"))
         else:
             sys.stdout.buffer.write(output.encode("utf-8"))
-    except (ContextError, OSError, UnicodeError) as error:
+    except (SourceError, OSError, UnicodeError) as error:
         print(f"Agent Core: {error}", file=sys.stderr)
         return 2 if args.mode in {"audit", "verify"} else 1
     return 0

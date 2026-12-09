@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import core
-from Harness.context import GITHUB_API, SPECIFICATION, github_context, prepare_context
-from Harness.git_source import SourceError
+from agent_harness.context import GITHUB_API, SPECIFICATION, github_context, prepare_context
+from agent_harness.git_source import SourceError
 
 
 class LiveContextTests(unittest.TestCase):
@@ -55,7 +55,7 @@ class LiveContextTests(unittest.TestCase):
             prepare_context(core.ROOT, True, None, fetch=self.fetch)
 
     def test_explicit_fallback_preserves_its_source_label(self):
-        with patch("Harness.context.local_context", return_value={
+        with patch("agent_harness.context.local_context", return_value={
             "status": "READY", "source": "LOCAL_COMMIT", "commit": "b" * 40,
         }) as local:
             self.file["sha"] = "0" * 40

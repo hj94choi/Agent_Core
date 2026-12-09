@@ -11,10 +11,10 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core import (
-    GUIDE, INSTRUCTION_LIMIT, SPECIFICATION, SPECIFICATION_URL, VALIDATOR,
-    ContextError, audit_python, main, read_context, verify_core,
-)
+from core import main
+from agent_harness.context import GUIDE, INSTRUCTION_LIMIT, SPECIFICATION, SPECIFICATION_URL, read_context
+from agent_harness.git_source import SourceError
+from agent_harness.verification import VALIDATOR, audit_python, verify_core
 
 
 @unittest.skipUnless(shutil.which("git"), "local Git fixture requires Git")
@@ -70,15 +70,15 @@ class ChatContextTests(unittest.TestCase):
     def test_exact_ref_and_invalid_bootstrap(self):
         self.write(GUIDE, "```text\nWrong source\n```\n")
         invalid = self.commit()
-        with self.assertRaisesRegex(ContextError, "canonical URL"):
+        with self.assertRaisesRegex(SourceError, "canonical URL"):
             read_context(self.root, invalid)
         self.assertEqual(read_context(self.root, self.initial)[2], self.instructions)
-        with self.assertRaises(ContextError):
+        with self.assertRaises(SourceError):
             read_context(self.root, "missing-ref")
 
     def test_oversized_instructions_are_rejected(self):
         self.write(GUIDE, f"```text\n{SPECIFICATION_URL}\n{'x' * INSTRUCTION_LIMIT}\n```\n")
-        with self.assertRaisesRegex(ContextError, "1,500 characters"):
+        with self.assertRaisesRegex(SourceError, "1,500 characters"):
             read_context(self.root, self.commit())
 
     def test_check_notices_committed_validator_deletion(self):
@@ -127,7 +127,7 @@ class ChatContextTests(unittest.TestCase):
 
     def test_verify_refuses_dirty_checkout_before_tests(self):
         self.write(GUIDE, "Uncommitted work")
-        with patch("core.run_checks") as runner, redirect_stderr(StringIO()) as errors:
+        with patch("agent_harness.verification.run_checks") as runner, redirect_stderr(StringIO()) as errors:
             self.assertEqual(main(["verify", "--base-ref", self.initial], root=self.root), 2)
         runner.assert_not_called()
         self.assertIn("clean checkout", errors.getvalue())
@@ -135,13 +135,13 @@ class ChatContextTests(unittest.TestCase):
     def test_verify_propagates_audit_findings(self):
         (self.root / VALIDATOR).unlink()
         candidate = self.commit()
-        with patch("core.run_checks") as runner, redirect_stdout(StringIO()) as output:
+        with patch("agent_harness.verification.run_checks") as runner, redirect_stdout(StringIO()) as output:
             self.assertEqual(verify_core(self.root, self.initial, candidate), 1)
         runner.assert_not_called()
         self.assertIn("REMOVED", output.getvalue())
 
     def test_verify_propagates_test_failure(self):
-        with patch("core.run_checks", return_value=False) as runner, redirect_stdout(StringIO()) as output:
+        with patch("agent_harness.verification.run_checks", return_value=False) as runner, redirect_stdout(StringIO()) as output:
             self.assertEqual(verify_core(self.root, self.initial, self.initial), 1)
         runner.assert_called_once_with(self.root, self.initial)
         self.assertNotIn("PASS Agent Core verification", output.getvalue())

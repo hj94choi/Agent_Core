@@ -20,7 +20,15 @@ Changes to Agent Core run [Python verification](QUICKSTART.md#verify-agent-core-
 
 - [Specification](Specification/README.md): current concise rules; existing optional maintainer validator.
 - [Engineering Standards](Engineering_Standards/README.md): practical task-specific references, not required reading for every task.
-- [Harness](Harness/README.md) contains the active Git source reader and chat context preparation. The [legacy runtime](Harness/README.md#legacy-harness) retains separate acceptance requirements.
+- [Active Python package](agent_harness/) implements Git reads, chat context preparation, and checks. The [legacy runtime](Harness/README.md) retains its historical acceptance requirements.
+
+## Implementation boundaries
+
+- [Git source](agent_harness/git_source.py) reads exact committed objects.
+- [Context](agent_harness/context.py) prepares a rules payload with source identity for a caller.
+- [Verification](agent_harness/verification.py) runs the source audit, specification validator and regression tests used by the [CLI](tools/core.py) and [PR check](.github/workflows/core-verification.yml).
+
+The boundary between context, execution and checks follows three reviewed examples. [Codex invokes hooks from turn code](https://github.com/openai/codex/blob/db3c65335f0883a4692eb24dec68b0821f8879fa/codex-rs/core/src/session/turn.rs#L1112-L1133). [The Agents SDK has blocking input guardrails in its runner](https://github.com/openai/openai-agents-python/blob/50ab945f5a32b7cb41b799415354f34798536f04/src/agents/run.py#L1076-L1100). [Aider invokes checks after editing](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py#L1598-L1625). These are implementation references. In Core, the Python command and PR workflow invoke checks. A chat host is responsible for calling context preparation and supplying its result to the model.
 
 ## Status and licensing
 

@@ -14,6 +14,8 @@ REPO_URL = "https://github.com/hj94choi/Agent_Core"
 SPECIFICATION_URL = f"{REPO_URL}/blob/main/{SPECIFICATION}"
 GITHUB_API = "https://api.github.com/repos/hj94choi/Agent_Core"
 MAX_RESPONSE_BYTES = 128_000
+GUIDE = "CHATGPT.md"
+INSTRUCTION_LIMIT = 1500
 
 
 def specification_version(text):
@@ -21,6 +23,19 @@ def specification_version(text):
     if len(versions) != 1:
         raise SourceError("The committed specification must declare one version.")
     return versions[0]
+
+
+def read_context(root, ref):
+    commit = resolve_commit(root, ref)
+    guide = git(root, "show", f"{commit}:{GUIDE}")
+    specification = git(root, "show", f"{commit}:{SPECIFICATION}")
+    blocks = re.findall(r"^```text\n(.*?)^```[ \t]*$", guide, flags=re.MULTILINE | re.DOTALL)
+    if len(blocks) != 1:
+        raise SourceError("The chat guide must contain exactly one text instruction block.")
+    instructions = blocks[0].strip()
+    if len(instructions) > INSTRUCTION_LIMIT or SPECIFICATION_URL not in instructions.split():
+        raise SourceError("The instructions must fit 1,500 characters and include the canonical URL.")
+    return commit, specification_version(specification), instructions, specification
 
 
 class RejectRedirects(HTTPRedirectHandler):

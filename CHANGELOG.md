@@ -6,6 +6,7 @@
 - Add a read-only Git comparison for removed or heavily reduced Python source and guidance for comparing ChatGPT runs with and without the instructions.
 - Run the Python audit, specification validator and regression suites through one command and the Agent Core pull request check.
 - Add an executable source reader for callers that prepare chat context. It verifies public GitHub commit and blob identity, and labels any explicitly selected local fallback.
+- Put the active Git reader, context preparation and verification in the Python package `agent_harness/`, with a stable `tools/core.py` command. Keep historical runtime guidance under `Harness/`.
 
 ## 0.10.1 — 2026-12-08 JST
 

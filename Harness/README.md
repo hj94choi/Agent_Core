@@ -1,10 +1,6 @@
-# Harness
+# Legacy Harness
 
-The active Python source reader lives here. [Git source](git_source.py) resolves and reads exact local Git objects. [Context preparation](context.py) identifies the public GitHub commit, reads the committed specification, verifies the blob, and assembles a source record for a caller.
-
-The [Core CLI](../tools/core.py) exposes preparation, export, audit and verification. A caller can inspect the preparation result before requesting a model response. Model execution, adoption in the ChatGPT website, and actual GitHub workflow runs have separate verification requirements.
-
-## Legacy Harness
+The [active Python package](../agent_harness/) and [Core CLI](../tools/core.py) are documented in the [current implementation boundaries](../README.md#implementation-boundaries). This path records the historical compatibility contract.
 
 The previous planning, policy, reviewed-delivery, verification and bounded-runtime APIs are not part of the active lightweight Core. Their exact source, tests and documentation remain at [the 0.9.0 baseline](https://github.com/hj94choi/Agent_Core/blob/9915fa8a6970957d663f576695972c63306048b4/Harness/README.md) (commit `9915fa8a6970957d663f576695972c63306048b4`).
 
