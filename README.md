@@ -10,11 +10,25 @@ Lightweight operating rules and optional engineering guidance for human-directed
 
 No particular model, execution method, Python runtime, controller, paid service or extra project file is required for ordinary use. Written rules are not automatic enforcement. See [quick start](QUICKSTART.md) for adoption, including [optional private user context](QUICKSTART.md#optional-private-user-context). You can start with a single request; no separate user-context repository is required.
 
+For ordinary ChatGPT, see the [one-time setup and offline snapshot](CHATGPT.md). The optional tool exports an exact Git revision and [checks for Python source loss](CHATGPT.md#review-python-cleanup) between reviewed commits.
+
+For callers that can run Python before a model request, [prepare the rules and source record](CHATGPT.md#prepare-context-in-an-executor).
+
+Changes to Agent Core run [Python verification](QUICKSTART.md#verify-agent-core-changes) on pull requests into `main`. The same command can run locally.
+
 ## Components
 
 - [Specification](Specification/README.md): current concise rules; existing optional maintainer validator.
 - [Engineering Standards](Engineering_Standards/README.md): practical task-specific references, not required reading for every task.
-- [Legacy Harness](Harness/README.md): the previous protected-runtime and review APIs remain available at the exact historical revision, not a prerequisite for ordinary work. Active consumers of those APIs must keep their approved revision and original gates until a verified migration; the redesign grants no migration or operational approval.
+- [Active Python package](agent_harness/) implements Git reads, chat context preparation, and checks. The [legacy runtime](Harness/README.md) retains its historical acceptance requirements.
+
+## Implementation boundaries
+
+- [Git source](agent_harness/git_source.py) reads exact committed objects.
+- [Context](agent_harness/context.py) prepares a rules payload with source identity for a caller.
+- [Verification](agent_harness/verification.py) runs the source audit, specification validator and regression tests used by the [CLI](tools/core.py) and [PR check](.github/workflows/core-verification.yml).
+
+The boundary between context, execution and checks follows three reviewed examples. [Codex invokes hooks from turn code](https://github.com/openai/codex/blob/db3c65335f0883a4692eb24dec68b0821f8879fa/codex-rs/core/src/session/turn.rs#L1112-L1133). [The Agents SDK has blocking input guardrails in its runner](https://github.com/openai/openai-agents-python/blob/50ab945f5a32b7cb41b799415354f34798536f04/src/agents/run.py#L1076-L1100). [Aider invokes checks after editing](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py#L1598-L1625). These are implementation references. In Core, the Python command and PR workflow invoke checks. A chat host is responsible for calling context preparation and supplying its result to the model.
 
 ## Status and licensing
 

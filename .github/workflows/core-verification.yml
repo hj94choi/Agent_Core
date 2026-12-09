@@ -1,0 +1,24 @@
+name: Agent Core verification
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  core-verification:
+    name: Core verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the candidate
+        env:
+          CORE_BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
+        run: python3 -B tools/core.py verify --base-ref "$CORE_BASE_COMMIT" --ref "$GITHUB_SHA"

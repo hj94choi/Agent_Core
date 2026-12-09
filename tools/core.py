@@ -1,0 +1,77 @@
+"""Command-line entry point for Agent Core."""
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from agent_harness.context import SPECIFICATION_URL, prepare_context, read_context
+from agent_harness.git_source import SourceError
+from agent_harness.verification import audit_python, check_context, verify_core
+
+
+def main(argv=None, *, root=ROOT):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare"))
+    parser.add_argument("--ref", help="Local ref (default: HEAD); explicit fallback for prepare --live")
+    parser.add_argument("--live", action="store_true", help="Read the current public GitHub main for prepare")
+    parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit or verify")
+    parser.add_argument("--repo", type=Path, help="Audit a different local Git repository")
+    parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
+    args = parser.parse_args(argv)
+    if args.mode not in {"instructions", "snapshot"} and args.output:
+        parser.error("--output is only for instructions and snapshot")
+    if (args.mode in {"audit", "verify"}) != bool(args.base_ref):
+        parser.error("--base-ref is required for audit and verify only")
+    if args.mode != "audit" and args.repo:
+        parser.error("--repo is only for audit")
+    if args.mode != "prepare" and args.live:
+        parser.error("--live is only for prepare")
+    if args.mode == "prepare":
+        try:
+            result = prepare_context(root, args.live, args.ref)
+        except (SourceError, OSError, UnicodeError) as error:
+            print(json.dumps({"status": "UNVERIFIED", "reason": str(error)}))
+            return 2
+        print(json.dumps(result, ensure_ascii=True))
+        return 0
+    ref = args.ref or "HEAD"
+    try:
+        if args.mode == "verify":
+            return verify_core(root, args.base_ref, ref)
+        if args.mode == "audit":
+            output, status = audit_python(args.repo or root, args.base_ref, ref)
+            sys.stdout.buffer.write(output.encode("utf-8"))
+            return status
+        context = read_context(root, ref)
+        commit, version, instructions, specification = context
+        if args.mode == "check":
+            output = check_context(root, context) + "\n"
+        elif args.mode == "snapshot":
+            output = (
+                f"# Agent Core conversation snapshot\n\n"
+                f"- Local source commit: `{commit}`\n"
+                f"- Specification version: `{version}`\n"
+                f"- [Current public specification]({SPECIFICATION_URL})\n\n"
+                "Use for an authorized offline read. The snapshot does not establish current GitHub state.\n\n"
+                f"## Custom instructions\n\n```text\n{instructions}\n```\n\n"
+                f"## Committed specification\n\n{specification}"
+            )
+        else:
+            output = instructions + "\n"
+        if args.output:
+            with args.output.open("xb") as destination:
+                destination.write(output.encode("utf-8"))
+        else:
+            sys.stdout.buffer.write(output.encode("utf-8"))
+    except (SourceError, OSError, UnicodeError) as error:
+        print(f"Agent Core: {error}", file=sys.stderr)
+        return 2 if args.mode in {"audit", "verify"} else 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

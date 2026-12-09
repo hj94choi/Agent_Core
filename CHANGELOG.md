@@ -1,5 +1,13 @@
 # Change history
 
+## Unreleased
+
+- Add an ordinary ChatGPT entry point with copyable instructions, a live-source fallback, and a first-use check. The optional local exporter pins instructions and the Specification to the same Git commit. Legacy runtime adoption and the Specification's rule version are unchanged.
+- Add a read-only Git comparison for removed or heavily reduced Python source and guidance for comparing ChatGPT runs with and without the instructions.
+- Run the Python audit, specification validator and regression suites through one command and the Agent Core pull request check.
+- Add an executable source reader for callers that prepare chat context. It verifies public GitHub commit and blob identity, and labels any explicitly selected local fallback.
+- Put the active Git reader, context preparation and verification in the Python package `agent_harness/`, with a stable `tools/core.py` command. Keep historical runtime guidance under `Harness/`.
+
 ## 0.10.1 — 2026-12-08 JST
 
 - Clarify existing [MEM-010](Specification/SPECIFICATION.md#mem-010--memory-is-not-a-canonical-database): preserve verified recovery checkpoints during substantive work, before interruptible operations, rather than depending on chat termination or a context-limit signal. Reconcile actual effects before resuming; use existing authorized records, not a new management layer.
