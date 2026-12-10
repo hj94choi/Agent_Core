@@ -1,6 +1,19 @@
 # Change history
 
-## Unreleased
+## Unreleased — no formal release
+
+### Path and documentation migration
+
+- Normalize Core-owned directory names and the Specification validator/test filenames; update imports, commands, test discovery, workflow and current document links together. Retain historical source references at their exact commits. Document the current execution boundaries and maintenance entry point without introducing a new runtime.
+- Preserve default source-loss findings and support explicitly reviewed one-to-one edited moves, bound to exact source commits and checked against original content retention. Report old/new blob IDs; unmatched removals and destructive replacements still fail.
+- Check actual tracked path spelling, including case aliases, before full verification; document a non-destructive linked-worktree alternative for case-only Windows checkout transitions. No automatic rename, deletion or Git setting change is implied.
+- Make optional hosted CI opt-in: use local evidence first, request Owner approval for necessary hosted checks, and return observed results without waiting on CI. Switch Core's workflow to manual dispatch with exact commit inputs and optional explicitly reviewed move pairs; keep existing verification gates. No hosted run or release is claimed.
+- Source integration and verification status are recorded by the corresponding reviewed PR; this entry does not claim a release or completed checks.
+
+### Previously integrated changes (main; not a formal release)
+
+- 2026-12-10 JST: context preparation and Python checks, [PR #2](https://github.com/hj94choi/Agent_Core/pull/2), [`146ced1`](https://github.com/hj94choi/Agent_Core/commit/146ced1998793c9a83abd6082d2309b2dc7e54f3). The PR records Windows local verification; hosted verification was not run.
+- 2026-12-10 JST: naming and compatibility documentation, [PR #4](https://github.com/hj94choi/Agent_Core/pull/4), [`6a66a52`](https://github.com/hj94choi/Agent_Core/commit/6a66a52e6f87865e76fc5feb5bbe8fa7f40bf501). Documentation-only checks; existing code unchanged.
 
 - Add an ordinary ChatGPT entry point with copyable instructions, a live-source fallback, and a first-use check. The optional local exporter pins instructions and the Specification to the same Git commit. Legacy runtime adoption and the Specification's rule version are unchanged.
 - Add a read-only Git comparison for removed or heavily reduced Python source and guidance for comparing ChatGPT runs with and without the instructions.

@@ -1,8 +1,21 @@
 name: Agent Core verification
 
 on:
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      base_commit:
+        description: Reviewed full baseline commit SHA
+        required: true
+        type: string
+      candidate_commit:
+        description: Approved full candidate SHA (must match the selected ref)
+        required: true
+        type: string
+      reviewed_moves:
+        description: Reviewed edited Python move pairs as a JSON array (otherwise [])
+        required: false
+        type: string
+        default: '[]'
 
 permissions:
   contents: read
@@ -13,12 +26,45 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Check approved commit identities
+        env:
+          CORE_BASE_COMMIT: ${{ inputs.base_commit }}
+          CORE_CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CORE_BASE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CORE_CANDIDATE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CORE_CANDIDATE_COMMIT" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify the candidate
+      - name: Verify the approved candidate
         env:
-          CORE_BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
-        run: python3 -B tools/core.py verify --base-ref "$CORE_BASE_COMMIT" --ref "$GITHUB_SHA"
+          CORE_BASE_COMMIT: ${{ inputs.base_commit }}
+          CORE_CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
+          CORE_REVIEWED_MOVES: ${{ inputs.reviewed_moves }}
+        run: |
+          python3 -B - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          moves = json.loads(os.environ["CORE_REVIEWED_MOVES"] or "[]")
+          if not isinstance(moves, list) or any(
+              not isinstance(pair, list) or len(pair) != 2 or any(
+                  not isinstance(path, str) or not path or path.startswith("-")
+                  or "\0" in path for path in pair
+              ) for pair in moves
+          ):
+              raise SystemExit("Invalid reviewed move pairs")
+          command = [sys.executable, "-B", "Tools/core.py", "verify",
+                     "--base-ref", os.environ["CORE_BASE_COMMIT"],
+                     "--ref", os.environ["CORE_CANDIDATE_COMMIT"]]
+          for old, new in moves:
+              command.extend(["--reviewed-move", old, new])
+          raise SystemExit(subprocess.run(command, check=False).returncode)
+          PY

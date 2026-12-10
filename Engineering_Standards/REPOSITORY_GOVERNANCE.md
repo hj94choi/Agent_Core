@@ -114,7 +114,7 @@ This is the canonical vocabulary for local checks and CI; existing legacy integr
 
 If a mandatory check cannot run, keep the gate BLOCKED until equivalent authorized evidence is available; record the GitHub run link and exact error if obtainable. A local check is not a remote CI pass.
 
-Local syntax/static tests, unit/regression tests, build, installer behavior, Windows GUI execution, and end-to-end function acceptance are independent evidence. Never report a local check as remote CI success or a Git SHA as runtime validation.
+Local syntax/static tests, unit/regression tests, build, installer behavior, Windows GUI execution, and end-to-end function acceptance are independent evidence. Never report a local check as remote CI success or a Git SHA as runtime validation. Apply the [local-first Actions approval and return policy](DEVELOPMENT.md#github-actions-and-availability-local-first): optional hosted CI is not a prerequisite for ordinary Git work. Missing mandatory evidence blocks the dependent effect only; do not assume a run started or wait indefinitely for one.
 
 ## Change and release control
 

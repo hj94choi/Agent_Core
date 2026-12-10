@@ -51,6 +51,12 @@ Keep one owning location for equivalent source, test, build and asset responsibi
 
 Use [UI_STANDARD.md](UI_STANDARD.md) for UI layout and assets. Package required resources; never import another application's internal UI package as an undeclared runtime dependency.
 
+## Agent Core repository naming
+
+In Agent Core, use Pascal_Snake_Case for owned directory names (for example, `Agent_Harness`, `Engineering_Standards`, `Specification`, `Tools`, `Tests`, `Examples` and `Legacy_Harness`), UPPER_SNAKE_CASE for Markdown filenames and snake_case for Python module names. Preserve ecosystem-defined paths such as `.github/workflows/` and special filenames such as `__init__.py`. Other projects retain their technology-native and documented naming conventions.
+
+Treat names, physical paths, imports, entry commands, current document links, tests and workflow references as one migration. Preserve pinned historical references and verified protected candidates. Check case-sensitive paths and existing Windows checkout transitions; no silent duplicate implementation, arbitrary deletion or unverified caller migration. The [Core component map](../README.md#components) shows the current layout.
+
 ## Entry points and migration verification
 
 Prefer explicit file selection or the project's declared run/build entry point. For Python, a root launcher may be valid even when a source package exists; use the actual module execution contract. If the entry point is ambiguous, do not guess. Source discovery, file-tree display and entry point resolution are independent responsibilities.

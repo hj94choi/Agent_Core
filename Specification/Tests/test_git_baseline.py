@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from validate_protocol import main, resolve_baseline
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+from validate_specification import main, resolve_baseline
 
 SPEC = """# Agent Operations Specification
 **Version:** 0.5.1
