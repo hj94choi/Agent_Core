@@ -19,4 +19,4 @@ Optional practical references. Select only what the actual task needs; project r
 | Optional AI tools | [AI_TOOL_ADOPTION](AI_TOOL_ADOPTION.md) |
 | Upstream reuse | [UPSTREAM_REUSE](UPSTREAM_REUSE.md) |
 
-Existing integrations of the [legacy runtime contract](AGENT_HARNESS.md) or [inspection contract](INSPECTION_CONTRACT.md) keep their pinned approved source and original conditions. They are not required for ordinary tasks.
+The [Legacy Harness runtime contract (`AGENT_HARNESS.md`)](AGENT_HARNESS.md) and [legacy inspection contract (`INSPECTION_CONTRACT.md`)](INSPECTION_CONTRACT.md) retain their historical filenames for compatibility. They do not describe the active [Agent Harness package](../agent_harness/). Existing integrations keep their pinned approved source and original conditions; these contracts are not required for ordinary tasks.

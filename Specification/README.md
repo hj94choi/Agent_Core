@@ -6,7 +6,7 @@ The specification is a vendor-neutral instruction contract. It does not grant pe
 
 ## Maintainer checks
 
-For a change to the specification itself, retain existing rule IDs and [retired IDs](RETIRED_IDS.txt) without reuse. The existing optional Python 3.10+ standard-library validator checks structure and, with Git, a trusted baseline:
+For a change to the specification itself, retain existing rule IDs and [retired IDs](RETIRED_IDS.txt) without reuse. The existing optional Python 3.10+ standard-library Specification validator checks structure and, with Git, a trusted baseline. Its entry point is `Specification/tools/validate_protocol.py`; the historical filename is retained for existing callers and tests. It validates the Agent Operations Specification (AOS), not a separate current protocol. Run these commands from `Specification/`:
 
 ```sh
 python -B tools/validate_protocol.py
