@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import main
 from Agent_Harness.context import GUIDE, INSTRUCTION_LIMIT, SPECIFICATION, SPECIFICATION_URL, read_context
 from Agent_Harness.git_source import SourceError
-from Agent_Harness.verification import VALIDATOR, audit_python, check_checkout_paths, verify_core
+from Agent_Harness.verification import VALIDATOR, audit_python, check_checkout_paths, check_execution_inputs, run_checks, verify_core
 
 
 @unittest.skipUnless(shutil.which("git"), "local Git fixture requires Git")
@@ -141,6 +141,20 @@ class ChatContextTests(unittest.TestCase):
         with self.assertRaisesRegex(SourceError, "exact baseline and candidate"):
             audit_python(self.root, base, "HEAD", reviewed_moves=moves)
 
+    def test_reviewed_move_accepts_valid_non_utf8_python(self):
+        original = b"# coding: latin-1\n# caf\xe9\n" + b"value = 123\n" * 30
+        (self.root / "old.py").write_bytes(original)
+        baseline = self.commit()
+        self.git("mv", "old.py", "new.py")
+        replacement = original + b"# moved\n"
+        (self.root / "new.py").write_bytes(replacement)
+        compile(replacement, "new.py", "exec")
+        candidate = self.commit()
+        self.assertEqual(audit_python(self.root, baseline, candidate)[1], 1)
+        output, status = audit_python(self.root, baseline, candidate, reviewed_moves=[("old.py", "new.py")])
+        self.assertEqual(status, 0)
+        self.assertIn('REVIEWED_MOVE "old.py" -> "new.py"', output)
+
     def test_reviewed_move_rejects_unrelated_and_shrunken_source(self):
         self.write("old.py", "print('original working source')\n" * 40)
         base = self.commit()
@@ -209,6 +223,44 @@ class ChatContextTests(unittest.TestCase):
             self.assertEqual(main(["verify", "--base-ref", self.initial], root=self.root), 2)
         runner.assert_not_called()
         self.assertIn("clean checkout", errors.getvalue())
+
+    def test_verify_refuses_hidden_index_flags_before_tests(self):
+        for flag in ("assume-unchanged", "skip-worktree"):
+            with self.subTest(flag=flag):
+                self.git("update-index", "--" + flag, VALIDATOR)
+                try:
+                    self.write(VALIDATOR, "# hidden modification\n")
+                    self.assertEqual(self.git("status", "--porcelain"), "")
+                    with patch("Agent_Harness.verification.run_checks") as runner, redirect_stderr(StringIO()) as errors:
+                        self.assertEqual(main(["verify", "--base-ref", self.initial], root=self.root), 2)
+                    runner.assert_not_called()
+                    self.assertIn("hidden index flags", errors.getvalue())
+                finally:
+                    self.git("update-index", "--no-" + flag, VALIDATOR)
+                    self.write(VALIDATOR, "# validator fixture\n")
+
+    def test_execution_inputs_match_committed_bytes_or_crlf(self):
+        self.assertIn("PASS committed execution inputs", check_execution_inputs(self.root, self.initial))
+        (self.root / VALIDATOR).write_bytes(b"# validator fixture\r\n")
+        self.assertIn("PASS committed execution inputs", check_execution_inputs(self.root, self.initial))
+        self.write(VALIDATOR, "# altered executable input\n")
+        with self.assertRaisesRegex(SourceError, "differs from committed source"):
+            check_execution_inputs(self.root, self.initial)
+
+    def test_independent_test_suites_continue_after_failure(self):
+        failed = unittest.TestResult()
+        failed.testsRun = 1
+        failed.failures.append((None, "fixture failure"))
+        passed = unittest.TestResult()
+        passed.testsRun = 1
+        with patch("Agent_Harness.verification.subprocess.run", return_value=subprocess.CompletedProcess([], 0)), \
+                patch("Agent_Harness.verification.unittest.TestLoader") as loader, \
+                patch("Agent_Harness.verification.unittest.TextTestRunner") as runner, \
+                redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            runner.return_value.run.side_effect = [failed, passed]
+            self.assertFalse(run_checks(self.root, self.initial))
+            self.assertEqual(loader.return_value.discover.call_count, 2)
+            self.assertEqual(runner.return_value.run.call_count, 2)
 
     def test_verify_propagates_audit_findings(self):
         (self.root / VALIDATOR).unlink()

@@ -13,7 +13,7 @@ def is_git_id(value):
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value) is not None
 
 
-def git(root, *args):
+def git_bytes(root, *args):
     try:
         result = subprocess.run(
             ["git", "--no-replace-objects", "-C", str(root), *args],
@@ -22,8 +22,15 @@ def git(root, *args):
             timeout=10,
             env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
         )
-        return result.stdout.decode("utf-8", errors="strict")
-    except (OSError, subprocess.SubprocessError, UnicodeError) as error:
+        return result.stdout
+    except (OSError, subprocess.SubprocessError) as error:
+        raise SourceError(f"Git could not complete {args[0]} for the requested source.") from error
+
+
+def git(root, *args):
+    try:
+        return git_bytes(root, *args).decode("utf-8", errors="strict")
+    except UnicodeError as error:
         raise SourceError(f"Git could not complete {args[0]} for the requested source.") from error
 
 

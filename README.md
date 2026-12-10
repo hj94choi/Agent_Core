@@ -40,7 +40,7 @@ The project display name is **Agent Core**; its GitHub repository is `hj94choi/A
 | --- | --- |
 | Ordinary ChatGPT | [CHATGPT.md](CHATGPT.md) → authorized source retrieval by the chat host → Specification; the host reads relevant engineering and project guidance separately. No automatic Python invocation is implied. |
 | Python context preparation | `Tools/core.py prepare --live` → `Agent_Harness/context.py` → public GitHub main Specification, or explicitly authorized local commit via `git_source.py`. |
-| Python verification | `Tools/core.py verify` → `Agent_Harness/verification.py` → committed Python source-loss audit → physical checkout path check → context check → Specification validator → Specification and Core regression tests. |
+| Python verification | `Tools/core.py verify` → `Agent_Harness/verification.py` → committed Python source-loss audit → physical checkout path and committed execution-input checks → context check → Specification validator → Specification and Core regression tests. |
 | Hosted verification | `.github/workflows/core-verification.yml` invokes the same CLI only on an approved manual dispatch for an exact candidate. No automatic push/PR run or waiting for CI is required by this workflow. |
 | Legacy Harness / proposed Runtime | Historical pinned consumers retain their contracts. Neither a historical document nor an unmerged proposal is an active execution path. |
 
