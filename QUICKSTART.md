@@ -26,7 +26,7 @@ Report the source used, actual results and remaining limitations.
 
 ## Verify Agent Core changes
 
-Run the same verification command locally or on a pull request into `main`.
+Run the verification command locally by default. Hosted CI is optional, not a prerequisite for opening or merging a PR.
 
 ```sh
 python -B Tools/core.py verify --base-ref BASE_COMMIT
@@ -34,7 +34,7 @@ python -B Tools/core.py verify --base-ref BASE_COMMIT
 
 Use a clean checkout of the candidate and the reviewed baseline commit. Python checks for lost or heavily reduced source and actual tracked path spelling, validates the conversation entry point and Specification, and runs the existing Specification and Core tool tests. A failed check returns a nonzero exit code. For intentional edited moves, follow the [reviewed-move audit procedure](CHATGPT.md#review-python-cleanup) with exact commit IDs; never suppress unresolved findings.
 
-The [GitHub workflow](.github/workflows/core-verification.yml) is configured to run the Python command on the proposed merge commit when Actions are enabled and a matching event runs. Check actual run status and repository requirements before claiming hosted verification or a required merge check. Other repositories can keep their own builds, tests, and review requirements.
+Use the [local-first Actions policy](Engineering_Standards/DEVELOPMENT.md#github-actions-and-availability-local-first) if a needed check cannot run locally. Ask the Owner before dispatching or knowingly triggering optional CI. The [GitHub workflow](.github/workflows/core-verification.yml) is manual-only: after it is available on the default branch, an approved run selects the reviewed ref and supplies full `base_commit` and `candidate_commit` SHAs (the candidate must match the selected ref at dispatch). If needed, supply only already reviewed move pairs as a JSON array of `[old, new]` pairs through `reviewed_moves`; the default is `[]`. The same Core CLI and audit protections apply. Inputs do not authorize a run or independently establish review. Do not wait for a pending run in the current response; return the actual status and confirmed run link, then reconcile it on a later request. Manual dispatch is not a substitute for an existing required server-side PR check. Other repositories retain their own mandatory gates and must check existing automatic triggers before writes.
 
 ## Checkout path transition
 
