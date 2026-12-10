@@ -1,10 +1,12 @@
 # Agent Core
 
-Lightweight operating rules and optional engineering guidance for human-directed AI work.
+Lightweight operating rules for human-directed AI work, with ordinary-conversation guidance and optional engineering standards.
 
 ## Use
 
-1. Read the [canonical Specification](Specification/SPECIFICATION.md) and the actual project instructions.
+For ordinary questions, use the lightweight [ChatGPT guidance](CHATGPT.md): answer directly, preserve relevant constraints, verify consequential facts when needed and update conclusions after corrections. Core-specific and project-governed work follows the steps below.
+
+1. Read the [canonical Agent Operations Specification (AOS)](Specification/SPECIFICATION.md) and the actual project instructions.
 2. Establish the authorized objective, change scope and acceptance criteria. Use the current executor's available tools; read only the [relevant standards](Engineering_Standards/README.md).
 3. Perform the work with the project's own checks and existing Git route. Reuse applicable evidence; report what ran and what remains. Resume from existing Git/PR/task state rather than creating mandatory tracking files.
 
@@ -24,7 +26,7 @@ Use the [Python verification command](QUICKSTART.md#verify-agent-core-changes) l
 | Engineering Standards | [Engineering_Standards/](Engineering_Standards/README.md) | Task-specific engineering references. |
 | Agent Harness | [`Agent_Harness/`](Agent_Harness/) | Active Python package for Git reads, context preparation and verification. |
 | Core CLI | [`Tools/core.py`](Tools/core.py) | Command-line entry point for the Agent Harness. |
-| ChatGPT Integration | [`CHATGPT.md`](CHATGPT.md) | Ordinary chat setup and executor integration guidance. |
+| ChatGPT guidance | [`CHATGPT.md`](CHATGPT.md) | Ordinary-conversation instructions, host setup, source-access guidance and paired behavior checks. |
 | Legacy Harness | [`Legacy_Harness/`](Legacy_Harness/README.md) | Historical compatibility documentation, not the active Python package. |
 | Specification validator and tests | [Specification/Tools/](Specification/Tools/) · [Specification/Tests/](Specification/Tests/) | Rule integrity and baseline checks. |
 | Core regression tests | [Tools/Tests/](Tools/Tests/) | CLI, source audit and context preparation checks. |
@@ -38,7 +40,7 @@ The project display name is **Agent Core**; its GitHub repository is `hj94choi/A
 
 | Entry / flow | Actual dependency or responsibility |
 | --- | --- |
-| Ordinary ChatGPT | [CHATGPT.md](CHATGPT.md) → authorized source retrieval by the chat host → Specification; the host reads relevant engineering and project guidance separately. No automatic Python invocation is implied. |
+| Ordinary ChatGPT | [CHATGPT.md](CHATGPT.md) → ordinary answer using relevant facts and conversation constraints. For Core-governed work, the host retrieves the AOS and relevant project/engineering guidance as needed. No automatic Python invocation is implied. |
 | Python context preparation | `Tools/core.py prepare --live` → `Agent_Harness/context.py` → public GitHub main Specification, or explicitly authorized local commit via `git_source.py`. |
 | Python verification | `Tools/core.py verify` → `Agent_Harness/verification.py` → committed Python source-loss audit → physical checkout path and committed execution-input checks → context check → Specification validator → Specification and Core regression tests. |
 | Hosted verification | `.github/workflows/core-verification.yml` invokes the same CLI only on an approved manual dispatch for an exact candidate. No automatic push/PR run or waiting for CI is required by this workflow. |
@@ -48,13 +50,13 @@ The `prepare` command returns only the public Specification with source identity
 
 - [Git source](Agent_Harness/git_source.py) reads exact committed objects.
 - [Context](Agent_Harness/context.py) prepares a Specification payload with source identity for a caller.
-- [Verification](Agent_Harness/verification.py) runs the source audit, physical checkout path check, specification validator and regression tests used by the [CLI](Tools/core.py) and [optional hosted check](.github/workflows/core-verification.yml).
+- [Verification](Agent_Harness/verification.py) runs the source audit, physical checkout path and committed execution-input checks, context check, Specification validator and regression tests used by the [CLI](Tools/core.py) and [optional hosted check](.github/workflows/core-verification.yml).
 
 The boundary between context, execution and checks follows three reviewed examples. [Codex invokes hooks from turn code](https://github.com/openai/codex/blob/db3c65335f0883a4692eb24dec68b0821f8879fa/codex-rs/core/src/session/turn.rs#L1112-L1133). [The Agents SDK has blocking input guardrails in its runner](https://github.com/openai/openai-agents-python/blob/50ab945f5a32b7cb41b799415354f34798536f04/src/agents/run.py#L1076-L1100). [Aider invokes checks after editing](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py#L1598-L1625). These are implementation references. In Core, the local Python command and optional manual workflow invoke the same checks. A chat host is responsible for calling context preparation and supplying its result to the model.
 
 ## Path migration
 
-For current checkouts use the exact paths in the component table. Previous `agent_harness/`, `Harness/`, `tools/`, `Specification/tools/`, `Specification/tests/`, `Specification/examples/` and `tools/tests/` paths belong to earlier revisions. The old validator name `validate_protocol.py` becomes `validate_specification.py`; its matching test module is renamed as well. Historical links and pinned integrations must retain their original paths. Update callers, scripts and imports together; do not copy a second implementation or assume a case-only rename is safe in an existing Windows checkout. Follow the [checkout transition guidance](QUICKSTART.md#checkout-path-transition) and [reviewed-move audit guidance](CHATGPT.md#review-python-cleanup).
+For current checkouts use the exact paths in the component table. Previous `agent_harness/`, `Harness/`, `tools/`, `Specification/tools/`, `Specification/tests/`, `Specification/examples/` and `tools/tests/` paths belong to earlier revisions. The historical validator `validate_protocol.py` and test module `test_validate_protocol.py` were renamed to `validate_specification.py` and `test_validate_specification.py`. The current component is the Specification validator, not a separate protocol. Historical links and pinned integrations must retain their original paths. Update callers, scripts and imports together; do not copy a second implementation or assume a case-only rename is safe in an existing Windows checkout. Follow the [checkout transition guidance](QUICKSTART.md#checkout-path-transition) and [reviewed-move audit guidance](CHATGPT.md#review-python-cleanup).
 
 ## Status and licensing
 

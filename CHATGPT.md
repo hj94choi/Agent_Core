@@ -1,6 +1,6 @@
 # Use Agent Core in ChatGPT
 
-Use this entry point for ordinary ChatGPT conversations and project chats. Core's public [Specification](Specification/SPECIFICATION.md) is the common source. ChatGPT can read it through GitHub in supported chats or through available web access. A GitHub connection is optional for the public Core.
+Use this entry point for ordinary ChatGPT conversations and project chats. The public [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md) is the canonical rule source for Core-governed work. Ordinary questions use the concise conversation instructions below and relevant sources without an unnecessary Core lookup. ChatGPT can read it through GitHub in supported chats or through available web access. A GitHub connection is optional for the public Core.
 
 ## One-time setup
 
