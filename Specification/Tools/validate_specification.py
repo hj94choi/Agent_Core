@@ -215,7 +215,7 @@ def validate(
             previous_retired is not None and previous_retired != retired
         )
         if changed and version is not None and old_version is not None and version <= old_version:
-            issues.append("changed protocol requires a higher VERSION")
+            issues.append("changed specification requires a higher VERSION")
         unexpected_deletions = sorted(set(old_records) - set(records) - retired)
         if unexpected_deletions:
             issues.append("unrecorded removed ID: " + ", ".join(unexpected_deletions))

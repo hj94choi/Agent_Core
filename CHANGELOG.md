@@ -1,6 +1,8 @@
-# Change history
+# Change History
 
 ## Unreleased — no formal release
+
+Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
 ### Path and documentation migration
 
@@ -15,17 +17,27 @@
 - Route incomplete HTTP responses through the existing unavailable-source and explicit fallback path; compare reviewed Python moves as raw Git blob bytes, including non-UTF-8 source.
 - Refuse hidden index flags and compare tracked executable inputs against committed blobs before and after verification (allow normal CRLF conversion); continue independent regression suites after a suite failure while preserving a failed overall result.
 
+- Integrated 2026-12-10 JST via [PR #6](https://github.com/hj94choi/Agent_Core/pull/6), main [`8099044`](https://github.com/hj94choi/Agent_Core/commit/8099044062ab2ca3ddb514dd513c76d8ea1ebc5a). See the [integration record](https://github.com/hj94choi/Agent_Core/pull/6#issuecomment-7573038145) for reported local verification and remaining Windows/host limitations.
+
+### Ordinary-conversation guidance and performance verification
+
+- Integrated 2026-12-10 JST via [PR #7](https://github.com/hj94choi/Agent_Core/pull/7), main [`cfb60bf`](https://github.com/hj94choi/Agent_Core/commit/cfb60bfad7e7017f1283253d30f651a30e50a322). Improve `CHATGPT.md` instructions for follow-up constraints, one-off requests, evidence, consistent comparison and correction; add paired ordinary-chat checks. Actual ordinary ChatGPT behavior remains subject to [Issue #3](https://github.com/hj94choi/Agent_Core/issues/3).
+- Integrated 2026-12-10 JST via [PR #8](https://github.com/hj94choi/Agent_Core/pull/8), main [`45f0f90`](https://github.com/hj94choi/Agent_Core/commit/45f0f90f8db7353ac44c2df55f5825784d3340cc). Connect representative performance workloads, comparable measurements and existing project verification entry points to the development workflow and project example. No measured application performance gain is implied by the documentation change.
+- Both changes preserve the AOS and Python implementation. Source integration does not establish host-settings adoption or operational improvement.
+
 ### Previously integrated changes (main; not a formal release)
+
+The paths and workflow described in this section are historical; later entries supersede them.
 
 - 2026-12-10 JST: context preparation and Python checks, [PR #2](https://github.com/hj94choi/Agent_Core/pull/2), [`146ced1`](https://github.com/hj94choi/Agent_Core/commit/146ced1998793c9a83abd6082d2309b2dc7e54f3). The PR records Windows local verification; hosted verification was not run.
 - 2026-12-10 JST: naming and compatibility documentation, [PR #4](https://github.com/hj94choi/Agent_Core/pull/4), [`6a66a52`](https://github.com/hj94choi/Agent_Core/commit/6a66a52e6f87865e76fc5feb5bbe8fa7f40bf501). Documentation-only checks; existing code unchanged.
 
 - Add an ordinary ChatGPT entry point with copyable instructions, a live-source fallback, and a first-use check. The optional local exporter pins instructions and the Specification to the same Git commit. Legacy runtime adoption and the Specification's rule version are unchanged.
 - Add a read-only Git comparison for removed or heavily reduced Python source and guidance for comparing ChatGPT runs with and without the instructions.
-- Run the Python audit, specification validator and regression suites through one command and the Agent Core pull request check.
+- At the PR #2 revision, run the Python audit, Specification validator and regression suites through one command and a pull request check. The workflow became manual-only in PR #5.
 - Add an executable source reader for callers that prepare chat context. It verifies public GitHub commit and blob identity, and labels any explicitly selected local fallback.
-- Put the active Git reader, context preparation and verification in the Python package `agent_harness/`, with a stable `tools/core.py` command. Keep historical runtime guidance under `Harness/`.
-- Clarify the Agent Core component names, the distinction between Agent Harness and Legacy Harness, the historical Specification validator filename, AOS version ownership and configured versus executed verification. Existing paths, commands and rule version are unchanged.
+- At the PR #2 revision, introduce Git reading, context preparation and verification under the historical paths `agent_harness/` and `tools/core.py`, with historical runtime guidance under `Harness/`. PR #5 migrated these to the current `Agent_Harness/`, `Tools/core.py` and `Legacy_Harness/` paths respectively.
+- Clarify the Agent Core component names, the distinction between Agent Harness and Legacy Harness, the historical Specification validator filename, AOS version ownership and configured versus executed verification. At that revision, paths, commands and the AOS rule version were unchanged; the path migration followed in PR #5.
 
 ## 0.10.1 — 2026-12-08 JST
 
@@ -48,4 +60,4 @@ Public main source integration: [`b60b2db`](https://github.com/hj94choi/Agent_Co
 - Retain practical development standards as on-demand references and the existing optional specification validator. No replacement orchestration layer, mandatory state file or generic gate is added.
 - Existing project checks and authorized Git routes remain the basis for verification. No production adoption, performance improvement or operational acceptance is claimed by this source integration.
 
-See the [complete previously integrated history](https://github.com/hj94choi/Agent_Core/blob/9915fa8a6970957d663f576695972c63306048b4/CHANGELOG.md) and [specification history](Specification/CHANGELOG.md).
+See the [complete previously integrated history](https://github.com/hj94choi/Agent_Core/blob/9915fa8a6970957d663f576695972c63306048b4/CHANGELOG.md) and [Specification history](Specification/CHANGELOG.md).

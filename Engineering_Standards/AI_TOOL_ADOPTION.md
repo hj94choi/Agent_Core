@@ -1,4 +1,4 @@
-# Free-first AI Tool and Workflow Adoption
+# Free-First AI Tool and Workflow Adoption
 
 **Status:** shared evaluation guide; **not** a tool installation, automatic agent policy, or project-wide migration.
 

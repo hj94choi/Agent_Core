@@ -45,7 +45,7 @@ GOV-010 Confirm scope.
 """
 
 
-class ValidateProtocolTests(unittest.TestCase):
+class ValidateSpecificationTests(unittest.TestCase):
     def test_valid(self):
         self.assertEqual(validate(BASE, set()), [])
 
@@ -70,7 +70,7 @@ class ValidateProtocolTests(unittest.TestCase):
 
     def test_no_version_bump(self):
         data = BASE.replace("Confirm scope.", "Verify scope.")
-        self.assertTrue(any("higher VERSION" in error for error in validate(data, set(), BASE)))
+        self.assertTrue(any("changed specification requires a higher VERSION" in error for error in validate(data, set(), BASE)))
 
     def test_version_bump(self):
         data = BASE.replace("**Version:** 1.0.0", "**Version:** 1.0.1")

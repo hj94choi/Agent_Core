@@ -1,4 +1,4 @@
-# Agent Core maintenance entry point
+# Agent Core Maintenance Entry Point
 
 - Read [the canonical Specification](Specification/SPECIFICATION.md) and the relevant [Engineering Standards](Engineering_Standards/README.md). Nested `AGENTS.md` files add scope-specific guidance; they do not replace the canonical rules.
 - Use the [component and execution map](README.md#components) and [implementation boundaries](README.md#implementation-boundaries); keep names, physical paths, imports, commands, links, tests and workflow references aligned. Preserve historical pinned contracts and protected candidates.

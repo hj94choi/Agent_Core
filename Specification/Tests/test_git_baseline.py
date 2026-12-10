@@ -88,12 +88,12 @@ class GitBaselineTests(unittest.TestCase):
     def test_multicommit_baseline_catches_hidden_change_and_retirement(self):
         (self.root / "SPECIFICATION.md").write_bytes(SPEC.replace("Original rule.", "Changed rule.").encode("utf-8"))
         (self.root / "RETIRED_IDS.txt").write_bytes(b"# Fixture\n")
-        self.commit("Unversioned protocol change")
+        self.commit("Unversioned specification change")
         self.git("commit", "--allow-empty", "-qm", "Later unrelated commit")
         self.assertEqual(self.run_validator("--integration", "--base-ref", "HEAD^")[0], 0)
         code, output = self.run_validator("--integration", "--base-ref", self.base)
         self.assertEqual(code, 1)
-        self.assertIn("higher VERSION", output)
+        self.assertIn("changed specification requires a higher VERSION", output)
         self.assertIn("removed retired ID", output)
 
     def test_worktree_baseline_still_checks_uncommitted_changes(self):
