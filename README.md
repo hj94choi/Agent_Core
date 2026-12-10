@@ -40,7 +40,7 @@ The project display name is **Agent Core**; its GitHub repository is `hj94choi/A
 | --- | --- |
 | Ordinary ChatGPT | [CHATGPT.md](CHATGPT.md) → authorized source retrieval by the chat host → Specification; the host reads relevant engineering and project guidance separately. No automatic Python invocation is implied. |
 | Python context preparation | `Tools/core.py prepare --live` → `Agent_Harness/context.py` → public GitHub main Specification, or explicitly authorized local commit via `git_source.py`. |
-| Python verification | `Tools/core.py verify` → `Agent_Harness/verification.py` → committed Python source-loss audit → context check → Specification validator → Specification and Core regression tests. |
+| Python verification | `Tools/core.py verify` → `Agent_Harness/verification.py` → committed Python source-loss audit → physical checkout path check → context check → Specification validator → Specification and Core regression tests. |
 | Hosted verification | `.github/workflows/core-verification.yml` invokes the same CLI only when the workflow actually runs. |
 | Legacy Harness / proposed Runtime | Historical pinned consumers retain their contracts. Neither a historical document nor an unmerged proposal is an active execution path. |
 
@@ -48,13 +48,13 @@ The `prepare` command returns only the public Specification with source identity
 
 - [Git source](Agent_Harness/git_source.py) reads exact committed objects.
 - [Context](Agent_Harness/context.py) prepares a Specification payload with source identity for a caller.
-- [Verification](Agent_Harness/verification.py) runs the source audit, specification validator and regression tests used by the [CLI](Tools/core.py) and [PR check](.github/workflows/core-verification.yml).
+- [Verification](Agent_Harness/verification.py) runs the source audit, physical checkout path check, specification validator and regression tests used by the [CLI](Tools/core.py) and [PR check](.github/workflows/core-verification.yml).
 
 The boundary between context, execution and checks follows three reviewed examples. [Codex invokes hooks from turn code](https://github.com/openai/codex/blob/db3c65335f0883a4692eb24dec68b0821f8879fa/codex-rs/core/src/session/turn.rs#L1112-L1133). [The Agents SDK has blocking input guardrails in its runner](https://github.com/openai/openai-agents-python/blob/50ab945f5a32b7cb41b799415354f34798536f04/src/agents/run.py#L1076-L1100). [Aider invokes checks after editing](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py#L1598-L1625). These are implementation references. In Core, the Python command and PR workflow invoke checks. A chat host is responsible for calling context preparation and supplying its result to the model.
 
 ## Path migration
 
-For current checkouts use the exact paths in the component table. Previous `agent_harness/`, `Harness/`, `tools/`, `Specification/tools/`, `Specification/tests/`, `Specification/examples/` and `tools/tests/` paths belong to earlier revisions. The old validator name `validate_protocol.py` becomes `validate_specification.py`; its matching test module is renamed as well. Historical links and pinned integrations must retain their original paths. Update callers, scripts and imports together; do not copy a second implementation or assume a case-only rename is safe in an existing Windows checkout.
+For current checkouts use the exact paths in the component table. Previous `agent_harness/`, `Harness/`, `tools/`, `Specification/tools/`, `Specification/tests/`, `Specification/examples/` and `tools/tests/` paths belong to earlier revisions. The old validator name `validate_protocol.py` becomes `validate_specification.py`; its matching test module is renamed as well. Historical links and pinned integrations must retain their original paths. Update callers, scripts and imports together; do not copy a second implementation or assume a case-only rename is safe in an existing Windows checkout. Follow the [checkout transition guidance](QUICKSTART.md#checkout-path-transition) and [reviewed-move audit guidance](CHATGPT.md#review-python-cleanup).
 
 ## Status and licensing
 

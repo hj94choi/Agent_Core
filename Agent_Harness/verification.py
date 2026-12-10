@@ -1,8 +1,10 @@
 """Deterministic source and regression checks for the Core CLI and CI."""
 
 from collections import Counter
+from difflib import SequenceMatcher
 import json
-from pathlib import PurePosixPath
+import re
+from pathlib import Path, PurePosixPath
 import subprocess
 import sys
 import unittest
@@ -26,17 +28,56 @@ def python_files(root, commit):
     return files
 
 
-def audit_python(root, base_ref, ref):
+def reviewed_renames(root, before, after, moves):
+    """Validate explicit one-to-one move review against exact committed content."""
+    reviewed = {}
+    destinations = set()
+    for old, new in moves:
+        if (old not in before or old in after or new not in after or new in before
+                or old in reviewed or new in destinations):
+            raise SourceError("Reviewed move must pair unique removed and added Python paths.")
+        old_blob, old_size = before[old]
+        new_blob, new_size = after[new]
+        if old_blob == new_blob:
+            raise SourceError("Byte-identical moves do not need explicit review.")
+        if not old_size or max(old_size, new_size) > 262144 or new_size * 10 < old_size * 9:
+            raise SourceError("Reviewed move exceeds comparison bounds or loses too much source.")
+        # Match ordered, exact byte segments, including whitespace; do not normalize code.
+        # This is a bounded loss check, not a substitute for reviewing the actual diff.
+        pattern = rb"\w+|[^\w\s]|\s+"
+        original = re.findall(pattern, git(root, "cat-file", "blob", old_blob).encode("utf-8"))
+        replacement = re.findall(pattern, git(root, "cat-file", "blob", new_blob).encode("utf-8"))
+        if max(len(original), len(replacement)) > 10000:
+            raise SourceError("Reviewed move exceeds segment comparison bounds.")
+        retained = sum(sum(map(len, original[i:i + n])) for i, _, n in
+                       SequenceMatcher(None, original, replacement, autojunk=False).get_matching_blocks())
+        if retained * 10 < old_size * 9:
+            raise SourceError("Reviewed move retains less than 90% of original source bytes.")
+        reviewed[old] = (new, f"REVIEWED_MOVE {json.dumps(old)} -> {json.dumps(new)} "
+                              f"({old_blob} -> {new_blob}; retained {retained}/{old_size} bytes)")
+        destinations.add(new)
+    return reviewed
+
+
+def audit_python(root, base_ref, ref, *, reviewed_moves=()):
     base = resolve_commit(root, base_ref)
     candidate = resolve_commit(root, ref)
     before = python_files(root, base)
     after = python_files(root, candidate)
     added_objects = Counter(after[path][0] for path in after.keys() - before.keys())
+    if reviewed_moves and (base_ref != base or ref != candidate):
+        raise SourceError("Reviewed moves require exact baseline and candidate commit IDs.")
+    reviewed = reviewed_renames(root, before, after, reviewed_moves)
+    for new, _ in reviewed.values():
+        added_objects[after[new][0]] -= 1
     findings = []
+    notes = []
     for path, (object_id, old_size) in sorted(before.items()):
         label = json.dumps(path, ensure_ascii=True)
         if path not in after:
-            if added_objects[object_id]:
+            if path in reviewed:
+                notes.append(reviewed[path][1])
+            elif added_objects[object_id]:
                 added_objects[object_id] -= 1
             else:
                 findings.append(f"REMOVED {label}")
@@ -45,7 +86,7 @@ def audit_python(root, base_ref, ref):
 
     status = "REVIEW" if findings else "PASS"
     summary = f"{status} {base}..{candidate} | Python files {len(before)} -> {len(after)}"
-    return ("\n".join((summary, *findings)) + "\n", int(bool(findings)))
+    return ("\n".join((summary, *notes, *findings)) + "\n", int(bool(findings)))
 
 
 def check_context(root, context):
@@ -62,6 +103,28 @@ def check_context(root, context):
 def require_checkout(root, commit):
     if resolve_commit(root, "HEAD") != commit or git(root, "status", "--porcelain").strip():
         raise SourceError("Verification requires a clean checkout of the candidate commit.")
+
+
+def check_checkout_paths(root, commit):
+    """Check actual on-disk spelling of tracked paths, even on case-insensitive hosts."""
+    entries = git(root, "ls-tree", "-r", "--name-only", "-z", "--full-tree", commit).split("\0")
+    cache = {}
+    for entry in filter(None, entries):
+        current = Path(root)
+        for component in PurePosixPath(entry).parts:
+            if current not in cache:
+                cache[current] = {item.name: item for item in current.iterdir()}
+            names = cache[current]
+            matches = sorted(name for name in names if name.casefold() == component.casefold())
+            if matches != [component]:
+                raise SourceError(f"Checkout path spelling mismatch at {entry}: expected {component!r}, found {matches!r}.")
+            current = names[component]
+            stat = current.lstat()
+            if current.is_symlink() or getattr(stat, "st_file_attributes", 0) & 0x400:
+                raise SourceError(f"Checkout path is a link or reparse point: {entry}.")
+        if not current.is_file():
+            raise SourceError(f"Checkout path is not a regular file: {entry}.")
+    return f"PASS checkout path spelling {commit} | {sum(bool(p) for p in entries)} tracked paths"
 
 
 def run_checks(root, baseline):
@@ -87,14 +150,17 @@ def run_checks(root, baseline):
     return True
 
 
-def verify_core(root, base_ref, ref):
+def verify_core(root, base_ref, ref, *, reviewed_moves=()):
     baseline = resolve_commit(root, base_ref)
     commit = resolve_commit(root, ref)
     require_checkout(root, commit)
-    summary, status = audit_python(root, baseline, commit)
+    if reviewed_moves and (base_ref != baseline or ref != commit):
+        raise SourceError("Reviewed moves require exact baseline and candidate commit IDs.")
+    summary, status = audit_python(root, baseline, commit, reviewed_moves=reviewed_moves)
     print(summary, end="", flush=True)
     if status:
         return status
+    print(check_checkout_paths(root, commit), flush=True)
     print(check_context(root, read_context(root, commit)), flush=True)
     if not run_checks(root, baseline):
         return 1

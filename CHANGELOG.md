@@ -5,6 +5,8 @@
 ### Path and documentation migration
 
 - Normalize Core-owned directory names and the Specification validator/test filenames; update imports, commands, test discovery, workflow and current document links together. Retain historical source references at their exact commits. Document the current execution boundaries and maintenance entry point without introducing a new runtime.
+- Preserve default source-loss findings and support explicitly reviewed one-to-one edited moves, bound to exact source commits and checked against original content retention. Report old/new blob IDs; unmatched removals and destructive replacements still fail.
+- Check actual tracked path spelling, including case aliases, before full verification; document a non-destructive linked-worktree alternative for case-only Windows checkout transitions. No automatic rename, deletion or Git setting change is implied.
 - Source integration and verification status are recorded by the corresponding reviewed PR; this entry does not claim a release or completed checks.
 
 ### Previously integrated changes (main; not a formal release)

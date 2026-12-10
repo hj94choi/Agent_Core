@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import main
 from Agent_Harness.context import GUIDE, INSTRUCTION_LIMIT, SPECIFICATION, SPECIFICATION_URL, read_context
 from Agent_Harness.git_source import SourceError
-from Agent_Harness.verification import VALIDATOR, audit_python, verify_core
+from Agent_Harness.verification import VALIDATOR, audit_python, check_checkout_paths, verify_core
 
 
 @unittest.skipUnless(shutil.which("git"), "local Git fixture requires Git")
@@ -124,6 +124,84 @@ class ChatContextTests(unittest.TestCase):
         output, status = audit_python(self.root, baseline, self.commit())
         self.assertEqual(status, 1)
         self.assertEqual(output.count("REMOVED"), 1)
+
+    def test_edited_move_requires_explicit_exact_review(self):
+        self.write("old.py", "from old_package import work\n" + "def process():\n    return work()\n" * 20)
+        base = self.commit()
+        self.git("mv", "old.py", "New.py")
+        self.write("New.py", (self.root / "New.py").read_text().replace("old_package", "New_Package"))
+        candidate = self.commit()
+        self.assertEqual(audit_python(self.root, base, candidate)[1], 1)
+        moves = [("old.py", "New.py")]
+        output, status = audit_python(self.root, base, candidate, reviewed_moves=moves)
+        self.assertEqual(status, 0)
+        self.assertIn('REVIEWED_MOVE "old.py" -> "New.py"', output)
+        self.assertIn(self.git("rev-parse", f"{base}:old.py"), output)
+        self.assertIn(self.git("rev-parse", f"{candidate}:New.py"), output)
+        with self.assertRaisesRegex(SourceError, "exact baseline and candidate"):
+            audit_python(self.root, base, "HEAD", reviewed_moves=moves)
+
+    def test_reviewed_move_rejects_unrelated_and_shrunken_source(self):
+        self.write("old.py", "print('original working source')\n" * 40)
+        base = self.commit()
+        (self.root / "old.py").unlink()
+        self.write("new.py", "raise RuntimeError('unrelated replacement')\n" * 40)
+        with self.assertRaisesRegex(SourceError, "retains less than 90%"):
+            audit_python(self.root, base, self.commit(), reviewed_moves=[("old.py", "new.py")])
+        self.write("new.py", "pass\n")
+        with self.assertRaisesRegex(SourceError, "loses too much source"):
+            audit_python(self.root, base, self.commit(), reviewed_moves=[("old.py", "new.py")])
+
+    def test_reviewed_move_rejects_missing_duplicate_and_nonpython_paths(self):
+        self.write("old.py", "value = 123\n" * 30)
+        self.write("another.py", "value = 456\n" * 30)
+        base = self.commit()
+        (self.root / "old.py").unlink()
+        (self.root / "another.py").unlink()
+        self.write("new.py", "value = 123\n" * 30 + "# moved\n")
+        self.write("new.txt", "value = 456\n" * 30)
+        candidate = self.commit()
+        for moves in [[("missing.py", "new.py")], [("another.py", "new.txt")],
+                      [("old.py", "new.py"), ("another.py", "new.py")]]:
+            with self.subTest(moves=moves), self.assertRaisesRegex(SourceError, "unique removed and added Python paths"):
+                audit_python(self.root, base, candidate, reviewed_moves=moves)
+
+    def test_reviewed_move_cannot_consume_same_destination_twice(self):
+        source = "def work():\n    return 123\n" * 30
+        self.write("old.py", source + "# old\n")
+        self.write("second.py", source + "# new\n")
+        base = self.commit()
+        (self.root / "old.py").unlink()
+        (self.root / "second.py").unlink()
+        self.write("new.py", source + "# new\n")
+        output, status = audit_python(self.root, base, self.commit(), reviewed_moves=[("old.py", "new.py")])
+        self.assertEqual(status, 1)
+        self.assertIn('REMOVED "second.py"', output)
+
+    def test_paths_checks_actual_case_without_modifying_checkout(self):
+        self.write("Case_Dir/Child.py", "pass\n")
+        candidate = self.commit()
+        self.assertIn("PASS checkout path spelling", check_checkout_paths(self.root, candidate))
+        (self.root / "Case_Dir").rename(self.root / "temp-case")
+        (self.root / "temp-case").rename(self.root / "case_dir")
+        with self.assertRaisesRegex(SourceError, "spelling mismatch"):
+            check_checkout_paths(self.root, candidate)
+        self.assertIn("case_dir", [p.name for p in self.root.iterdir()])
+        with redirect_stderr(StringIO()) as errors:
+            self.assertEqual(main(["paths", "--ref", candidate], root=self.root), 1)
+        self.assertIn("spelling mismatch", errors.getvalue())
+        (self.root / "case_dir").rename(self.root / "temp-case")
+        (self.root / "temp-case").rename(self.root / "Case_Dir")
+        with redirect_stdout(StringIO()) as output:
+            self.assertEqual(main(["paths", "--ref", candidate], root=self.root), 0)
+        self.assertIn("PASS checkout path spelling", output.getvalue())
+
+    def test_paths_refuses_an_unchecked_out_revision(self):
+        self.write("current.py", "pass\n")
+        self.commit()
+        with redirect_stderr(StringIO()) as errors:
+            self.assertEqual(main(["paths", "--ref", self.initial], root=self.root), 1)
+        self.assertIn("requested commit checked out", errors.getvalue())
 
     def test_verify_refuses_dirty_checkout_before_tests(self):
         self.write(GUIDE, "Uncommitted work")

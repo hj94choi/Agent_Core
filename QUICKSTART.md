@@ -32,9 +32,21 @@ Run the same verification command locally or on a pull request into `main`.
 python -B Tools/core.py verify --base-ref BASE_COMMIT
 ```
 
-Use a clean checkout of the candidate and the reviewed baseline commit. Python checks for lost or heavily reduced source, validates the conversation entry point and Specification, and runs the existing Specification and Core tool tests. A failed check returns a nonzero exit code.
+Use a clean checkout of the candidate and the reviewed baseline commit. Python checks for lost or heavily reduced source and actual tracked path spelling, validates the conversation entry point and Specification, and runs the existing Specification and Core tool tests. A failed check returns a nonzero exit code. For intentional edited moves, follow the [reviewed-move audit procedure](CHATGPT.md#review-python-cleanup) with exact commit IDs; never suppress unresolved findings.
 
 The [GitHub workflow](.github/workflows/core-verification.yml) is configured to run the Python command on the proposed merge commit when Actions are enabled and a matching event runs. Check actual run status and repository requirements before claiming hosted verification or a required merge check. Other repositories can keep their own builds, tests, and review requirements.
+
+## Checkout path transition
+
+Git tree paths are case-sensitive, even when the existing Windows filesystem treats case variants as the same path. Before updating, preserve existing local changes, untracked/ignored data and the current checkout; never use a forced checkout, reset, global `core.ignorecase` change or blanket cleanup to force a rename. Use the reviewed full target commit ID and the repository's normal authorized update route. After a clean update, run this read-only check from the candidate checkout:
+
+```sh
+python -B Tools/core.py paths --ref CANDIDATE_COMMIT_SHA
+```
+
+The checker requires the selected commit at HEAD and reads actual directory entry names for every tracked path, detecting missing paths, spelling differences, case aliases, symlinks and reparse points. It does not alter files, change Git settings or assert that file contents, ignored files or the full verification suite are correct. The full `verify` command also performs this check after its source audit.
+
+If a case-only transition fails, preserve the existing checkout rather than repeatedly pulling or forcibly renaming directories. Where the exact reviewed commit already exists locally and the destination is an authorized new, unused sibling workspace, a fresh linked worktree is the safe alternative: `git worktree add --detach NEW_UNUSED_PATH CANDIDATE_COMMIT_SHA`. Run the path check inside that worktree and check Git status before using it. Keep the original checkout and local data untouched; do not automatically delete, replace or relocate the original workspace. Verify Windows behavior on an actual Windows host before reporting Windows transition acceptance. Linux fixture checks are not Windows acceptance.
 
 ## Optional private user context
 

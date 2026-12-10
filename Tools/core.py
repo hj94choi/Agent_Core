@@ -9,19 +9,23 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
-from Agent_Harness.git_source import SourceError
-from Agent_Harness.verification import audit_python, check_context, verify_core
+from Agent_Harness.git_source import SourceError, resolve_commit
+from Agent_Harness.verification import audit_python, check_context, check_checkout_paths, verify_core
 
 
 def main(argv=None, *, root=ROOT):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare"))
+    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare", "paths"))
     parser.add_argument("--ref", help="Local ref (default: HEAD); explicit fallback for prepare --live")
     parser.add_argument("--live", action="store_true", help="Read the current public GitHub main for prepare")
     parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit or verify")
     parser.add_argument("--repo", type=Path, help="Audit a different local Git repository")
     parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
+    parser.add_argument("--reviewed-move", nargs=2, action="append", default=[], metavar=("OLD", "NEW"),
+                        help="Explicitly reviewed one-to-one edited Python move; requires exact commit IDs")
     args = parser.parse_args(argv)
+    if args.reviewed_move and (args.mode not in {"audit", "verify"} or not args.ref):
+        parser.error("--reviewed-move requires audit or verify with explicit --base-ref and --ref")
     if args.mode not in {"instructions", "snapshot"} and args.output:
         parser.error("--output is only for instructions and snapshot")
     if (args.mode in {"audit", "verify"}) != bool(args.base_ref):
@@ -41,11 +45,17 @@ def main(argv=None, *, root=ROOT):
     ref = args.ref or "HEAD"
     try:
         if args.mode == "verify":
-            return verify_core(root, args.base_ref, ref)
+            return verify_core(root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
         if args.mode == "audit":
-            output, status = audit_python(args.repo or root, args.base_ref, ref)
+            output, status = audit_python(args.repo or root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
             sys.stdout.buffer.write(output.encode("utf-8"))
             return status
+        if args.mode == "paths":
+            commit = resolve_commit(root, ref)
+            if resolve_commit(root, "HEAD") != commit:
+                raise SourceError("Path check requires the requested commit checked out.")
+            print(check_checkout_paths(root, commit))
+            return 0
         context = read_context(root, ref)
         commit, version, instructions, specification = context
         if args.mode == "check":
