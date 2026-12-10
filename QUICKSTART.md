@@ -34,7 +34,7 @@ python -B tools/core.py verify --base-ref BASE_COMMIT
 
 Use a clean checkout of the candidate and the reviewed baseline commit. Python checks for lost or heavily reduced source, validates the conversation entry point and Specification, and runs the existing Specification and Core tool tests. A failed check returns a nonzero exit code.
 
-The [GitHub workflow](.github/workflows/core-verification.yml) runs the Python command on the proposed merge commit. GitHub repository rules determine whether the job is required for merging. Other repositories can keep their own builds, tests, and review requirements.
+The [GitHub workflow](.github/workflows/core-verification.yml) is configured to run the Python command on the proposed merge commit when Actions are enabled and a matching event runs. Check actual run status and repository requirements before claiming hosted verification or a required merge check. Other repositories can keep their own builds, tests, and review requirements.
 
 ## Optional private user context
 

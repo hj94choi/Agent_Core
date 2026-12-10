@@ -1,6 +1,6 @@
 # Legacy Harness
 
-The [active Python package](../agent_harness/) and [Core CLI](../tools/core.py) are documented in the [current implementation boundaries](../README.md#implementation-boundaries). This path records the historical compatibility contract.
+`Harness/` is the Legacy Harness documentation path, retained for compatibility. It is distinct from the active [Agent Harness Python package](../agent_harness/) and [Core CLI](../tools/core.py), described in the [current implementation boundaries](../README.md#implementation-boundaries). Neither this directory nor its historical architecture describes the active package. Runtime execution and recovery proposals must be assessed separately; they do not become current merely because they exist on another branch.
 
 The previous planning, policy, reviewed-delivery, verification and bounded-runtime APIs are not part of the active lightweight Core. Their exact source, tests and documentation remain at [the 0.9.0 baseline](https://github.com/hj94choi/Agent_Core/blob/9915fa8a6970957d663f576695972c63306048b4/Harness/README.md) (commit `9915fa8a6970957d663f576695972c63306048b4`).
 
