@@ -4,7 +4,7 @@
 
 1. Confirm the request and prohibited scope.
 2. Establish the project's latest accepted source, actual environment and known-good behavior. Before dispatching a command, compare the selected entry point and its host/privilege guards with the actual host, token, approved scope and acceptance requirements. Distinguish a protected requirement, host policy, concrete technical or safety prerequisite, and an unsubstantiated executor assumption. Do not dispatch a known-ineligible command or ask for an unavailable console; preserve binding conditions until legitimately changed.
-3. Determine which shared standards apply and check project-specific exceptions. Do not turn inaccessible or uncertain information into established facts.
+3. Determine which shared standards apply and check project-specific exceptions. For a new program or a change with plausible material impact on runtime, resource use, build time or distribution size, use [the performance scope guidance](PERFORMANCE.md#select-checks-by-change-impact) to choose the affected workloads and checks before editing. Do not turn inaccessible or uncertain information into established facts.
 4. Use `git diff --name-only`, recent changes and reproduction steps to identify relevant entry points, modules, UI boundaries, build scripts and tests. Retrieve entire repositories or logs only when necessary.
 5. For recurring defects, unfamiliar core functionality or consequential designs, review a small number of relevant upstream implementations, tests and maintenance practices under [UPSTREAM_REUSE.md](UPSTREAM_REUSE.md) when helpful. Stars alone do not justify adoption. Skip additional research or installation when existing tools suffice.
 
@@ -17,7 +17,7 @@ Follow [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) for work intake, pri
 - Narrow the cause and affected area; prefer the smallest effective diff.
 - Separate UI, core logic, file I/O and shared modules, but do not restructure without a corresponding request.
 - Preserve working behavior, data formats, settings, presets, shortcuts and distribution compatibility.
-- For new features, assess frequent user tasks, duplication, defaults and maintenance costs. Compare bug fixes under equivalent reproduction conditions; measure performance under [PERFORMANCE.md](PERFORMANCE.md).
+- For new features, assess frequent user tasks, duplication, defaults and maintenance costs. Compare bug fixes under equivalent reproduction conditions.
 - Give external calls deadlines and cancellation paths. Bound retry counts and total duration. If a write outcome is uncertain, inspect the actual result before retrying. Propagate errors and report the failed stage, retained results and next action.
 - When changing save or overwrite behavior, verify relevant failures involving paths, permissions, disk space, locks and interruptions. Consider same-volume temporary writes followed by replacement for single files, and identifiable intermediate states with recovery procedures for multiple files. Never publish failed output as a valid result.
 - Do not automatically deploy changes to shared modules into affected projects.
@@ -31,6 +31,7 @@ Follow [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) for work intake, pri
 | Ordinary change verification | Features, state, file handling, Git operations | Changed-function unit tests and relevant regression/contract tests | Public interfaces, shared modules, installation/build or data-loss risk |
 | Formal build and release | Executable replacement, automatic update, release candidate | Required full regression, build, startup/GUI smoke and backup/recovery gates | On failure, stop release and preserve the working version |
 
+- For performance-sensitive changes, include the [applicable comparison evidence](PERFORMANCE.md#minimal-comparison-record) alongside the functional results in the existing PR, task record or handoff.
 - Expand verification when impact is uncertain. Use automated test selection only with trustworthy dependency information; escalate to full regression when omissions are possible. Separate ordinary development checks from actual host-, token- or acceptance-specific checks. A missing mandatory check blocks its dependent actions, not independent authorized work. Preserve protected candidates and their evidence; keep independent changes noncolliding, re-evaluate evidence against changed inputs, and run only genuinely outstanding or affected checks before the applicable integration or release.
 - Prefer deterministic, isolated small tests without external network/authentication, real Git pushes or unnecessary processes. Verify real integrations separately with bounded tests.
 - Avoid indiscriminate repetition of full suites, builds, dependency reinstallation and remote reads. Never skip formal release gates to accelerate development checks.

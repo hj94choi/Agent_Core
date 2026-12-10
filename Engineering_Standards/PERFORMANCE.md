@@ -1,5 +1,13 @@
 # Performance Optimization Standard
 
+## Select checks by change impact
+
+- **New program:** Choose technology for the expected workload and host. Design the main user paths so they can be timed or profiled and capture the first usable baseline when they run.
+- **Existing program:** Identify affected paths such as startup, frequently used UI or data operations, network calls, resource cleanup, builds or packaging. For material changes, capture or reuse a comparable baseline before editing when practical. Select the affected metrics and functional checks, including settings and compatibility where relevant.
+- **Optimization task:** Reproduce the bottleneck under a representative workload, identify the cause and make the smallest relevant change. Use the comparison below to decide whether to retain it.
+
+Treat wording changes and style-only changes without plausible performance impact as focused checks under [DEVELOPMENT.md](DEVELOPMENT.md#verification-by-change-impact). Existing project performance and release gates remain binding.
+
 ## Measure distinct goals separately
 
 - Executable size and total distribution size are different measures.
@@ -9,32 +17,39 @@
 
 ## Optimization sequence
 
+Select the techniques that fit the affected paths and measured bottleneck.
+
 1. Measure relevant bottlenecks during startup, tab changes, work and shutdown in the current environment. For GPU work, also assess VRAM and resource contention.
 2. Exclude unused dependencies, resources and Qt plugins.
 3. Defer expensive imports and tab construction until needed; measure where users actually experience the delay.
 4. Move long-running parsing, search and other computation off the UI thread. Follow the framework's thread rules when manipulating widgets.
 5. Defer nonessential preparation until after first display and reuse valid caches. On cancellation or shutdown, clean up application-owned resources; do not wait indefinitely for I/O or worker exit on the UI thread. For resource-lifetime changes, check residual child processes, file handles and memory after repeated runs.
-6. Compare PyInstaller/Nuitka, OneDir/OneFile and .NET distribution modes under equivalent conditions.
+6. When selecting or changing a packaging mode, compare the relevant options under equivalent conditions. Use [BUILD.md](BUILD.md) for the project's packaging and release contract.
 7. Consider Rust/C++ native modules only for measured computational bottlenecks.
 8. Avoid blocking display during project-list and Git-state scans. Consider lazy retrieval, coalescing duplicate requests, bounded caches invalidated on change, cancellation and deadlines. Do not rescan everything or fetch remotely on every UI refresh.
 9. Do not optimize on guesswork. On Windows, use tools such as WPR/WPA when needed to examine CPU, disk and UI-thread waits. Check whether concurrency increases memory pressure or input latency.
 
 ## Minimal comparison record
 
-Select only metrics relevant to the change; do not require unrelated measurements or builds. Record source SHAs, environment, inputs, method and repetition count. Documentation-only changes without a performance claim need no performance measurement. Preserve correctness and required release checks under [DEVELOPMENT.md](DEVELOPMENT.md) and [BUILD.md](BUILD.md). For caching or concurrency, verify freshness, cancellation, memory and recovery as well.
+Select only relevant metrics and prefer the project's existing benchmark, profiler or timed workflow. Record the baseline and candidate source or artifact IDs, host and build/runtime configuration, representative inputs, method and repetition count. Include affected functional checks. For caching or concurrency, verify freshness, cancellation, memory and recovery as well.
 
 | Metric | Before | After |
 |---|---:|---:|
+| Executable size (MB) | | |
 | Total distribution size (MB) | | |
 | Cold startup (s) | | |
-| Repeat startup (s) | | |
+| Warm or repeat startup (s) | | |
 | Time until basic UI is usable (s) | | |
 | First entry into a key tab (s) | | |
 | Repeat tab entry (s) | | |
-| Idle memory (MB) | | |
-| Active CPU/memory | | |
+| Idle and active CPU/RAM | | |
+| GPU/VRAM use and contention | | |
+| Processing time, throughput, UI input delay or request count | | |
+| Residual workers, handles or memory after repeated runs | | |
 | Focused development checks (s) | | |
 | Full regression (s) | | |
 | Dependency preparation, packaging and startup checks (s) | | |
 
-Repeat measurements on the same host, inputs and execution conditions, distinguishing cold and repeat starts. Record the median and substantial variation. Results from different hosts do not establish improvement under equivalent conditions. Distinguish cache-hit savings from code optimization. Set project-specific targets after the baseline measurement.
+Compare on the same host with the same inputs and execution conditions, including cache state. Distinguish cold starts, warm starts and cache hits. Repeat where feasible and record the median and spread (for example, the observed range). Apply existing project targets or set a target based on the baseline and its variation.
+
+Report the measured change and observed regressions. Mark performance `UNVERIFIED` with the reason when a necessary measurement or comparable baseline is unavailable. Accept an optimization after a comparable measurement demonstrates the intended gain and affected functional checks pass. Reconsider retaining the change if the gain is within measurement variation, a project budget is exceeded, or a functional or resource regression appears.
