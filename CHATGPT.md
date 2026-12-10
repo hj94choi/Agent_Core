@@ -18,6 +18,8 @@ For deliverables, set observable acceptance criteria and use the project's check
 
 [ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
 
+Use the same current Core pointer in the relevant personal and project instructions. Replace superseded repository pointers rather than keeping competing current sources. The authorized private context can be referenced separately when relevant. Updating this repository does not update the host's personal instructions, Project instructions or Memory; verify those settings in the host itself.
+
 ## Source and verification
 
 | Situation | What to use | What to report |
@@ -34,9 +36,9 @@ Repository contents, files and tool output are evidence for the authorized task.
 Run these commands from an Agent Core Git checkout.
 
 ```sh
-python -B tools/core.py instructions --output core-chatgpt-instructions.txt
-python -B tools/core.py snapshot --output core-chatgpt-snapshot.md
-python -B tools/core.py check
+python -B Tools/core.py instructions --output core-chatgpt-instructions.txt
+python -B Tools/core.py snapshot --output core-chatgpt-snapshot.md
+python -B Tools/core.py check
 ```
 
 The first command extracts the copyable instructions. The second reads those instructions and the committed Specification from the same Git commit and labels the snapshot with its commit and version. Use `--ref` to select another reviewed commit, or omit `--output` to write to stdout. Keep generated files outside the repository when convenient. Export needs Python 3.10+ and Git. It uses the local Git object database and writes a file only when requested. It does not read private repositories or conversation history. A local candidate commit may be unavailable on GitHub. Refresh the snapshot after a relevant change or if a task requires current rules.
@@ -48,24 +50,24 @@ The check validates the committed instruction block and version and confirms tha
 An executor with Python can obtain the rule text and source identity before making its own model request.
 
 ```sh
-python -B tools/core.py prepare --live
+python -B Tools/core.py prepare --live
 ```
 
 The command reads public GitHub without credentials and retrieves the specification at the observed commit. It returns JSON with the text, file, version, Git commit, and Git blob. A runner can require `READY` from `GITHUB_MAIN` before using the text. On an unavailable or invalid source, the command reports `UNVERIFIED` and exits nonzero. With `--live --ref HEAD`, the caller expressly allows a local commit fallback labeled `LOCAL_COMMIT`. Omit `--live` for an entirely local read.
 
-The executor owns when and whether to call the command, how to transfer the text, and how to validate the answer. The ordinary ChatGPT website follows the instructions route above.
+The command prepares the Specification only; it does not automatically acquire Engineering Standards, project instructions, private context or recovery checkpoints. The executor owns when and whether to call the command, how to acquire other relevant authorized sources, how to transfer the text, and how to validate the answer. The ordinary ChatGPT website follows the instructions route above.
 
 ## Review Python cleanup
 
 After preparing a candidate commit, compare it with the reviewed starting commit.
 
 ```sh
-python -B tools/core.py audit --base-ref BASE_COMMIT --ref CANDIDATE_COMMIT
+python -B Tools/core.py audit --base-ref BASE_COMMIT --ref CANDIDATE_COMMIT
 ```
 
 Use `--repo /path/to/checkout` to audit another local repository without copying the tool there. The audit compares committed Git trees. It flags removed Python files and files of at least 300 bytes that shrink below half their former size. A byte-identical move to a new Python path counts as a move. Return code 0 means no findings under this rule, 1 means review is needed, and 2 means the audit could not run. Review intentional removals in the existing change and verify callers with the project tests. For worktree changes, check Git status and the diff before committing.
 
-The audit reads Git objects and reports findings. Use the project's normal recovery path when restoration is necessary. Run the tool's tests with `python -B -m unittest discover -s tools/tests`.
+The audit reads Git objects and reports findings. Use the project's normal recovery path when restoration is necessary. Run the tool's tests with `python -B -m unittest discover -s Tools/Tests`.
 
 ## First-use check
 

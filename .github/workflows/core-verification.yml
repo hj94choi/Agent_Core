@@ -21,4 +21,4 @@ jobs:
       - name: Verify the candidate
         env:
           CORE_BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
-        run: python3 -B tools/core.py verify --base-ref "$CORE_BASE_COMMIT" --ref "$GITHUB_SHA"
+        run: python3 -B Tools/core.py verify --base-ref "$CORE_BASE_COMMIT" --ref "$GITHUB_SHA"

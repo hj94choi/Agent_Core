@@ -1,0 +1,6 @@
+# Agent Core maintenance entry point
+
+- Read [the canonical Specification](Specification/SPECIFICATION.md) and the relevant [Engineering Standards](Engineering_Standards/README.md). Nested `AGENTS.md` files add scope-specific guidance; they do not replace the canonical rules.
+- Use the [component and execution map](README.md#components) and [implementation boundaries](README.md#implementation-boundaries); keep names, physical paths, imports, commands, links, tests and workflow references aligned. Preserve historical pinned contracts and protected candidates.
+- For changes to executable paths or code, use the established verification entry point from the repository root: `python -B Tools/core.py verify --base-ref BASE_COMMIT` (substitute the reviewed base commit). Follow [verification guidance](QUICKSTART.md#verify-agent-core-changes); report actual checks and preserve required gates. For documentation-only changes, review the exact diff and affected references and reuse applicable evidence.
+- Follow [CHATGPT.md](CHATGPT.md) for ordinary chat setup and [PUBLICATION.md](PUBLICATION.md) for publication boundaries. No access expansion, automated chat enforcement, release or additional cost is implied.

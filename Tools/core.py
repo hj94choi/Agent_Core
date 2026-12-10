@@ -8,9 +8,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from agent_harness.context import SPECIFICATION_URL, prepare_context, read_context
-from agent_harness.git_source import SourceError
-from agent_harness.verification import audit_python, check_context, verify_core
+from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
+from Agent_Harness.git_source import SourceError
+from Agent_Harness.verification import audit_python, check_context, verify_core
 
 
 def main(argv=None, *, root=ROOT):

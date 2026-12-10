@@ -1,6 +1,6 @@
 # Quick start
 
-Use a verified current [Specification](Specification/SPECIFICATION.md), either through authorized Git reads or an exact supplied copy. Configure a short project pointer only if useful; the host may not load it automatically. A [project example](Specification/examples/AGENTS.md) is optional.
+Use a verified current [Specification](Specification/SPECIFICATION.md), either through authorized Git reads or an exact supplied copy. Configure a short project pointer only if useful; the host may not load it automatically. A [project example](Specification/Examples/AGENTS.md) is optional.
 
 Define the goal, allowed scope, exclusions and acceptance criteria in the request or existing task record. Read the relevant sources and [engineering guidance](Engineering_Standards/README.md), do the authorized work and use the existing project checks. Reuse matching evidence. Do not turn missing optional Core tooling into a blocker. When an actual mandatory capability or check is unavailable, preserve the result and isolate only the dependent action.
 
@@ -11,7 +11,7 @@ Keep resume information in the existing PR, issue, commit or handoff when needed
 For ordinary ChatGPT, use the [copyable instructions and source-access guide](CHATGPT.md). They distinguish a live read, an attached snapshot, and an unavailable source.
 
 1. In your existing chat, project instructions or agent entry point, identify the canonical Core source (for example, the repository URL and `Specification/SPECIFICATION.md` path). Use a host-supported, authorized read mechanism or provide a verified exact copy. A URL alone does not grant access.
-2. Give the AI one concrete task with its allowed scope, exclusions and acceptance criteria. The [optional project example](Specification/examples/AGENTS.md) shows how to link existing project guidance and checks rather than copying the rules.
+2. Give the AI one concrete task with its allowed scope, exclusions and acceptance criteria. The [optional project example](Specification/Examples/AGENTS.md) shows how to link existing project guidance and checks rather than copying the rules.
 3. Ask it to report the source/version it actually read and any unavailable source or capability. Confirm that the first task follows your scope and uses your project's checks. For subsequent chats, reuse the short pointer and check that it is loaded; do not assume automatic cross-chat enforcement.
 
 For a first chat or a host that does not load project instructions automatically, adapt this short message:
@@ -29,7 +29,7 @@ Report the source used, actual results and remaining limitations.
 Run the same verification command locally or on a pull request into `main`.
 
 ```sh
-python -B tools/core.py verify --base-ref BASE_COMMIT
+python -B Tools/core.py verify --base-ref BASE_COMMIT
 ```
 
 Use a clean checkout of the candidate and the reviewed baseline commit. Python checks for lost or heavily reduced source, validates the conversation entry point and Specification, and runs the existing Specification and Core tool tests. A failed check returns a nonzero exit code.
@@ -74,4 +74,4 @@ Use these as examples, not mandatory files. Do not put passwords, tokens, sensit
 - Check that the host can actually retrieve the intended files in a fresh conversation. If it cannot, supply only the relevant, permitted excerpts or a verified copy. Missing optional context need not block independent work, but missing authority blocks the affected action. Different hosts may have different access.
 - Update the private source when your confirmed preferences, facts or grants change. Review the exact change and verify persistence before relying on it. Keep existing project requirements in their owning project; do not duplicate Core rules or treat memory, stale copies or generated summaries as a second authority. Refresh relevant context at task start or when it changes. No automatic creation, synchronization, memory update or permission grant is implied.
 
-For Core rule maintenance only, see the [optional validator](Specification/README.md#maintainer-checks). Previous Harness users should keep their [exact historical revision](Harness/README.md) for in-flight work. No installation or migration is implied.
+For Core rule maintenance only, see the [optional validator](Specification/README.md#maintainer-checks). Previous Harness users should keep their [exact historical revision](Legacy_Harness/README.md) for in-flight work. No installation or migration is implied.

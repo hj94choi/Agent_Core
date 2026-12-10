@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from validate_protocol import inspect, parse_retired_ids, retired_ids, validate  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+from validate_specification import inspect, parse_retired_ids, retired_ids, validate  # noqa: E402
 
 BASE = """# Agent Operations Specification
 **Version:** 1.0.0

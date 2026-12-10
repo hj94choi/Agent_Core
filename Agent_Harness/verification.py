@@ -11,7 +11,7 @@ from .context import INSTRUCTION_LIMIT, read_context
 from .git_source import SourceError, git, resolve_commit
 
 
-VALIDATOR = "Specification/tools/validate_protocol.py"
+VALIDATOR = "Specification/Tools/validate_specification.py"
 
 
 def python_files(root, commit):
@@ -68,7 +68,7 @@ def run_checks(root, baseline):
     print("Running Specification integration", flush=True)
     try:
         result = subprocess.run(
-            [sys.executable, "-B", "tools/validate_protocol.py", "--integration", "--base-ref", baseline],
+            [sys.executable, "-B", "Tools/validate_specification.py", "--integration", "--base-ref", baseline],
             cwd=root / "Specification",
             timeout=120,
         )
@@ -77,7 +77,7 @@ def run_checks(root, baseline):
     if result.returncode:
         print(f"FAIL Specification integration (exit {result.returncode})", file=sys.stderr)
         return False
-    for directory in ("Specification/tests", "tools/tests"):
+    for directory in ("Specification/Tests", "Tools/Tests"):
         print(f"Running {directory}", flush=True)
         tests = unittest.TestLoader().discover(str(root / directory))
         results = unittest.TextTestRunner().run(tests)

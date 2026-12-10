@@ -12,9 +12,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import main
-from agent_harness.context import GUIDE, INSTRUCTION_LIMIT, SPECIFICATION, SPECIFICATION_URL, read_context
-from agent_harness.git_source import SourceError
-from agent_harness.verification import VALIDATOR, audit_python, verify_core
+from Agent_Harness.context import GUIDE, INSTRUCTION_LIMIT, SPECIFICATION, SPECIFICATION_URL, read_context
+from Agent_Harness.git_source import SourceError
+from Agent_Harness.verification import VALIDATOR, audit_python, verify_core
 
 
 @unittest.skipUnless(shutil.which("git"), "local Git fixture requires Git")
@@ -127,7 +127,7 @@ class ChatContextTests(unittest.TestCase):
 
     def test_verify_refuses_dirty_checkout_before_tests(self):
         self.write(GUIDE, "Uncommitted work")
-        with patch("agent_harness.verification.run_checks") as runner, redirect_stderr(StringIO()) as errors:
+        with patch("Agent_Harness.verification.run_checks") as runner, redirect_stderr(StringIO()) as errors:
             self.assertEqual(main(["verify", "--base-ref", self.initial], root=self.root), 2)
         runner.assert_not_called()
         self.assertIn("clean checkout", errors.getvalue())
@@ -135,13 +135,13 @@ class ChatContextTests(unittest.TestCase):
     def test_verify_propagates_audit_findings(self):
         (self.root / VALIDATOR).unlink()
         candidate = self.commit()
-        with patch("agent_harness.verification.run_checks") as runner, redirect_stdout(StringIO()) as output:
+        with patch("Agent_Harness.verification.run_checks") as runner, redirect_stdout(StringIO()) as output:
             self.assertEqual(verify_core(self.root, self.initial, candidate), 1)
         runner.assert_not_called()
         self.assertIn("REMOVED", output.getvalue())
 
     def test_verify_propagates_test_failure(self):
-        with patch("agent_harness.verification.run_checks", return_value=False) as runner, redirect_stdout(StringIO()) as output:
+        with patch("Agent_Harness.verification.run_checks", return_value=False) as runner, redirect_stdout(StringIO()) as output:
             self.assertEqual(verify_core(self.root, self.initial, self.initial), 1)
         runner.assert_called_once_with(self.root, self.initial)
         self.assertNotIn("PASS Agent Core verification", output.getvalue())

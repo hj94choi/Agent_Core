@@ -1,3 +1,0 @@
-# Legacy authority-aware runtime contract
-
-For existing integrations that explicitly adopted this contract, use its [unchanged historical source](https://github.com/hj94choi/Agent_Core/blob/9915fa8a6970957d663f576695972c63306048b4/Engineering_Standards/AGENT_HARNESS.md) and exact approved revision. Existing grants, required checks and protection/recovery conditions remain binding. This historical contract is not a general prerequisite for ordinary development under the [current Specification](../Specification/SPECIFICATION.md). See [Legacy Harness](../Harness/README.md) for compatibility boundaries.
