@@ -231,7 +231,9 @@ def resolve(s, *, explicit=None, session=None, sequence=None):
         project = s['projects'].get(p,{})
         selected = project.get('selected')
         candidates = [k for k,v in project.get('tasks',{}).items() if v['status'] not in TERMINAL]
-        t = selected or (candidates[0] if len(candidates)==1 else None)
+        # A completed selection must not mask the only unfinished task.
+        # Multiple unfinished tasks remain ambiguous; do not pick by timestamp.
+        t = selected if selected in candidates else (candidates[0] if len(candidates)==1 else None)
     record = get_task(s,p,t)
     if record is None:
         return {'status':'BLOCKED','reason':'AMBIGUOUS_OR_MISSING_TASK'}
