@@ -1,4 +1,4 @@
-# Project agent entry point (optional example)
+# Project Agent Entry Point (Optional Example)
 
 Replace only the relevant placeholders; keep private details out of public files.
 

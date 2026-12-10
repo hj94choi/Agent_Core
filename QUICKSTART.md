@@ -1,6 +1,6 @@
-# Quick start
+# Quick Start
 
-For Core-governed work, use the verified current [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), either through authorized Git reads or an exact supplied copy. Ordinary questions follow the lightweight [ChatGPT guidance](CHATGPT.md) without an unnecessary Core lookup. Configure a short project pointer only if useful; the host may not load it automatically. A [project example](Specification/Examples/AGENTS.md) is optional.
+For Core-governed work, use the verified current [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), either through authorized Git reads or an exact supplied copy. Ordinary questions follow the lightweight [ChatGPT Guidance](CHATGPT.md) without an unnecessary Core lookup. Configure a short project pointer only if useful; the host may not load it automatically. A [project example](Specification/Examples/AGENTS.md) is optional.
 
 Define the goal, allowed scope, exclusions and acceptance criteria in the request or existing task record. Read the relevant sources and [engineering guidance](Engineering_Standards/README.md), do the authorized work and use the existing project checks. Reuse matching evidence. Do not turn missing optional Core tooling into a blocker. When an actual mandatory capability or check is unavailable, preserve the result and isolate only the dependent action.
 

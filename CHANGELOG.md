@@ -1,4 +1,4 @@
-# Change history
+# Change History
 
 ## Unreleased — no formal release
 
@@ -58,4 +58,4 @@ Public main source integration: [`b60b2db`](https://github.com/hj94choi/Agent_Co
 - Retain practical development standards as on-demand references and the existing optional specification validator. No replacement orchestration layer, mandatory state file or generic gate is added.
 - Existing project checks and authorized Git routes remain the basis for verification. No production adoption, performance improvement or operational acceptance is claimed by this source integration.
 
-See the [complete previously integrated history](https://github.com/hj94choi/Agent_Core/blob/9915fa8a6970957d663f576695972c63306048b4/CHANGELOG.md) and [specification history](Specification/CHANGELOG.md).
+See the [complete previously integrated history](https://github.com/hj94choi/Agent_Core/blob/9915fa8a6970957d663f576695972c63306048b4/CHANGELOG.md) and [Specification history](Specification/CHANGELOG.md).

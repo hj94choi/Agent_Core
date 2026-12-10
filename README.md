@@ -4,13 +4,13 @@ Lightweight operating rules for human-directed AI work, with ordinary-conversati
 
 ## Use
 
-For ordinary questions, use the lightweight [ChatGPT guidance](CHATGPT.md): answer directly, preserve relevant constraints, verify consequential facts when needed and update conclusions after corrections. Core-specific and project-governed work follows the steps below.
+For ordinary questions, use the lightweight [ChatGPT Guidance](CHATGPT.md): answer directly, preserve relevant constraints, verify consequential facts when needed and update conclusions after corrections. Core-specific and project-governed work follows the steps below.
 
 1. Read the [canonical Agent Operations Specification (AOS)](Specification/SPECIFICATION.md) and the actual project instructions.
 2. Establish the authorized objective, change scope and acceptance criteria. Use the current executor's available tools; read only the [relevant standards](Engineering_Standards/README.md).
 3. Perform the work with the project's own checks and existing Git route. Reuse applicable evidence; report what ran and what remains. Resume from existing Git/PR/task state rather than creating mandatory tracking files.
 
-No particular model, execution method, Python runtime, controller, paid service or extra project file is required for ordinary use. Written rules are not automatic enforcement. See [quick start](QUICKSTART.md) for adoption, including [optional private user context](QUICKSTART.md#optional-private-user-context). You can start with a single request; no separate user-context repository is required.
+No particular model, execution method, Python runtime, controller, paid service or extra project file is required for ordinary use. Written rules are not automatic enforcement. See [Quick Start](QUICKSTART.md) for adoption, including [optional private user context](QUICKSTART.md#optional-private-user-context). You can start with a single request; no separate user-context repository is required.
 
 For ordinary ChatGPT, see the [one-time setup and offline snapshot](CHATGPT.md). The optional tool exports an exact Git revision and [checks for Python source loss](CHATGPT.md#review-python-cleanup) between reviewed commits.
 
@@ -26,13 +26,13 @@ Use the [Python verification command](QUICKSTART.md#verify-agent-core-changes) l
 | Engineering Standards | [Engineering_Standards/](Engineering_Standards/README.md) | Task-specific engineering references. |
 | Agent Harness | [`Agent_Harness/`](Agent_Harness/) | Active Python package for Git reads, context preparation and verification. |
 | Core CLI | [`Tools/core.py`](Tools/core.py) | Command-line entry point for the Agent Harness. |
-| ChatGPT guidance | [`CHATGPT.md`](CHATGPT.md) | Ordinary-conversation instructions, host setup, source-access guidance and paired behavior checks. |
+| ChatGPT Guidance | [`CHATGPT.md`](CHATGPT.md) | Ordinary-conversation instructions, host setup, source-access guidance and paired behavior checks. |
 | Legacy Harness | [`Legacy_Harness/`](Legacy_Harness/README.md) | Historical compatibility documentation, not the active Python package. |
-| Specification validator and tests | [Specification/Tools/](Specification/Tools/) · [Specification/Tests/](Specification/Tests/) | Rule integrity and baseline checks. |
-| Core regression tests | [Tools/Tests/](Tools/Tests/) | CLI, source audit and context preparation checks. |
-| Hosted verification configuration | [.github/workflows/](.github/workflows/) | Owner-approved manual hosted invocation of the Core CLI, not evidence of execution. |
-| Maintenance entry point | [AGENTS.md](AGENTS.md) · [QUICKSTART.md](QUICKSTART.md) | Repository-wide AI guidance and commands. |
-| Change and publication records | [CHANGELOG.md](CHANGELOG.md) · [PUBLICATION.md](PUBLICATION.md) | Integrated history and publication boundaries. |
+| Specification Validator and Tests | [Specification/Tools/](Specification/Tools/) · [Specification/Tests/](Specification/Tests/) | Rule integrity and baseline checks. |
+| Core Regression Tests | [Tools/Tests/](Tools/Tests/) | CLI, source audit and context preparation checks. |
+| Hosted Verification Configuration | [.github/workflows/](.github/workflows/) | Owner-approved manual hosted invocation of the Core CLI, not evidence of execution. |
+| Maintenance Entry Point | [AGENTS.md](AGENTS.md) · [QUICKSTART.md](QUICKSTART.md) | Repository-wide AI guidance and commands. |
+| Change and Publication Records | [CHANGELOG.md](CHANGELOG.md) · [PUBLICATION.md](PUBLICATION.md) | Integrated history and publication boundaries. |
 
 The project display name is **Agent Core**; its GitHub repository is `hj94choi/Agent_Core`. Core-owned directories use Pascal_Snake_Case, Markdown filenames use UPPER_SNAKE_CASE and Python modules use snake_case; platform-defined paths and Python special filenames keep their native spelling. See [Core naming convention](Engineering_Standards/DIRECTORY.md#agent-core-repository-naming). Use Agent Harness for the active package and Legacy Harness for the historical contract. Runtime denotes execution and recovery functionality, not the active context/verification package. A separate Runtime proposal is not part of the current implementation.
 
@@ -62,4 +62,4 @@ For current checkouts use the exact paths in the component table. Previous `agen
 
 The current AOS rule version is defined only in [SPECIFICATION.md](Specification/SPECIFICATION.md). Implementation changes and release status are tracked in [CHANGELOG.md](CHANGELOG.md); do not infer an independent Core release version from the AOS version.
 
-The historical 0.10.0 integration entered public main on 2026-12-08 JST ([source commit](https://github.com/hj94choi/Agent_Core/commit/b60b2db5e5c2dc03a8271c158afb093164e5b015)). This is source integration, not a formal release or operational acceptance. Core is in maintenance mode: use it in actual project work and correct demonstrated defects; no speculative framework expansion. [Change history](CHANGELOG.md) records the integrated changes and verification scope. Existing source history, Apache-2.0 [LICENSE](LICENSE), [NOTICE](NOTICE) and prior license rights remain intact. See [publication requirements](PUBLICATION.md) before disclosure or release.
+The historical 0.10.0 integration entered public main on 2026-12-08 JST ([source commit](https://github.com/hj94choi/Agent_Core/commit/b60b2db5e5c2dc03a8271c158afb093164e5b015)). This is source integration, not a formal release or operational acceptance. Core is in maintenance mode: use it in actual project work and correct demonstrated defects; no speculative framework expansion. [Change History](CHANGELOG.md) records the integrated changes and verification scope. Existing source history, Apache-2.0 [LICENSE](LICENSE), [NOTICE](NOTICE) and prior license rights remain intact. See [Publication Requirements](PUBLICATION.md) before disclosure or release.
