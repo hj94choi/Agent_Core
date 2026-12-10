@@ -39,6 +39,30 @@ class CheckpointTests(unittest.TestCase):
         s=select(s,'a','t','op3');s=save(s,'a','t',record(status='COMPLETE',pending=[]),'op4')
         self.assertEqual(cp.resolve(s)['record']['status'],'COMPLETE')
         with self.assertRaises(ValueError):save(s,'a','t',record(),'op5')
+    def test_project_resume_uses_unfinished_task(self):
+        s = cp.empty('fixture', 'local')
+        s = save(s, 'studio', 'old', record(status='COMPLETE', pending=[]), 'op1')
+        s = select(s, 'studio', 'old', 'op2')
+        s = save(s, 'studio', 'current', record(status='WAITING_OWNER',
+            pending=['result'], command_refs=['reviewed-command']), 'op3')
+        s = save(s, 'core', 'different', record(), 'op4')
+        found = cp.resolve(s, explicit=('studio', None))
+        self.assertEqual(found['pointer']['task_id'], 'current')
+        self.assertEqual(found['record']['command_refs'], ['reviewed-command'])
+        self.assertEqual(cp.resolve(s, explicit=('core', None))['pointer']['project_id'], 'core')
+        self.assertEqual(cp.resolve(s, explicit=('studio', 'old'))['record']['status'], 'COMPLETE')
+
+    def test_project_resume_preserves_ambiguity(self):
+        s = cp.empty('fixture', 'local')
+        s = save(s, 'studio', 'old', record(status='COMPLETE', pending=[]), 'op1')
+        s = select(s, 'studio', 'old', 'op2')
+        s = save(s, 'studio', 'a', record(), 'op3')
+        s = save(s, 'studio', 'b', record(), 'op4')
+        self.assertEqual(cp.resolve(s, explicit=('studio', None))['reason'], 'AMBIGUOUS_OR_MISSING_TASK')
+        s = save(s, 'core', 'done', record(status='COMPLETE', pending=[]), 'op5')
+        self.assertEqual(cp.resolve(s, explicit=('core', None))['status'], 'BLOCKED')
+        self.assertEqual(cp.resolve(s, explicit=('studio', 'a'))['status'], 'SELECTED')
+
     def test_noop_and_conflict(self):
         s=save(cp.empty('fixture','local'),'a','t',record(),'op1');self.assertIs(save(s,'a','t',record(),'op2'),s)
         with self.assertRaises(cp.Conflict):cp.transition(s,0,'op3','save',project_id='b',task_id='t',record=record())
