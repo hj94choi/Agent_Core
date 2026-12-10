@@ -13,4 +13,4 @@ python -B Tools/validate_specification.py
 python -B Tools/validate_specification.py --base-ref HEAD
 ```
 
-Run the validator's existing focused tests when changing its code or contract. For a committed integration use its `--integration --base-ref <verified-prior-commit-SHA>` mode. These checks concern the rules document; they are not required to use the rules in another project and do not establish host enforcement. [Specification Publication](PUBLICATION.md) remain separate.
+Run the validator's existing focused tests when changing its code or contract. For a committed integration use its `--integration --base-ref <verified-prior-commit-SHA>` mode. These checks concern the rules document; they are not required to use the rules in another project and do not establish host enforcement. The [Specification Publication](PUBLICATION.md) requirements remain separate.

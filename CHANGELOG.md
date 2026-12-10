@@ -25,7 +25,9 @@ Entries record integrated source changes and their evidence, not formal releases
 - Integrated 2026-12-10 JST via [PR #8](https://github.com/hj94choi/Agent_Core/pull/8), main [`45f0f90`](https://github.com/hj94choi/Agent_Core/commit/45f0f90f8db7353ac44c2df55f5825784d3340cc). Connect representative performance workloads, comparable measurements and existing project verification entry points to the development workflow and project example. No measured application performance gain is implied by the documentation change.
 - Both changes preserve the AOS and Python implementation. Source integration does not establish host-settings adoption or operational improvement.
 
-### Earlier integrations (historical paths and workflow; superseded by later entries)
+### Previously integrated changes (main; not a formal release)
+
+The paths and workflow described in this section are historical; later entries supersede them.
 
 - 2026-12-10 JST: context preparation and Python checks, [PR #2](https://github.com/hj94choi/Agent_Core/pull/2), [`146ced1`](https://github.com/hj94choi/Agent_Core/commit/146ced1998793c9a83abd6082d2309b2dc7e54f3). The PR records Windows local verification; hosted verification was not run.
 - 2026-12-10 JST: naming and compatibility documentation, [PR #4](https://github.com/hj94choi/Agent_Core/pull/4), [`6a66a52`](https://github.com/hj94choi/Agent_Core/commit/6a66a52e6f87865e76fc5feb5bbe8fa7f40bf501). Documentation-only checks; existing code unchanged.
