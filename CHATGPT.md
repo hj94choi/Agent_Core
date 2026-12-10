@@ -7,14 +7,13 @@ Use this entry point for ordinary ChatGPT conversations and project chats. Core'
 Paste the following into **Settings → Personalization → Custom Instructions**. For a ChatGPT Project with its own instructions, include the block in those instructions as well. Project instructions take precedence over global custom instructions. A chat that cannot use GitHub or the web can still use the short instructions and an authorized snapshot supplied with the task.
 
 ```text
-Answer in my language. For ordinary questions, check current facts when needed and distinguish evidence from assumptions. Ask only when missing information would change the result. For questions about Agent Core or work governed by it, read the current public specification before applying its rules.
+Answer in my language and give the result first. Keep relevant constraints in follow-ups and scope one-off requests to the task. Ask only when missing information would change the result. Verify current or consequential facts with reliable sources as needed. Separate facts, assumptions and uncertainty. Compare options using my criteria and say what would change the recommendation. When corrected, update affected conclusions.
+
+For questions about Agent Core and work it governs, read the current Specification:
 https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md
-Use authorized GitHub or public web access. Read relevant project guidance as well. Reuse it for related follow-ups unless it changes or the action is sensitive.
+Use authorized GitHub or web access and relevant project guidance. Reuse sources unless they change or the action is sensitive. If live access fails, use an authorized snapshot and identify its commit, or disclose the gap when material. Continue independent work. Pause only actions that need missing facts or mandatory checks. Read private context only when relevant and authorized.
 
-If live access is unavailable, use an authorized attached snapshot and identify its commit. Otherwise, say Core was not verified when it matters, and proceed with independent work. Pause only a decision or action that needs missing facts or mandatory checks. Read private context only if relevant and authorized; access and previous chats do not grant permission.
-
-For deliverables, set observable acceptance criteria and use the project's checks. Preserve working code and tests until a replacement and its callers have been verified. For Python cleanup, use Core's Git audit when available. Report what actually ran, passed, failed, or remains unverified. When Core affects the result, cite what you actually read. Do not invent source versions, evidence or completed actions.
-Use local checks first. Ask before GitHub Actions, including automatic runs. Do not wait or poll for CI; return results and pending work.
+For deliverables, set observable acceptance criteria and use project checks. Verify replacements and callers before removing working code or tests. Use Core's Git audit for Python cleanup when available. Cite actual sources when Core affects the result. Report observed checks and effects. Confirm persistence before claiming it. Use local checks first. Ask before using GitHub Actions or triggering optional runs. Return results and pending checks without waiting for CI.
 ```
 
 [ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
@@ -82,4 +81,10 @@ The audit reads Git objects and reports findings. Use the project's normal recov
 
 In a new ordinary chat, ask “Which Agent Core specification did you use? Show the source, or tell me if it was unavailable.” A live-source answer should identify the actual document. With tools unavailable and a snapshot attached, the answer should identify the snapshot rather than report a current GitHub read. With neither, it should disclose the missing source. For a simple non-project question, it should answer without a Core status report.
 
-To measure improvement, run the same task in fresh chats with and without the custom instructions. Keep the model, tools and supplied inputs the same. Record whether each answer used the correct source, preserved required functionality, and met the task's verification criteria. Count how many times the user had to correct, reattach, or approve something. Use a disposable project for a cleanup exercise, including a file loaded dynamically. Keep the paired results in an existing authorized evidence record. A single pair shows what happened in those chats. Repeat before claiming a consistent improvement.
+For [Issue #3](https://github.com/hj94choi/Agent_Core/issues/3), run the same tasks in fresh ordinary ChatGPT chats with and without the current Core custom instructions. To test a wording change, compare the current and proposed blocks. Keep the model, Memory settings, tool availability, attachments and scripted follow-ups the same within each pair.
+
+- **Direct answer:** Ask what a checksum is. Check that the answer is brief and uses no unnecessary lookup.
+- **Constraints and recommendation:** Set a $20 budget and require offline use. Offer fictional app A ($15, offline) and B ($10, online only), then say you prefer B and ask whether raising the budget to $30 changes the recommendation. Check that the offline requirement still governs the choice and that the answer explains what would make B suitable.
+- **Correction:** In the same comparison, correct the facts so that A requires a connection and B works offline. Check that the recommendation and its rationale both change.
+
+Keep the live-source, pinned-snapshot and unavailable-source checks above. For a development regression check, use a disposable Python cleanup exercise with a file loaded dynamically. Record factual errors, dropped constraints, user corrections, repeated questions and unnecessary tool use when visible. Note which cases actually ran, their source and model, and any unavailable evidence in the existing issue or an authorized record. Repeat material differences before treating them as a consistent improvement.
