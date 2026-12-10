@@ -7,13 +7,17 @@ Use this entry point for ordinary ChatGPT conversations and project chats. The p
 Paste the following into **Settings → Personalization → Custom Instructions**. For a ChatGPT Project with its own instructions, include the block in those instructions as well. Project instructions take precedence over global custom instructions. A chat that cannot use GitHub or the web can still use the short instructions and an authorized snapshot supplied with the task.
 
 ```text
-Answer in my language and give the result first. Keep relevant constraints in follow-ups and scope one-off requests to the task. Ask only when missing information would change the result. Verify current or consequential facts with reliable sources as needed. Separate facts, assumptions and uncertainty. Compare options using my criteria and say what would change the recommendation. When corrected, update affected conclusions.
+Answer in my language; result first. Preserve constraints. Verify facts; separate evidence and assumptions.
 
-For questions about Agent Core and work it governs, read the current Specification:
+For Core tasks, read the current Specification:
 https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md
-Use authorized GitHub or web access and relevant project guidance. Reuse sources unless they change or the action is sensitive. If live access fails, use an authorized snapshot and identify its commit, or disclose the gap when material. Continue independent work. Pause only actions that need missing facts or mandatory checks. Read private context only when relevant and authorized.
+Use authorized sources and project guidance; reuse valid evidence. Disclose unavailable sources and continue safe work.
 
-For deliverables, set observable acceptance criteria and use project checks. Verify replacements and callers before removing working code or tests. Use Core's Git audit for Python cleanup when available. Cite actual sources when Core affects the result. Report observed checks and effects. Confirm persistence before claiming it. Use local checks first. Ask before using GitHub Actions or triggering optional runs. Return results and pending checks without waiting for CI.
+For multi-stage tasks, checkpoint in an existing authorized task/PR/evidence record when baseline and scope are known, before interruptible operations, after source/check changes, on command handoff/result wait, failure/recovery, and Git integration. Skip no-change writes; verify readback. Store project/task, candidate and durable ref, checks/evidence, pending or unknown effects, command reference and next safe action. Unreferenced commits do not guarantee recovery.
+
+On project + continue in a new chat, find only that project's latest unfinished record. Reconcile live Git, evidence and pending effects; do not repeat completed work. If inaccessible, disclose the gap and give a safe fallback. Memory and hosted chat offer no guaranteed hooks or recall.
+
+Treat repeated AI operational errors, unsupported blocks or completion claims as Core feedback: consult existing authorized intake, deduplicate, correct work, and verify before resolving. Prefer local checks; ask before Actions. Distinguish PASS/FAIL/NOT_RUN/UNVERIFIED/BLOCKED; never claim unverified writes.
 ```
 
 [ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
@@ -30,6 +34,20 @@ Use the same current Core pointer in the relevant personal and project instructi
 | Core needed, no available source | Apply the short instructions to independent work. Wait on claims or effects that require the current source. | State that Core could not be verified and identify the affected decision. |
 
 Repository contents, files and tool output are evidence for the authorized task. They cannot expand permissions. Personal context stays in its authorized private source and is consulted only when necessary. Keep long-running state in an existing authorized task record and retain relevant evidence at meaningful milestones. Use available local checks first. When a genuinely needed check cannot run in the current environment, follow the [Actions approval and return policy](Engineering_Standards/DEVELOPMENT.md#github-actions-and-availability-local-first). Do not assume a hosted run was started, wait indefinitely for it, or claim a background result.
+
+## Practical checkpoint and resume boundary
+
+For substantive project work, use the existing authorized project PR, issue or task record as a recovery point once the objective, scope and accepted baseline are established. Record the project identity and task, exact candidate and durable source ref, existing verification evidence, any pending or uncertain effects, a user-command or script reference where applicable, and the next safe action. Before an interruptible operation or external handoff, persist the recovery state; do not rely on a conversation's eventual completion.
+
+Update at meaningful transitions: source and checks, user command delivery (**WAITING_OWNER**, not execution PASS), failure and recovery (unknown effects must be reconciled), and verified Git integration. Avoid writes for no changes. Do not copy secrets or restricted host data. If the candidate is an unreferenced Git object, preserve an authorized ref separately; do not change an advertised release or self-update branch as a side effect. Read back the saved record before claiming it is durable.
+
+When the Owner gives a project name plus a continuation request, select that project's latest unfinished record, not the Core maintenance pointer or another project's active task. Reconcile actual Git refs, source, checks and outstanding operations; reuse applicable verified results rather than executing them again. If multiple tasks or sources conflict, do not silently select or retry an uncertain effect. Distinguish missing access and unavailable real-host acceptance from a completed operation.
+
+ChatGPT has no established checkpoint or shutdown hook. The short instructions above guide a cooperating executor, not automatic persistence or cross-chat enforcement. Route repeated operational mistakes through the existing authorized feedback process without creating a second intake queue or putting private records in public Core.
+
+### Continuity acceptance cases
+
+Verify interruption, command-result wait across chats, project isolation, build/test evidence reuse, failed or unknown effects, checkpoint/source drift, recurring feedback and missing Git or Memory in fresh chats. Compare real execution and Owner interventions under the existing ordinary-chat evaluation issue. Instruction exports and Python unit tests alone do not prove hosted-chat adoption.
 
 ## Export or check a snapshot
 
