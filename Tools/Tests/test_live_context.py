@@ -2,6 +2,10 @@
 
 import base64
 import hashlib
+from http.client import IncompleteRead
+from contextlib import redirect_stdout
+from io import StringIO
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -53,6 +57,21 @@ class LiveContextTests(unittest.TestCase):
         self.file["content"] = base64.b64encode(self.specification.replace(b"0.10.1", b"9.10.1")).decode()
         with self.assertRaisesRegex(SourceError, "do not match the Git blob"):
             prepare_context(core.ROOT, True, None, fetch=self.fetch)
+
+    def test_incomplete_http_response_is_unverified_or_explicit_fallback(self):
+        with patch("Agent_Harness.context.build_opener") as opener:
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.read.side_effect = IncompleteRead(b"partial", 10)
+            with redirect_stdout(StringIO()) as output:
+                self.assertEqual(core.main(["prepare", "--live"]), 2)
+            self.assertEqual(json.loads(output.getvalue())["status"], "UNVERIFIED")
+            with patch("Agent_Harness.context.local_context", return_value={
+                "status": "READY", "source": "LOCAL_COMMIT", "commit": "b" * 40,
+            }) as local:
+                result = prepare_context(core.ROOT, True, "HEAD")
+                local.assert_called_once_with(core.ROOT, "HEAD")
+                self.assertEqual(result["source"], "LOCAL_COMMIT")
+                self.assertIn("github_unavailable", result)
 
     def test_explicit_fallback_preserves_its_source_label(self):
         with patch("Agent_Harness.context.local_context", return_value={

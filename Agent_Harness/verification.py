@@ -9,8 +9,8 @@ import subprocess
 import sys
 import unittest
 
-from .context import INSTRUCTION_LIMIT, read_context
-from .git_source import SourceError, git, resolve_commit
+from .context import INSTRUCTION_LIMIT, SPECIFICATION, read_context
+from .git_source import SourceError, git, git_bytes, resolve_commit
 
 
 VALIDATOR = "Specification/Tools/validate_specification.py"
@@ -45,8 +45,8 @@ def reviewed_renames(root, before, after, moves):
         # Match ordered, exact byte segments, including whitespace; do not normalize code.
         # This is a bounded loss check, not a substitute for reviewing the actual diff.
         pattern = rb"\w+|[^\w\s]|\s+"
-        original = re.findall(pattern, git(root, "cat-file", "blob", old_blob).encode("utf-8"))
-        replacement = re.findall(pattern, git(root, "cat-file", "blob", new_blob).encode("utf-8"))
+        original = re.findall(pattern, git_bytes(root, "cat-file", "blob", old_blob))
+        replacement = re.findall(pattern, git_bytes(root, "cat-file", "blob", new_blob))
         if max(len(original), len(replacement)) > 10000:
             raise SourceError("Reviewed move exceeds segment comparison bounds.")
         retained = sum(sum(map(len, original[i:i + n])) for i, _, n in
@@ -103,6 +103,9 @@ def check_context(root, context):
 def require_checkout(root, commit):
     if resolve_commit(root, "HEAD") != commit or git(root, "status", "--porcelain").strip():
         raise SourceError("Verification requires a clean checkout of the candidate commit.")
+    for entry in git(root, "ls-files", "-v", "-z").split("\0"):
+        if entry and (entry[0].islower() or entry[0] == "S"):
+            raise SourceError(f"Verification refuses hidden index flags (assume-unchanged/skip-worktree): {entry[2:]}")
 
 
 def check_checkout_paths(root, commit):
@@ -127,6 +130,22 @@ def check_checkout_paths(root, commit):
     return f"PASS checkout path spelling {commit} | {sum(bool(p) for p in entries)} tracked paths"
 
 
+def check_execution_inputs(root, commit):
+    """Compare tracked executable inputs, allowing only normal CRLF checkout conversion."""
+    inputs = {path: blob for path, (blob, _) in python_files(root, commit).items()}
+    for record in git(root, "ls-tree", "-rz", commit, "--", SPECIFICATION,
+                      "Specification/RETIRED_IDS.txt").split("\0"):
+        if record:
+            metadata, path = record.split("\t", 1)
+            inputs[path] = metadata.split()[2]
+    for path, blob in inputs.items():
+        expected = git_bytes(root, "cat-file", "blob", blob)
+        actual = (root / path).read_bytes()
+        if actual != expected and actual.replace(b"\r\n", b"\n") != expected:
+            raise SourceError(f"Verification input differs from committed source: {path}")
+    return f"PASS committed execution inputs {commit} | {len(inputs)} files"
+
+
 def run_checks(root, baseline):
     print("Running Specification integration", flush=True)
     try:
@@ -140,14 +159,15 @@ def run_checks(root, baseline):
     if result.returncode:
         print(f"FAIL Specification integration (exit {result.returncode})", file=sys.stderr)
         return False
+    success = True
     for directory in ("Specification/Tests", "Tools/Tests"):
         print(f"Running {directory}", flush=True)
         tests = unittest.TestLoader().discover(str(root / directory))
         results = unittest.TextTestRunner().run(tests)
         if results.testsRun == 0 or results.skipped or not results.wasSuccessful():
             print(f"FAIL mandatory tests in {directory}", file=sys.stderr)
-            return False
-    return True
+            success = False
+    return success
 
 
 def verify_core(root, base_ref, ref, *, reviewed_moves=()):
@@ -161,9 +181,12 @@ def verify_core(root, base_ref, ref, *, reviewed_moves=()):
     if status:
         return status
     print(check_checkout_paths(root, commit), flush=True)
+    print(check_execution_inputs(root, commit), flush=True)
     print(check_context(root, read_context(root, commit)), flush=True)
     if not run_checks(root, baseline):
         return 1
     require_checkout(root, commit)
+    check_checkout_paths(root, commit)
+    check_execution_inputs(root, commit)
     print(f"PASS Agent Core verification {baseline}..{commit}")
     return 0

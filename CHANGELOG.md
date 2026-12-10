@@ -8,7 +8,12 @@
 - Preserve default source-loss findings and support explicitly reviewed one-to-one edited moves, bound to exact source commits and checked against original content retention. Report old/new blob IDs; unmatched removals and destructive replacements still fail.
 - Check actual tracked path spelling, including case aliases, before full verification; document a non-destructive linked-worktree alternative for case-only Windows checkout transitions. No automatic rename, deletion or Git setting change is implied.
 - Make optional hosted CI opt-in: use local evidence first, request Owner approval for necessary hosted checks, and return observed results without waiting on CI. Switch Core's workflow to manual dispatch with exact commit inputs and optional explicitly reviewed move pairs; keep existing verification gates. No hosted run or release is claimed.
-- Source integration and verification status are recorded by the corresponding reviewed PR; this entry does not claim a release or completed checks.
+- Integrated 2026-12-10 JST via [PR #5](https://github.com/hj94choi/Agent_Core/pull/5), main [`89b7e9c`](https://github.com/hj94choi/Agent_Core/commit/89b7e9c04c7f20ac0bde46b49cd56dabe13c9c76). [Final local verification](https://github.com/hj94choi/Agent_Core/pull/5#issuecomment-7572394270) and [remote readback](https://github.com/hj94choi/Agent_Core/pull/5#issuecomment-7572410279): 60 tests passed, 46 paths checked; hosted Actions NOT_RUN. Existing user Windows checkout and ordinary ChatGPT operation remain unverified. No formal release.
+
+### Targeted stability fixes
+
+- Route incomplete HTTP responses through the existing unavailable-source and explicit fallback path; compare reviewed Python moves as raw Git blob bytes, including non-UTF-8 source.
+- Refuse hidden index flags and compare tracked executable inputs against committed blobs before and after verification (allow normal CRLF conversion); continue independent regression suites after a suite failure while preserving a failed overall result.
 
 ### Previously integrated changes (main; not a formal release)
 

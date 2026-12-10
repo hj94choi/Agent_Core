@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+from http.client import HTTPException
 import json
 import re
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -51,7 +52,7 @@ def read_public_json(url):
         if len(data) > MAX_RESPONSE_BYTES:
             raise SourceError("The public GitHub response exceeded the size limit.")
         result = json.loads(data)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, HTTPException) as error:
         raise SourceError("Could not read the public Agent Core source from GitHub.") from error
     if not isinstance(result, dict):
         raise SourceError("GitHub returned an unexpected source record.")
