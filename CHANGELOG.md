@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Source verification and interaction guidance
+
+- Clarify identity-first repository reads, scoped context retrieval and recovery of partial reads in the ChatGPT entry point. Distinguish source freshness from actual claim verification and reuse a verified recovery link for handoff. No hosted enforcement or measured latency improvement is asserted.
+- Extend the existing UI standard with explicit action, focus and panel visibility states and targeted interaction checks. No framework, runtime or project dependency changes; actual application adoption requires its own relevant checks.
+
 ### Path and documentation migration
 
 - Normalize Core-owned directory names and the Specification validator/test filenames; update imports, commands, test discovery, workflow and current document links together. Retain historical source references at their exact commits. Document the current execution boundaries and maintenance entry point without introducing a new runtime.
