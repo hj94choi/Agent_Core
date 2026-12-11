@@ -22,6 +22,20 @@ Set observable acceptance and use project checks. Verify replacements/callers be
 
 Use the same current Core pointer in the relevant personal and project instructions. Replace superseded repository pointers rather than keeping competing current sources. The authorized private context can be referenced separately when relevant. Updating this repository does not update the host's personal instructions, Project instructions or Memory; verify those settings in the host itself.
 
+## What this setup can change
+
+A short, reusable instruction block can give new ordinary and project chats a common starting point without installing Agent Core or copying its full rule set into every prompt. The following are intended workflow differences, not measured results or guaranteed model behavior.
+
+| Situation | Without a shared Core pointer | With the setup above |
+| --- | --- | --- |
+| Starting Core-governed work | The source and work rules may need to be supplied again. | The instructions identify the canonical source to retrieve and relevant guidance to apply. |
+| Continuing a project task | The next chat may need a repeated explanation of prior work. | The instructions direct it to an existing authorized recovery record and applicable verification evidence. |
+| Correcting a recurring error | A correction may remain specific to one conversation. | The instructions direct repeated errors to the existing feedback process and require verified fixes. |
+
+For personal preferences or authority boundaries shared across projects, add a pointer to your own [optional private user context](QUICKSTART.md#optional-private-user-context) in the host's instructions. Keep the public Core rules separate from private facts and grants. This is optional; use only relevant, authorized information and do not publish private pointers or credentials.
+
+Custom Instructions guide responses; they do not install a runtime, grant access, force a Git lookup, guarantee compliance, or automatically save checkpoints. Ordinary questions need no unnecessary Core lookup. Actual cross-chat consistency, correctness and user-intervention reduction must be evaluated using the [existing first-use and paired checks](#first-use-check) and [Issue #3](https://github.com/hj94choi/Agent_Core/issues/3). No measured improvement is claimed here.
+
 ## Source and verification
 
 | Situation | What to use | What to report |
