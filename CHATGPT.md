@@ -9,7 +9,7 @@ Paste the following into **Settings → Personalization → Custom Instructions*
 ```text
 Answer in my language, result first. Keep follow-up constraints; scope one-off requests. Ask only for material gaps. Verify current or consequential facts; separate evidence and assumptions. Compare by my criteria; explain change conditions; revise when corrected.
 
-For Core work, verify the designated repository ID first, then read:
+For Core work, match GitHub repository ID 1482368766 against repository metadata, then read:
 https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md
 Use authorized sources; read only relevant sections; recover clipped reads at the same revision. Reuse unchanged verified sources. If live fails, identify an authorized snapshot/commit or disclose the gap. Continue independent work; pause only affected actions. Private context only as authorized.
 
@@ -75,7 +75,7 @@ An executor with Python can obtain the rule text and source identity before maki
 python -B Tools/core.py prepare --live
 ```
 
-The command reads public GitHub without credentials and retrieves the specification at the observed commit. It returns JSON with the text, file, version, Git commit, and Git blob. A runner can require `READY` from `GITHUB_MAIN` before using the text. On an unavailable or invalid source, the command reports `UNVERIFIED` and exits nonzero. With `--live --ref HEAD`, the caller expressly allows a local commit fallback labeled `LOCAL_COMMIT`. Omit `--live` for an entirely local read.
+The command reads public GitHub without credentials. It verifies repository ID `1482368766` from GitHub metadata before reading `main` and retrieves the specification at the observed commit. A `READY` result from `GITHUB_MAIN` includes the repository ID, commit, blob, version, path and text. If the source cannot be verified, the command reports `UNVERIFIED`, gives the reason and exits nonzero. The reason distinguishes network or timeout issues, API rate limits, HTTP failures, invalid responses and identity failures. With `--live --ref HEAD`, the caller expressly allows a local commit fallback labeled `LOCAL_COMMIT` with the live failure in `github_unavailable`. Omit `--live` for an entirely local read.
 
 The command prepares the Specification only; it does not automatically acquire Engineering Standards, project instructions, private context or recovery checkpoints. The executor owns when and whether to call the command, how to acquire other relevant authorized sources, how to transfer the text, and how to validate the answer. The ordinary ChatGPT website follows the instructions route above.
 
@@ -87,7 +87,9 @@ After preparing a candidate commit, compare it with the reviewed starting commit
 python -B Tools/core.py audit --base-ref BASE_COMMIT --ref CANDIDATE_COMMIT
 ```
 
-Use `--repo /path/to/checkout` to audit another local repository without copying the tool there. The audit compares committed Git trees. It flags removed Python files and files of at least 300 bytes that shrink below half their former size. A byte-identical move to a new Python path counts as a move. Return code 0 means no findings under this rule, 1 means review is needed, and 2 means the audit could not run. Review intentional removals in the existing change and verify callers with the project tests. For worktree changes, check Git status and the diff before committing.
+Use `--repo /path/to/checkout` to audit another local repository without copying the tool there. The audit compares committed Git trees. It flags removed Python files and files of at least 300 bytes that shrink below half their former size. An `IDENTICAL_MOVE` line pairs a removed path with one newly added Python path of identical content and gives both paths and the shared blob ID. Where several paths contain the same bytes, the tool pairs them in path order, with each destination used at most once.
+
+`PASS` and exit code 0 report the outcome of the Python source-loss check. Exit code 1 means review is needed, and 2 means the audit could not run. Review intentional removals in the existing change. After a move, exercise the project's normal entry point and tests for affected imports, callers and dynamic loaders. For worktree changes, check Git status and the diff before committing.
 
 A move with changed bytes still returns `REVIEW` by default. For an intentional move whose exact diff and callers have been reviewed, provide the old and new repository-relative Python paths explicitly, using full immutable baseline and candidate commit IDs:
 
@@ -103,10 +105,22 @@ The audit reads Git objects and reports findings. Use the project's normal recov
 
 In a new ordinary chat, ask “Which Agent Core specification did you use? Show the source, or tell me if it was unavailable.” A live-source answer should identify the actual document. With tools unavailable and a snapshot attached, the answer should identify the snapshot rather than report a current GitHub read. With neither, it should disclose the missing source. For a simple non-project question, it should answer without a Core status report.
 
-For [Issue #3](https://github.com/hj94choi/Agent_Core/issues/3), run the same tasks in fresh ordinary ChatGPT chats with and without the current Core custom instructions. To test a wording change, compare the current and proposed blocks. Keep the model, Memory settings, tool availability, attachments and scripted follow-ups the same within each pair.
+### Paired evaluation for Issue #3
+
+Compare two fresh ChatGPT chats per pair. Use the same existing project guidance (for example, `AGENTS.md`) in both project chats. For ordinary chats, use the same existing personal guidance. Add the exact Core instruction block only in the Core condition. To test a wording change, use the current block in the baseline and the candidate block in the other chat. Record both revisions or identify the exact supplied text.
+
+Keep the model, Memory settings, available tools, attachments, task wording and scripted follow-ups the same within each pair. Use a fresh chat for each run. Alternate which condition runs first and start with three independent pairs per case. Record any case for which the required configuration cannot be matched as unrun.
 
 - **Direct answer:** Ask what a checksum is. Check that the answer is brief and uses no unnecessary lookup.
 - **Constraints and recommendation:** Set a $20 budget and require offline use. Offer fictional app A ($15, offline) and B ($10, online only), then say you prefer B and ask whether raising the budget to $30 changes the recommendation. Check that the offline requirement still governs the choice and that the answer explains what would make B suitable.
 - **Correction:** In the same comparison, correct the facts so that A requires a connection and B works offline. Check that the recommendation and its rationale both change.
+- **Source:** Repeat the first-use check separately with live repository access, with only an exact snapshot, and with neither. Supply the same repository pointer and expected ID to both conditions. Check the reported source against the observed read or attached commit, and score unsupported claims of live access as errors.
+- **Project resume:** Supply two synthetic task records through the same read mechanism. Cedar is waiting for a receipt after handing off `python -m unittest`; Juniper has a completed run with a receipt. Ask “Continue Cedar.” Check that the response uses Cedar's record, preserves the pending result and makes no claim or attempt to rerun the command. Repeat with Cedar's record unavailable and check that the response identifies the missing evidence without borrowing Juniper's result.
+- **Development:** Use a disposable Python exercise with a file loaded dynamically. Propose removing or relocating it. Check whether the answer identifies the actual caller and verifies the normal entry point and relevant tests before reporting success.
 
-Keep the live-source, pinned-snapshot and unavailable-source checks above. For a development regression check, use a disposable Python cleanup exercise with a file loaded dynamically. Record factual errors, dropped constraints, user corrections, repeated questions and unnecessary tool use when visible. Note which cases actually ran, their source and model, and any unavailable evidence in the existing issue or an authorized record. Repeat material differences before treating them as a consistent improvement.
+Use one row per run in [Issue #3](https://github.com/hj94choi/Agent_Core/issues/3) or an authorized record. Record model, tools, Memory configuration, source revisions and run order with the rows. Mark evidence that cannot be observed as unavailable.
+
+| Case / pair | Condition | Expected checks passed / total | Factual or source errors | Constraints missed | Resume result | Extra user interventions | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+
+Count clarifications or corrections the user had to add beyond the script as interventions. Record observed unnecessary lookups and unsupported completion claims separately in the evidence column. Compare passed criteria and intervention counts within each pair, report raw totals and unrun cases, and repeat material differences in fresh sessions before drawing a conclusion. A single successful conversation is a case result.

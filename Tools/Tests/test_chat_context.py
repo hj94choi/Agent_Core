@@ -113,6 +113,9 @@ class ChatContextTests(unittest.TestCase):
         output, status = audit_python(self.root, baseline, candidate)
         self.assertEqual(status, 0)
         self.assertIn("Python files 2 -> 2", output)
+        self.assertIn("Python source-loss check", output)
+        self.assertIn('IDENTICAL_MOVE "app/old.py" -> "app/new.py"', output)
+        self.assertIn(self.git("rev-parse", f"{baseline}:app/old.py"), output)
 
     def test_audit_same_bytes_moved_to_text_still_counts_as_loss(self):
         self.write("working.pyw", "main()\n")
@@ -123,7 +126,8 @@ class ChatContextTests(unittest.TestCase):
         self.write("replacement.py", "main()\n")
         output, status = audit_python(self.root, baseline, self.commit())
         self.assertEqual(status, 1)
-        self.assertEqual(output.count("REMOVED"), 1)
+        self.assertIn('IDENTICAL_MOVE "second.py" -> "replacement.py"', output)
+        self.assertIn('REMOVED "working.pyw"', output)
 
     def test_edited_move_requires_explicit_exact_review(self):
         self.write("old.py", "from old_package import work\n" + "def process():\n    return work()\n" * 20)

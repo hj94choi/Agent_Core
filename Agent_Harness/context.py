@@ -5,6 +5,7 @@ import hashlib
 from http.client import HTTPException
 import json
 import re
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .git_source import SourceError, git, is_git_id, resolve_commit
@@ -14,6 +15,7 @@ SPECIFICATION = "Specification/SPECIFICATION.md"
 REPO_URL = "https://github.com/hj94choi/Agent_Core"
 SPECIFICATION_URL = f"{REPO_URL}/blob/main/{SPECIFICATION}"
 GITHUB_API = "https://api.github.com/repos/hj94choi/Agent_Core"
+GITHUB_REPOSITORY_ID = 1482368766
 MAX_RESPONSE_BYTES = 128_000
 GUIDE = "CHATGPT.md"
 INSTRUCTION_LIMIT = 1500
@@ -44,16 +46,44 @@ class RejectRedirects(HTTPRedirectHandler):
         raise SourceError("Unexpected redirect from the public GitHub source.")
 
 
+def github_http_error(error):
+    with error:
+        headers = error.headers or {}
+        if error.code == 429 or (error.code == 403 and (
+                headers.get("X-RateLimit-Remaining") == "0" or headers.get("Retry-After"))):
+            return SourceError(f"GitHub API rate limit reached (HTTP {error.code}).")
+        if error.code == 403:
+            # Secondary limits may be reported in the response body without a retry header.
+            try:
+                record = json.loads(error.read(4096))
+            except (OSError, ValueError, HTTPException):
+                record = None
+            message = record.get("message") if isinstance(record, dict) else None
+            if isinstance(message, str) and "rate limit" in message.casefold():
+                return SourceError("GitHub API rate limit reached (HTTP 403).")
+    return SourceError(f"GitHub API request failed (HTTP {error.code}).")
+
+
 def read_public_json(url):
     request = Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "Agent-Core-context"})
     try:
         with build_opener(RejectRedirects()).open(request, timeout=8) as response:
             data = response.read(MAX_RESPONSE_BYTES + 1)
-        if len(data) > MAX_RESPONSE_BYTES:
-            raise SourceError("The public GitHub response exceeded the size limit.")
+    except HTTPError as error:
+        raise github_http_error(error) from error
+    except HTTPException as error:
+        raise SourceError("GitHub returned an incomplete or invalid HTTP response.") from error
+    except OSError as error:
+        reason = error.reason if isinstance(error, URLError) else error
+        if isinstance(reason, TimeoutError):
+            raise SourceError("The public GitHub request timed out.") from error
+        raise SourceError("A network error prevented reading the public GitHub source.") from error
+    if len(data) > MAX_RESPONSE_BYTES:
+        raise SourceError("The public GitHub response exceeded the size limit.")
+    try:
         result = json.loads(data)
-    except (OSError, ValueError, HTTPException) as error:
-        raise SourceError("Could not read the public Agent Core source from GitHub.") from error
+    except ValueError as error:
+        raise SourceError("GitHub returned malformed JSON.") from error
     if not isinstance(result, dict):
         raise SourceError("GitHub returned an unexpected source record.")
     return result
@@ -82,6 +112,9 @@ def context_record(source, commit, blob, data):
 
 
 def github_context(fetch):
+    repository_id = fetch(GITHUB_API).get("id")
+    if type(repository_id) is not int or repository_id != GITHUB_REPOSITORY_ID:
+        raise SourceError(f"Could not verify the public GitHub repository ID ({GITHUB_REPOSITORY_ID}).")
     branch = fetch(f"{GITHUB_API}/git/ref/heads/main")
     target = branch.get("object")
     if (branch.get("ref") != "refs/heads/main" or not isinstance(target, dict)
@@ -99,6 +132,7 @@ def github_context(fetch):
     if len(data) != file.get("size"):
         raise SourceError("The specification size does not match the GitHub record.")
     result = context_record("GITHUB_MAIN", commit, file.get("sha"), data)
+    result["repository_id"] = repository_id
     result["url"] = f"{REPO_URL}/blob/{commit}/{SPECIFICATION}"
     return result
 

@@ -42,8 +42,11 @@ class GitBaselineTests(unittest.TestCase):
         self.base = self.git("rev-parse", "HEAD").strip()
 
     def git(self, *args, cwd=None):
-        return subprocess.run(["git", *args], cwd=cwd or self.root, check=True,
-                              capture_output=True, text=True).stdout
+        result = subprocess.run(["git", *args], cwd=cwd or self.root,
+                                capture_output=True, text=True, errors="replace")
+        if result.returncode:
+            self.fail(f"git {args[0]} exited with {result.returncode}\n{result.stderr.rstrip()}")
+        return result.stdout
 
     def commit(self, message):
         self.git("add", ".")
