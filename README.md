@@ -12,7 +12,7 @@ For ordinary questions, use the lightweight [ChatGPT Guidance](CHATGPT.md): answ
 
 No particular model, execution method, Python runtime, controller, paid service or extra project file is required for ordinary use. Written rules are not automatic enforcement. See [Quick Start](QUICKSTART.md) for adoption, including [optional private user context](QUICKSTART.md#optional-private-user-context). You can start with a single request; no separate user-context repository is required.
 
-For ordinary ChatGPT, see the [one-time setup and offline snapshot](CHATGPT.md). The optional tool exports an exact Git revision and [checks for Python source loss](CHATGPT.md#review-python-cleanup) between reviewed commits.
+**Start in ChatGPT — no Core installation required.** Copy the [ready-to-paste instructions](CHATGPT.md#one-time-setup) into Settings → Personalization → Custom Instructions and try the [first-use check](CHATGPT.md#first-use-check) in a new chat. See [what this changes in practice](CHATGPT.md#what-this-setup-can-change) and the optional [private user context](QUICKSTART.md#optional-private-user-context). The optional tool exports an exact Git revision and [checks for Python source loss](CHATGPT.md#review-python-cleanup) between reviewed commits.
 
 For callers that can run Python before a model request, [prepare the rules and source record](CHATGPT.md#prepare-context-in-an-executor).
 
