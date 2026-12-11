@@ -4,16 +4,20 @@ import base64
 import hashlib
 from http.client import IncompleteRead
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import sys
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import core
-from Agent_Harness.context import GITHUB_API, SPECIFICATION, github_context, prepare_context
+from Agent_Harness.context import (
+    GITHUB_API, GITHUB_REPOSITORY_ID, GUIDE, SPECIFICATION, github_context, prepare_context,
+    read_public_json,
+)
 from Agent_Harness.git_source import SourceError
 
 
@@ -25,6 +29,7 @@ class LiveContextTests(unittest.TestCase):
             f"blob {len(self.specification)}\0".encode("ascii") + self.specification
         ).hexdigest()
         self.urls = []
+        self.repository = {"id": GITHUB_REPOSITORY_ID}
         self.file = {
             "type": "file",
             "path": SPECIFICATION,
@@ -36,22 +41,43 @@ class LiveContextTests(unittest.TestCase):
 
     def fetch(self, url):
         self.urls.append(url)
+        if url == GITHUB_API:
+            return self.repository
         if url.endswith("/git/ref/heads/main"):
             return {"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.commit}}
         return self.file
 
+    def test_copyable_instructions_contain_the_expected_repository_id(self):
+        guide = (core.ROOT / GUIDE).read_text(encoding="utf-8")
+        instructions = guide.partition("```text\n")[2].partition("\n```")[0]
+        self.assertIn(f"repository ID {GITHUB_REPOSITORY_ID} ", instructions)
+
     def test_pinned_read_transports_the_rule_and_provenance(self):
         result = github_context(self.fetch)
         self.assertEqual(self.urls, [
+            GITHUB_API,
             f"{GITHUB_API}/git/ref/heads/main",
             f"{GITHUB_API}/contents/{SPECIFICATION}?ref={self.commit}",
         ])
         self.assertEqual(result["version"], "0.10.1")
         self.assertEqual(result["source"], "GITHUB_MAIN")
+        self.assertEqual(result["repository_id"], GITHUB_REPOSITORY_ID)
         self.assertEqual(result["commit"], self.commit)
         self.assertEqual(result["blob"], self.blob)
         self.assertEqual(result["text"].encode("utf-8"), self.specification)
         self.assertIn(f"/blob/{self.commit}/", result["url"])
+
+    def test_unverified_repository_never_reads_the_ref_or_file(self):
+        for metadata in ({}, {"id": 123}, {"id": str(GITHUB_REPOSITORY_ID)}):
+            with self.subTest(metadata=metadata), patch("Agent_Harness.context.build_opener") as opener:
+                response = opener.return_value.open.return_value.__enter__.return_value
+                response.read.return_value = json.dumps(metadata).encode()
+                with redirect_stdout(StringIO()) as output:
+                    self.assertEqual(core.main(["prepare", "--live"]), 2)
+                record = json.loads(output.getvalue())
+                self.assertEqual(record["status"], "UNVERIFIED")
+                self.assertIn("repository ID", record["reason"])
+                opener.return_value.open.assert_called_once()
 
     def test_tampered_bytes_do_not_get_ready_status(self):
         self.file["content"] = base64.b64encode(self.specification.replace(b"0.10.1", b"9.10.1")).decode()
@@ -64,7 +90,9 @@ class LiveContextTests(unittest.TestCase):
             response.read.side_effect = IncompleteRead(b"partial", 10)
             with redirect_stdout(StringIO()) as output:
                 self.assertEqual(core.main(["prepare", "--live"]), 2)
-            self.assertEqual(json.loads(output.getvalue())["status"], "UNVERIFIED")
+            record = json.loads(output.getvalue())
+            self.assertEqual(record["status"], "UNVERIFIED")
+            self.assertIn("incomplete", record["reason"])
             with patch("Agent_Harness.context.local_context", return_value={
                 "status": "READY", "source": "LOCAL_COMMIT", "commit": "b" * 40,
             }) as local:
@@ -77,9 +105,38 @@ class LiveContextTests(unittest.TestCase):
         with patch("Agent_Harness.context.local_context", return_value={
             "status": "READY", "source": "LOCAL_COMMIT", "commit": "b" * 40,
         }) as local:
-            self.file["sha"] = "0" * 40
+            self.repository["id"] = 123
             result = prepare_context(core.ROOT, True, "HEAD", fetch=self.fetch)
         local.assert_called_once_with(core.ROOT, "HEAD")
         self.assertEqual(result["source"], "LOCAL_COMMIT")
         self.assertEqual(result["commit"], "b" * 40)
-        self.assertIn("do not match", result["github_unavailable"])
+        self.assertIn("repository ID", result["github_unavailable"])
+        self.assertEqual(self.urls, [GITHUB_API])
+
+    def test_transport_diagnostics_distinguish_rate_limits_http_and_network(self):
+        cases = (
+            (HTTPError(GITHUB_API, 403, "", {"X-RateLimit-Remaining": "0"}, BytesIO()),
+             r"rate limit reached \(HTTP 403\)"),
+            (HTTPError(GITHUB_API, 403, "", {"Retry-After": "30"}, BytesIO()),
+             r"rate limit reached \(HTTP 403\)"),
+            (HTTPError(GITHUB_API, 403, "", {}, BytesIO(b'{"message":"Secondary rate limit"}')),
+             r"rate limit reached \(HTTP 403\)"),
+            (HTTPError(GITHUB_API, 429, "", {}, BytesIO()), r"rate limit reached \(HTTP 429\)"),
+            (HTTPError(GITHUB_API, 403, "", {}, BytesIO(b'{"message":"Forbidden"}')),
+             r"request failed \(HTTP 403\)"),
+            (HTTPError(GITHUB_API, 503, "", {}, BytesIO()), r"request failed \(HTTP 503\)"),
+            (URLError(TimeoutError()), "timed out"),
+            (URLError("test DNS failure"), "network error"),
+        )
+        for error, message in cases:
+            with self.subTest(message=message), patch("Agent_Harness.context.build_opener") as opener:
+                opener.return_value.open.side_effect = error
+                with self.assertRaisesRegex(SourceError, message):
+                    read_public_json(GITHUB_API)
+
+    def test_malformed_json_is_distinct_from_http_or_network_failure(self):
+        with patch("Agent_Harness.context.build_opener") as opener:
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.read.return_value = b'{"id":'
+            with self.assertRaisesRegex(SourceError, "malformed JSON"):
+                read_public_json(GITHUB_API)

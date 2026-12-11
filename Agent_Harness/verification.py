@@ -1,6 +1,6 @@
 """Deterministic source and regression checks for the Core CLI and CI."""
 
-from collections import Counter
+from collections import defaultdict, deque
 from difflib import SequenceMatcher
 import json
 import re
@@ -64,12 +64,13 @@ def audit_python(root, base_ref, ref, *, reviewed_moves=()):
     candidate = resolve_commit(root, ref)
     before = python_files(root, base)
     after = python_files(root, candidate)
-    added_objects = Counter(after[path][0] for path in after.keys() - before.keys())
     if reviewed_moves and (base_ref != base or ref != candidate):
         raise SourceError("Reviewed moves require exact baseline and candidate commit IDs.")
     reviewed = reviewed_renames(root, before, after, reviewed_moves)
-    for new, _ in reviewed.values():
-        added_objects[after[new][0]] -= 1
+    reviewed_destinations = {new for new, _ in reviewed.values()}
+    added_paths = defaultdict(deque)
+    for path in sorted(after.keys() - before.keys() - reviewed_destinations):
+        added_paths[after[path][0]].append(path)
     findings = []
     notes = []
     for path, (object_id, old_size) in sorted(before.items()):
@@ -77,15 +78,16 @@ def audit_python(root, base_ref, ref, *, reviewed_moves=()):
         if path not in after:
             if path in reviewed:
                 notes.append(reviewed[path][1])
-            elif added_objects[object_id]:
-                added_objects[object_id] -= 1
+            elif added_paths.get(object_id):
+                new = added_paths[object_id].popleft()
+                notes.append(f"IDENTICAL_MOVE {label} -> {json.dumps(new)} ({object_id})")
             else:
                 findings.append(f"REMOVED {label}")
         elif old_size >= 300 and after[path][1] * 2 < old_size:
             findings.append(f"SHRUNK {label} ({old_size} -> {after[path][1]} bytes)")
 
     status = "REVIEW" if findings else "PASS"
-    summary = f"{status} {base}..{candidate} | Python files {len(before)} -> {len(after)}"
+    summary = f"{status} {base}..{candidate} | Python files {len(before)} -> {len(after)} | Python source-loss check"
     return ("\n".join((summary, *notes, *findings)) + "\n", int(bool(findings)))
 
 
