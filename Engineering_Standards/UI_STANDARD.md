@@ -90,6 +90,8 @@ Use the dark tokens as the shared reference for applicable workspaces; approved 
 
 Use consistent names for equivalent actions, short predictive verbs, accessible focus and disabled-state reasons. Distinguish preview, execute, cancel and destructive actions. Preserve full paths through editing, copying, tooltips, resizing or appropriate scrolling. Support relevant keyboard and mouse operations, including selection, sorting, filtering, refresh and drag-and-drop.
 
+Distinguish default activation, keyboard focus, pointer hover/press, selected/checked state and actual feature visibility. An ordinary action or panel toggle must not appear selected merely because the window opens or pointer focus remains. Keep an intentional keyboard focus indicator and keyboard activation; do not suppress input accessibility. For show/hide controls use a stable label and anchor where practical, and bind checked/expanded appearance to the actual panel/window visibility, including failed opens, external close/hide and restoration.
+
 | Pattern | Appropriate use |
 | --- | --- |
 | Path input | Files or folders are primary inputs |
@@ -113,5 +115,7 @@ Store style resources within the owning package. Preserve technology-native reso
 ## Verification
 
 Compare before/after behavior on equivalent hosts: minimum/default/maximized window, high DPI, supported themes, long paths, empty/large lists, keyboard access, sorting/filtering, progress, cancellation, error and update/relaunch behavior. Repeat log opening/closing and state changes to verify base layout stability and retained log content. Check that background work does not block input or unexpectedly change data.
+
+For changed buttons and panel toggles verify initial/default focus, pointer click and leave, Tab/Shift+Tab, keyboard activation, deactivate/reactivate, repeated open/close, externally changed visibility, failure and supported themes; retain primary control geometry during log expansion. Reuse an accepted compatible reference implementation and affected regression evidence before introducing another solution.
 
 Follow [DEVELOPMENT.md](DEVELOPMENT.md) for risk-based verification and [BUILD.md](BUILD.md) for release gates. Document project-specific exceptions and mark unobserved real-host behavior UNVERIFIED. A static geometry check, screenshot or shared-standard reference does not establish runtime acceptance.
