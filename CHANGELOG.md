@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Optional Runtime reconciliation (pending acceptance)
+
+- Preserve the Runtime proposal's exact implementation and tests, including Actions-aware planning, evidence/context reuse, reviewed artifact delivery, Git checkout planning, interruption recovery and bound completion/effect settlement. Retain the separate project-scoped unfinished-task selection correction. No hosted dispatch, automatic chat interception or mandatory runtime dependency.
+- Reconcile the proposal with the current Agent Harness, Core CLI, Legacy Harness paths and integrated history. The reconciliation candidate is not operational acceptance, a release, or a waiver of original Windows, consumer and protected gates. Apply existing Core and relevant Runtime checks before promotion.
+
 ### Path and documentation migration
 
 - Normalize Core-owned directory names and the Specification validator/test filenames; update imports, commands, test discovery, workflow and current document links together. Retain historical source references at their exact commits. Document the current execution boundaries and maintenance entry point without introducing a new runtime.
