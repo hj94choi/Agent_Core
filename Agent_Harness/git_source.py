@@ -39,3 +39,24 @@ def resolve_commit(root, ref):
     if not is_git_id(commit):
         raise SourceError("Expected a full GitHub commit ID.")
     return commit
+
+
+def check_change_scope(root, base, candidate, allowed_paths):
+    """Compare exact committed paths; this does not prove behavior inside allowed files."""
+    if not is_git_id(base) or not is_git_id(candidate):
+        raise SourceError("Scope checks require exact baseline and candidate commit IDs.")
+    if resolve_commit(root, base) != base or resolve_commit(root, candidate) != candidate:
+        raise SourceError("Scope check could not establish the requested commits.")
+    if not isinstance(allowed_paths, (list, tuple)) or not allowed_paths:
+        raise SourceError("Scope checks require a nonempty list of exact allowed paths.")
+    for path in allowed_paths:
+        if (not isinstance(path, str) or "\\" in path or "\0" in path
+                or any(part in {"", ".", ".."} for part in path.split("/"))):
+            raise SourceError("Scope check requires literal repository-relative file paths.")
+    allowed = set(allowed_paths)
+    # Disable rename detection so deletion and destination are checked separately.
+    # Do not let repository diff configuration hide changed submodule pointers.
+    records = git(root, "diff-tree", "--no-commit-id", "-r", "--name-only", "-z",
+                  "--no-renames", "--ignore-submodules=none", "--no-relative", base, candidate, "--")
+    changed = tuple(sorted(filter(None, records.split("\0"))))
+    return changed, tuple(path for path in changed if path not in allowed)
