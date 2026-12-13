@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
-from Agent_Harness.git_source import SourceError, resolve_commit
+from Agent_Harness.git_source import SourceError, check_change_scope, resolve_commit
 from Agent_Harness.verification import audit_python, check_context, check_checkout_paths, verify_core
 
 
@@ -23,7 +23,11 @@ def main(argv=None, *, root=ROOT):
     parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
     parser.add_argument("--reviewed-move", nargs=2, action="append", default=[], metavar=("OLD", "NEW"),
                         help="Explicitly reviewed one-to-one edited Python move; requires exact commit IDs")
+    parser.add_argument("--allow-path", action="append", default=[], metavar="PATH",
+                        help="Check exact committed file scope in audit; repeat per allowed path")
     args = parser.parse_args(argv)
+    if args.allow_path and (args.mode != "audit" or not args.ref):
+        parser.error("--allow-path requires audit with explicit --base-ref and --ref")
     if args.reviewed_move and (args.mode not in {"audit", "verify"} or not args.ref):
         parser.error("--reviewed-move requires audit or verify with explicit --base-ref and --ref")
     if args.mode not in {"instructions", "snapshot"} and args.output:
@@ -47,6 +51,13 @@ def main(argv=None, *, root=ROOT):
         if args.mode == "verify":
             return verify_core(root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
         if args.mode == "audit":
+            if args.allow_path:
+                changed, outside = check_change_scope(args.repo or root, args.base_ref, ref, args.allow_path)
+                print(f"{'REVIEW' if outside else 'PASS'} {args.base_ref}..{ref} | committed path scope | {len(changed)} changed", flush=True)
+                for path in outside:
+                    print(f"OUTSIDE_SCOPE {json.dumps(path)}", flush=True)
+                if outside:
+                    return 1
             output, status = audit_python(args.repo or root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
             sys.stdout.buffer.write(output.encode("utf-8"))
             return status
