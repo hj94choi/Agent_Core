@@ -192,3 +192,81 @@ def verify_core(root, base_ref, ref, *, reviewed_moves=()):
     check_execution_inputs(root, commit)
     print(f"PASS Agent Core verification {baseline}..{commit}")
     return 0
+
+
+def verify_project_unittest(root, commit, selectors, expected_tests):
+    """Run explicitly selected finite unit tests, not GUI/build or release acceptance.
+
+    A clean exact checkout and an actual child receipt are required. This is not
+    a sandbox or a proof against a malicious test suite; use reviewed local tests.
+    """
+    import secrets
+    if (resolve_commit(root, commit) != commit or type(expected_tests) is not int
+            or expected_tests < 1 or not isinstance(selectors, (list, tuple))
+            or not selectors or len(selectors) > 128
+            or any(not isinstance(name, str) or not re.fullmatch(
+                r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", name) for name in selectors)):
+        raise SourceError("Unit verification requires an exact commit, named tests and positive expected count.")
+    require_checkout(root, commit)
+    check_checkout_paths(root, commit)
+    check_execution_inputs(root, commit)
+    token = secrets.token_hex(16)
+    runner = """import json, sys, unittest, pathlib
+receipt_stream = sys.stdout
+sys.stdout = sys.stderr
+token, expected, *selectors = sys.argv[1:]
+sys.path.insert(0, str(pathlib.Path.cwd()))
+suite = unittest.TestLoader().loadTestsFromNames(selectors)
+def cases(group):
+    for item in group:
+        if isinstance(item, unittest.TestSuite):
+            yield from cases(item)
+        else:
+            yield item
+planned = [case.id() for case in cases(suite)]
+if len(planned) != len(set(planned)):
+    print("Overlapping unittest selectors", file=sys.stderr)
+    raise SystemExit(2)
+observed = []
+class Result(unittest.TextTestResult):
+    def startTest(self, case):
+        observed.append(case.id())
+        super().startTest(case)
+
+result = unittest.TextTestRunner(stream=sys.stderr, verbosity=2, resultclass=Result).run(suite)
+if sorted(observed) != sorted(planned):
+    raise SystemExit(2)
+receipt = dict(test_ids=observed, token=token, tests=result.testsRun, failures=len(result.failures),
+               errors=len(result.errors), skips=len(result.skipped),
+               expected_failures=len(result.expectedFailures),
+               unexpected_successes=len(result.unexpectedSuccesses))
+print(json.dumps(receipt), file=receipt_stream, flush=True)
+raise SystemExit(0 if result.wasSuccessful() and result.testsRun == int(expected)
+                 and not result.skipped and not result.expectedFailures else 1)
+"""
+    child = subprocess.run([sys.executable, "-I", "-B", "-c", runner, token,
+                            str(expected_tests), *selectors], cwd=root,
+                           stdout=subprocess.PIPE, text=True, encoding="utf-8",
+                           errors="strict")
+    require_checkout(root, commit)
+    check_checkout_paths(root, commit)
+    check_execution_inputs(root, commit)
+    keys = {"tests", "failures", "errors", "skips", "expected_failures", "unexpected_successes"}
+    try:
+        receipt = json.loads(child.stdout)
+        if (not isinstance(receipt, dict) or set(receipt) != keys | {"token", "test_ids"}
+                or receipt["token"] != token
+                or not isinstance(receipt["test_ids"], list)
+                or any(not isinstance(x, str) or not x for x in receipt["test_ids"])
+                or len(set(receipt["test_ids"])) != len(receipt["test_ids"])
+                or len(receipt["test_ids"]) != receipt["tests"]
+                or any(type(receipt[k]) is not int or receipt[k] < 0 for k in keys)):
+            raise ValueError("Invalid child receipt")
+    except (ValueError, TypeError):
+        return {"status": "UNVERIFIED", "commit": commit, "exit": child.returncode,
+                "expected_tests": expected_tests, "reason": "No matching child test receipt"}, 2
+    passed = (child.returncode == 0 and receipt["tests"] == expected_tests
+              and not any(receipt[k] for k in keys - {"tests"}))
+    receipt.pop("token")
+    return {"status": "PASS" if passed else "FAIL", "commit": commit,
+            "exit": child.returncode, "expected_tests": expected_tests, **receipt}, int(not passed)

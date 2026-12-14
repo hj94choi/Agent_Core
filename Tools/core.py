@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
 from Agent_Harness.git_source import SourceError, check_change_scope, resolve_commit
-from Agent_Harness.verification import audit_python, check_context, check_checkout_paths, verify_core
+from Agent_Harness.verification import (audit_python, check_context, check_checkout_paths,
+                                        verify_core, verify_project_unittest)
 
 
 def main(argv=None, *, root=ROOT):
@@ -25,7 +26,14 @@ def main(argv=None, *, root=ROOT):
                         help="Explicitly reviewed one-to-one edited Python move; requires exact commit IDs")
     parser.add_argument("--allow-path", action="append", default=[], metavar="PATH",
                         help="Check exact committed file scope in audit; repeat per allowed path")
+    parser.add_argument("--unit-test", action="append", default=[], metavar="SELECTOR",
+                        help="Run reviewed finite unittest selectors after exact scope audit; repeat per selector")
+    parser.add_argument("--expected-tests", type=int, help="Exact required test count for --unit-test")
     args = parser.parse_args(argv)
+    if args.unit_test or args.expected_tests is not None:
+        if (args.mode != "audit" or not args.allow_path or not args.ref or not args.unit_test
+                or args.expected_tests is None or args.expected_tests < 1):
+            parser.error("--unit-test requires audit, exact refs, --allow-path and --expected-tests")
     if args.allow_path and (args.mode != "audit" or not args.ref):
         parser.error("--allow-path requires audit with explicit --base-ref and --ref")
     if args.reviewed_move and (args.mode not in {"audit", "verify"} or not args.ref):
@@ -60,6 +68,14 @@ def main(argv=None, *, root=ROOT):
                     return 1
             output, status = audit_python(args.repo or root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
             sys.stdout.buffer.write(output.encode("utf-8"))
+            sys.stdout.flush()
+            if not status and args.unit_test:
+                receipt, status = verify_project_unittest(args.repo or root, ref,
+                                                          args.unit_test, args.expected_tests)
+                receipt.update(base=args.base_ref, allowed_paths=args.allow_path,
+                               changed_paths=list(changed), selectors=args.unit_test,
+                               check="scoped_unittest", completion="NOT_RUN")
+                print(json.dumps(receipt), flush=True)
             return status
         if args.mode == "paths":
             commit = resolve_commit(root, ref)
