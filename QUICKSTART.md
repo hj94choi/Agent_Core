@@ -24,6 +24,20 @@ Acceptance: <existing checks or expected result>.
 Report the source used, actual results and remaining limitations.
 ```
 
+## Review a project change
+
+Keep one current task record in the project or its approved private store. Link the public rules and any required private instructions by reference. Before resuming, compare the recorded project, baseline and outstanding checks with the current source and task. Treat a completed step from an older revision as history. Reuse matching evidence and keep open checks visible.
+
+For reviewed Python projects, the existing audit can check committed paths, run the source audit and then execute selected unit tests. Use the exact base and candidate commit IDs, approved paths and required test selection from the task. Repeat each path and test flag as needed.
+
+```text
+python -B Tools/core.py audit --repo PROJECT --base-ref BASE_SHA --ref CANDIDATE_SHA --allow-path module.py --unit-test tests.test_module --expected-tests 3
+```
+
+Use a clean candidate checkout and an eligible interpreter. The child runs in Python isolated mode with the project root added explicitly. Only run trusted, finite tests. Imports and tests can have side effects. This command provides no sandbox.
+
+A path outside scope stops the test run. Require a successful exit and the final JSON test receipt for the reviewed base, candidate, paths, selectors and distinct test IDs. A scope-only PASS cannot close a test requirement. Missing evidence, skipped tests, duplicate selections, source drift and unexpected counts prevent a verified result. Preserve the project's other acceptance checks, including actual UI or build checks when required. The receipt leaves completion at `NOT_RUN`.
+
 ## Verify Agent Core changes
 
 Run the verification command locally by default. Hosted CI is optional, not a prerequisite for opening or merging a PR.
