@@ -10,8 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
 from Agent_Harness.git_source import SourceError, check_change_scope, resolve_commit
-from Agent_Harness.verification import (audit_python, check_context, check_checkout_paths,
-                                        verify_core, verify_project_unittest)
+from Agent_Harness.verification import (audit_python, baseline_outcomes, check_context, check_checkout_paths,
+                                        compare_outcomes, verify_core, verify_project_unittest)
 
 
 def main(argv=None, *, root=ROOT):
@@ -29,11 +29,15 @@ def main(argv=None, *, root=ROOT):
     parser.add_argument("--unit-test", action="append", default=[], metavar="SELECTOR",
                         help="Run reviewed finite unittest selectors after exact scope audit; repeat per selector")
     parser.add_argument("--expected-tests", type=int, help="Exact required test count for --unit-test")
+    parser.add_argument("--require-test", action="append", default=[], metavar="ID",
+                        help="Require this exact test ID in the selected suite. Repeat for each required case.")
+    parser.add_argument("--baseline-receipt", type=Path, metavar="JSON",
+                        help="Keep the reviewed baseline test IDs and compare their outcomes.")
     args = parser.parse_args(argv)
-    if args.unit_test or args.expected_tests is not None:
+    if args.unit_test or args.expected_tests is not None or args.require_test or args.baseline_receipt:
         if (args.mode != "audit" or not args.allow_path or not args.ref or not args.unit_test
                 or args.expected_tests is None or args.expected_tests < 1):
-            parser.error("--unit-test requires audit, exact refs, --allow-path and --expected-tests")
+            parser.error("Project tests require audit, exact refs, --allow-path, --unit-test and --expected-tests")
     if args.allow_path and (args.mode != "audit" or not args.ref):
         parser.error("--allow-path requires audit with explicit --base-ref and --ref")
     if args.reviewed_move and (args.mode not in {"audit", "verify"} or not args.ref):
@@ -70,8 +74,16 @@ def main(argv=None, *, root=ROOT):
             sys.stdout.buffer.write(output.encode("utf-8"))
             sys.stdout.flush()
             if not status and args.unit_test:
-                receipt, status = verify_project_unittest(args.repo or root, ref,
-                                                          args.unit_test, args.expected_tests)
+                required = list(args.require_test)
+                if args.baseline_receipt:
+                    before, digest = baseline_outcomes(args.baseline_receipt, args.base_ref)
+                    required.extend(name for name in before if name not in args.require_test)
+                receipt, status = verify_project_unittest(
+                    args.repo or root, ref, args.unit_test, args.expected_tests,
+                    required_tests=required)
+                if args.baseline_receipt:
+                    receipt.update(baseline_receipt_sha256=digest,
+                                   comparison=compare_outcomes(before, receipt))
                 receipt.update(base=args.base_ref, allowed_paths=args.allow_path,
                                changed_paths=list(changed), selectors=args.unit_test,
                                check="scoped_unittest", completion="NOT_RUN")

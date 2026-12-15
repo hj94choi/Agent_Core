@@ -2,15 +2,19 @@
 
 from collections import defaultdict, deque
 from difflib import SequenceMatcher
+import hashlib
 import json
 import re
+import secrets
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 from .context import INSTRUCTION_LIMIT, SPECIFICATION, read_context
 from .git_source import SourceError, git, git_bytes, resolve_commit
+from .unittest_runner import cases, run_suite
 
 
 VALIDATOR = "Specification/Tools/validate_specification.py"
@@ -132,9 +136,10 @@ def check_checkout_paths(root, commit):
     return f"PASS checkout path spelling {commit} | {sum(bool(p) for p in entries)} tracked paths"
 
 
-def check_execution_inputs(root, commit):
+def check_execution_inputs(root, commit, *, sources=None):
     """Compare tracked executable inputs, allowing only normal CRLF checkout conversion."""
-    inputs = {path: blob for path, (blob, _) in python_files(root, commit).items()}
+    sources = python_files(root, commit) if sources is None else sources
+    inputs = {path: blob for path, (blob, _) in sources.items()}
     for record in git(root, "ls-tree", "-rz", commit, "--", SPECIFICATION,
                       "Specification/RETIRED_IDS.txt").split("\0"):
         if record:
@@ -165,8 +170,8 @@ def run_checks(root, baseline):
     for directory in ("Specification/Tests", "Tools/Tests"):
         print(f"Running {directory}", flush=True)
         tests = unittest.TestLoader().discover(str(root / directory))
-        results = unittest.TextTestRunner().run(tests)
-        if results.testsRun == 0 or results.skipped or not results.wasSuccessful():
+        _, code = run_suite(tests, [test.id() for test in cases(tests)])
+        if code:
             print(f"FAIL mandatory tests in {directory}", file=sys.stderr)
             success = False
     return success
@@ -194,79 +199,152 @@ def verify_core(root, base_ref, ref, *, reviewed_moves=()):
     return 0
 
 
-def verify_project_unittest(root, commit, selectors, expected_tests):
-    """Run explicitly selected finite unit tests, not GUI/build or release acceptance.
+def _unique_fields(pairs):
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError("Duplicate receipt field")
+    return record
 
-    A clean exact checkout and an actual child receipt are required. This is not
-    a sandbox or a proof against a malicious test suite; use reviewed local tests.
-    """
-    import secrets
-    if (resolve_commit(root, commit) != commit or type(expected_tests) is not int
-            or expected_tests < 1 or not isinstance(selectors, (list, tuple))
-            or not selectors or len(selectors) > 128
-            or any(not isinstance(name, str) or not re.fullmatch(
-                r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", name) for name in selectors)):
-        raise SourceError("Unit verification requires an exact commit, named tests and positive expected count.")
-    require_checkout(root, commit)
-    check_checkout_paths(root, commit)
-    check_execution_inputs(root, commit)
-    token = secrets.token_hex(16)
-    runner = """import json, sys, unittest, pathlib
-receipt_stream = sys.stdout
-sys.stdout = sys.stderr
-token, expected, *selectors = sys.argv[1:]
-sys.path.insert(0, str(pathlib.Path.cwd()))
-suite = unittest.TestLoader().loadTestsFromNames(selectors)
-def cases(group):
-    for item in group:
-        if isinstance(item, unittest.TestSuite):
-            yield from cases(item)
-        else:
-            yield item
-planned = [case.id() for case in cases(suite)]
-if len(planned) != len(set(planned)):
-    print("Overlapping unittest selectors", file=sys.stderr)
-    raise SystemExit(2)
-observed = []
-class Result(unittest.TextTestResult):
-    def startTest(self, case):
-        observed.append(case.id())
-        super().startTest(case)
 
-result = unittest.TextTestRunner(stream=sys.stderr, verbosity=2, resultclass=Result).run(suite)
-if sorted(observed) != sorted(planned):
-    raise SystemExit(2)
-receipt = dict(test_ids=observed, token=token, tests=result.testsRun, failures=len(result.failures),
-               errors=len(result.errors), skips=len(result.skipped),
-               expected_failures=len(result.expectedFailures),
-               unexpected_successes=len(result.unexpectedSuccesses))
-print(json.dumps(receipt), file=receipt_stream, flush=True)
-raise SystemExit(0 if result.wasSuccessful() and result.testsRun == int(expected)
-                 and not result.skipped and not result.expectedFailures else 1)
-"""
-    child = subprocess.run([sys.executable, "-I", "-B", "-c", runner, token,
-                            str(expected_tests), *selectors], cwd=root,
-                           stdout=subprocess.PIPE, text=True, encoding="utf-8",
-                           errors="strict")
-    require_checkout(root, commit)
-    check_checkout_paths(root, commit)
-    check_execution_inputs(root, commit)
-    keys = {"tests", "failures", "errors", "skips", "expected_failures", "unexpected_successes"}
+_COUNTERS = {"FAIL": "failures", "ERROR": "errors", "SKIP": "skips",
+             "EXPECTED_FAILURE": "expected_failures", "UNEXPECTED_SUCCESS": "unexpected_successes"}
+
+
+def _names(values):
+    return (isinstance(values, (list, tuple)) and all(
+        isinstance(name, str) and re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", name)
+        for name in values))
+
+
+def _valid_report(report, expected, required):
+    ids, outcomes = report.get("test_ids"), report.get("outcomes")
+    if (not isinstance(ids, list) or not _names(ids) or len(set(ids)) != len(ids)
+            or not isinstance(outcomes, dict) or len(outcomes) != expected
+            or not _names(list(outcomes)) or not set(required).issubset(outcomes)
+            or report.get("stage") not in ("tests", "fixture")
+            or type(report.get("tests")) is not int or len(ids) != report["tests"]
+            or {name for name, value in outcomes.items() if value != "NOT_RUN"} != set(ids)):
+        return False
+    values = list(outcomes.values())
+    if not all(isinstance(v, str) and (v in _COUNTERS or v in ("PASS", "NOT_RUN", "UNVERIFIED"))
+               for v in values):
+        return False
+    # Multiple failing subtests can contribute to the same test ID.
+    for label, key in _COUNTERS.items():
+        if type(report.get(key)) is not int or report[key] < values.count(label):
+            return False
+    return True
+
+
+def baseline_outcomes(path, base):
+    """Read one reviewed audit receipt. It may add obligations, never satisfy them."""
+    with path.open("rb") as source:
+        data = source.read(1_048_577)
+    if len(data) > 1_048_576:
+        raise SourceError("Baseline receipt exceeds 1 MiB.")
     try:
-        receipt = json.loads(child.stdout)
-        if (not isinstance(receipt, dict) or set(receipt) != keys | {"token", "test_ids"}
-                or receipt["token"] != token
-                or not isinstance(receipt["test_ids"], list)
-                or any(not isinstance(x, str) or not x for x in receipt["test_ids"])
-                or len(set(receipt["test_ids"])) != len(receipt["test_ids"])
-                or len(receipt["test_ids"]) != receipt["tests"]
-                or any(type(receipt[k]) is not int or receipt[k] < 0 for k in keys)):
-            raise ValueError("Invalid child receipt")
-    except (ValueError, TypeError):
-        return {"status": "UNVERIFIED", "commit": commit, "exit": child.returncode,
-                "expected_tests": expected_tests, "reason": "No matching child test receipt"}, 2
-    passed = (child.returncode == 0 and receipt["tests"] == expected_tests
-              and not any(receipt[k] for k in keys - {"tests"}))
-    receipt.pop("token")
-    return {"status": "PASS" if passed else "FAIL", "commit": commit,
-            "exit": child.returncode, "expected_tests": expected_tests, **receipt}, int(not passed)
+        prior = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
+    except (ValueError, RecursionError) as error:
+        raise SourceError("Expected one baseline JSON receipt.") from error
+    if (not isinstance(prior, dict) or prior.get("check") != "scoped_unittest"
+            or prior.get("commit") != base or prior.get("completion") != "NOT_RUN"
+            or prior.get("stage") != "tests" or prior.get("status") not in ("PASS", "FAIL")
+            or type(prior.get("exit")) is not int or type(prior.get("expected_tests")) is not int):
+        raise SourceError("Expected a scoped test receipt for the reviewed baseline.")
+    outcomes = prior.get("outcomes")
+    required = prior.get("required_tests")
+    if (not _names(required) or len(set(required)) != len(required)
+            or not outcomes or not _valid_report(prior, prior["expected_tests"], required)
+            or any(v in ("UNVERIFIED", "NOT_RUN") for v in outcomes.values())):
+        raise SourceError("Baseline test inventory is incomplete.")
+    passed = all(value == "PASS" for value in outcomes.values())
+    if (passed == any(prior[k] for k in _COUNTERS.values())
+            or (prior["status"], prior["exit"]) != (("PASS", 0) if passed else ("FAIL", 1))):
+        raise SourceError("Baseline outcomes disagree with the reported result.")
+    return outcomes, hashlib.sha256(data).hexdigest()
+
+
+def compare_outcomes(before, receipt):
+    """Report lost coverage separately from observed changes in test results."""
+    if "outcomes" not in receipt or receipt["status"] == "UNVERIFIED":
+        return {"missing": receipt["missing"]} if receipt.get("missing") else {}
+    after = receipt["outcomes"]
+    return {
+        "added": sorted(after.keys() - before.keys()),
+        "regressed": sorted(k for k, v in before.items()
+                            if v == "PASS" and after[k] in ("FAIL", "ERROR")),
+        "recovered": sorted(k for k, v in before.items()
+                            if v in ("FAIL", "ERROR") and after[k] == "PASS"),
+        "still_failing": sorted(k for k, v in before.items()
+                                if v in ("FAIL", "ERROR") and after[k] in ("FAIL", "ERROR")),
+        "unconfirmed": sorted(k for k, v in after.items() if v not in ("PASS", "FAIL", "ERROR")),
+    }
+
+
+def project_receipt(child, request, commit):
+    """Check the isolated runner's output against the independent request."""
+    expected = request["expected"]
+    required = request["required"]
+    summary = dict(commit=commit, exit=child.returncode, expected_tests=expected,
+                   required_tests=list(required))
+
+    def invalid():
+        return dict(summary, status="UNVERIFIED", reason="No matching child test receipt"), 2
+
+    try:
+        receipt = json.loads(child.stdout, object_pairs_hook=_unique_fields)
+    except (ValueError, RecursionError):
+        return invalid()
+    if not isinstance(receipt, dict) or receipt.pop("token", None) != request["token"]:
+        return invalid()
+    code = child.returncode
+    if "reason" in receipt:
+        if (set(receipt) == {"reason"} and code == 2
+                and receipt["reason"] in ("discovery", "overlap", "untracked_test", "inconsistent_events")):
+            if receipt["reason"] == "inconsistent_events":
+                return dict(summary, **receipt, status="UNVERIFIED", stage="tests"), 2
+            return dict(summary, **receipt, status="UNVERIFIED", tests=0, stage="selection"), 2
+        if set(receipt) != {"reason", "missing", "discovered"} or code != 1:
+            return invalid()
+        missing, count = receipt["missing"], receipt["discovered"]
+        if (type(count) is not int or count < 0 or not isinstance(missing, list)
+                or any(name not in required for name in missing)
+                or receipt["reason"] != ("missing_required" if missing else "count")
+                or not missing and count == expected):
+            return invalid()
+        return dict(summary, **receipt, status="FAIL", tests=0, stage="selection"), 1
+
+    if (set(receipt) != set(_COUNTERS.values()) | {"tests", "test_ids", "outcomes", "stage"}
+            or not _valid_report(receipt, expected, required)):
+        return invalid()
+    problems = any(receipt[k] for k in _COUNTERS.values())
+    if code == 1 and problems:
+        return dict(summary, **receipt, status="FAIL"), 1
+    if (code != 0 or problems or receipt["stage"] != "tests" or receipt["tests"] != expected
+            or any(value != "PASS" for value in receipt["outcomes"].values())):
+        return dict(summary, **receipt, status="UNVERIFIED", reason="incomplete_outcomes"), 2
+    return dict(summary, **receipt, status="PASS"), 0
+
+
+def verify_project_unittest(root, commit, selectors, expected_tests, *, required_tests=()):
+    """Run reviewed, finite project tests. Imports execute code before selection."""
+    if (resolve_commit(root, commit) != commit or type(expected_tests) is not int
+            or expected_tests < 1 or not selectors or not _names(selectors) or len(selectors) > 128
+            or not _names(required_tests) or len(set(required_tests)) != len(required_tests)):
+        raise SourceError("Unit verification requires an exact commit, valid test IDs and a positive count.")
+    require_checkout(root, commit)
+    check_checkout_paths(root, commit)
+    sources = python_files(root, commit)
+    check_execution_inputs(root, commit, sources=sources)
+    request = dict(token=secrets.token_hex(16), selectors=selectors, expected=expected_tests,
+                   required=required_tests, sources=list(sources))
+    runner = Path(__file__).resolve().with_name("unittest_runner.py")
+    # -B suppresses writes but can still load stale ignored bytecode.
+    with TemporaryDirectory() as cache:
+        child = subprocess.run(
+            [sys.executable, "-I", "-B", "-X", f"pycache_prefix={cache}", str(runner)],
+            cwd=root, input=json.dumps(request).encode("ascii"), stdout=subprocess.PIPE)
+    require_checkout(root, commit)
+    check_checkout_paths(root, commit)
+    check_execution_inputs(root, commit)
+    return project_receipt(child, request, commit)
