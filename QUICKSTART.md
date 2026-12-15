@@ -34,9 +34,17 @@ For reviewed Python projects, the existing audit can check committed paths, run 
 python -B Tools/core.py audit --repo PROJECT --base-ref BASE_SHA --ref CANDIDATE_SHA --allow-path module.py --unit-test tests.test_module --expected-tests 3
 ```
 
-Use a clean candidate checkout and an eligible interpreter. The child runs in Python isolated mode with the project root added explicitly. Only run trusted, finite tests. Imports and tests can have side effects. This command provides no sandbox.
+Use a clean candidate checkout and an eligible interpreter. The [test runner](Agent_Harness/unittest_runner.py) uses Python isolated mode, a fresh bytecode cache path and the explicit project root. Use trusted, finite tests only. Module imports and discovery can have side effects before the test bodies run. This command provides no sandbox.
 
-A path outside scope stops the test run. Require a successful exit and the final JSON test receipt for the reviewed base, candidate, paths, selectors and distinct test IDs. A scope-only PASS cannot close a test requirement. Missing evidence, skipped tests, duplicate selections, source drift and unexpected counts prevent a verified result. Preserve the project's other acceptance checks, including actual UI or build checks when required. The receipt leaves completion at `NOT_RUN`.
+A path outside scope stops the test run. Require a successful exit and the final JSON test receipt for the reviewed base, candidate, paths, selectors and distinct test IDs. The runner checks that the test class and underlying method come from tracked Python files. Generated or external tests whose source cannot be established need the project's own verification route. Each selected test must start, report success and finish. Skips, expected failures, duplicate selections, missing outcomes, source drift and unexpected counts prevent a verified result. The JSON records individual outcomes and distinguishes selection, fixture and test failures. Detailed diagnostics remain on stderr.
+
+### Keep required checks across revisions
+
+Select critical test IDs from the reviewed task or project requirements before running the candidate. A count alone can miss a replaced test. Add `--require-test tests.test_module.Layout.test_restore` for each required ID. Include those tests in the selectors. Missing IDs or a count mismatch stop the run before any test body executes.
+
+For a comparison, save the final JSON object from a previous scoped run outside the checkout. Supply it as `--baseline-receipt FILE` when its candidate commit is the new `--base-ref`. Use a reviewed, complete receipt from the same project and comparable environment, in UTF-8 up to 1 MiB. Receipts without per-test outcomes cannot establish this comparison. Each previous ID becomes required alongside the explicit IDs. Run any added tests by adjusting the selectors and expected count.
+
+The new receipt identifies the previous file by SHA-256 and reports added, regressed, recovered, still failing and unconfirmed tests. Review changes to the assertions as well. A name match cannot establish equivalent behavior. The comparison cannot authenticate historical files or substitute for current execution. Preserve other acceptance checks, including native UI and build verification. The receipt leaves completion at `NOT_RUN`.
 
 ## Verify Agent Core changes
 
