@@ -4,6 +4,7 @@ import json
 import math
 import re
 from collections import Counter
+from copy import deepcopy
 from operator import gt, lt
 from statistics import median
 
@@ -57,9 +58,14 @@ def _samples(values):
 def _validate(brief, watch, learning):
     keys = {"project", "goal", "base", "scope", "mode", "checks", "metrics"}
     _require(isinstance(brief, dict), "Missing brief")
+    if brief.get("mode") == "adaptive":
+        keys.add("specialists")
+        roles = brief.get("specialists")
+        _require(isinstance(roles, list) and all(r in ROLE_NAMES for r in roles)
+                 and len(roles) == len(set(roles)), "Expected distinct authorized specialist roles")
     _fields(brief, keys if brief.get("metrics") else keys | {"no_metrics"})
     _require(_source(brief["base"]) and _text(brief["project"]) and _text(brief["goal"])
-             and brief["mode"] in ("team", "single"), "Invalid task identity or mode")
+             and brief["mode"] in ("team", "single", "adaptive"), "Invalid task identity or mode")
     scope = brief["scope"]
     _require(isinstance(scope, list) and scope and all(map(_text, scope))
              and len(set(scope)) == len(scope) and all(
@@ -219,30 +225,49 @@ def orchestrate(request):
     contracts = _validate(brief, watch, learning)
     _require(isinstance(replies, dict), "Expected replies by task ID")
     team = brief["mode"] == "team"
+    adaptive = brief["mode"] == "adaptive"
     actors, used, history = {}, set(), []
     focus = set(watch["contracts"]) if watch else set()
     focus.update(k for k, spec in brief["checks"].items() if spec["preserve"])
     state = dict(mode=brief["mode"], history=history, completion="NOT_RUN", provenance="UNVERIFIED")
     chain = _digest(["goal-v1", brief, watch])
+    repeated = {}
     if learning:
         memory, repeated = _feedback(request["learning"], brief, contracts, watch)
         chain = _digest([chain, request["learning"]])
 
-    def batch(stage, assignments):
+    def batch(stage, assignments, specialist=None):
         nonlocal chain
         answers, missing = {}, []
         for role, context in assignments.items():
+            worker = "specialist" if role == specialist else "primary"
+            slot = worker if adaptive else role
             task = _digest([chain, stage, role, context])
             if task not in replies:
-                missing.append(dict(id=task, role=role, context=context))
+                item = dict(id=task, role=role, context=context)
+                if adaptive:
+                    item["worker"] = worker
+                missing.append(item)
                 continue
             used.add(task)
             answer = replies[task]
             _require(isinstance(answer, dict) and _text(answer.get("actor")), "Missing actor")
             actor = answer["actor"]
-            _require(actors.setdefault(role, actor) == actor, "Changed actor")
-            answers[role] = {k: v for k, v in answer.items() if k != "actor"}
-        _require(not actors or len(set(actors.values())) == (len(actors) if team else 1),
+            _require(actors.setdefault(slot, actor) == actor, "Changed actor")
+            row = {k: v for k, v in answer.items() if k != "actor"}
+            # Validate partial multi-role batches before they enter a durable checkpoint.
+            if stage == "propose":
+                _fields(row, ("proposal", "risk"))
+                _require(all(map(_text, row.values())), "Expected a proposal and risk")
+            elif stage == "challenge":
+                _fields(row, ("verdict", "reason"))
+                _require(row["verdict"] in ("agree", "amend", "block") and _text(row["reason"]),
+                         "Invalid review")
+            elif stage == "diagnose":
+                _fields(row, ("cause", "fix"))
+                _require(all(map(_text, row.values())), "Diagnose before revising")
+            answers[role] = row
+        _require(not actors or len(set(actors.values())) == (len(actors) if team or adaptive else 1),
                  "Actor identities disagree with requested mode")
         if missing:
             state.update(status="NEEDS_INPUT", stage=stage, tasks=missing)
@@ -279,16 +304,9 @@ def orchestrate(request):
     proposals = batch("propose", assignments)
     if proposals is None:
         return finish()
-    for answer in proposals.values():
-        _fields(answer, ("proposal", "risk"))
-        _require(all(map(_text, answer.values())), "Expected a proposal and risk")
     reviews = batch("challenge", {PEER[r]: dict(target=r, proposal=proposals[r]) for r in ROLE_NAMES})
     if reviews is None:
         return finish()
-    for review in reviews.values():
-        _fields(review, ("verdict", "reason"))
-        _require(review["verdict"] in ("agree", "amend", "block") and _text(review["reason"]),
-                 "Invalid review")
     blockers = [r for r, v in reviews.items() if v["verdict"] == "block"]
     if blockers:
         state.update(status="HOLD", blockers=blockers)
@@ -332,24 +350,117 @@ def orchestrate(request):
         if attempt:
             return finish("HOLD")
         affected = sorted(set(map(owner, result["failed"])))
-        advice = batch("diagnose", {r: result for r in affected})
+        assignments = {r: result for r in affected}
+        specialist = None
+        if adaptive:
+            # A historical warning alone must never create a new worker.
+            specialist = next((owner(k) for k, signal in repeated.items()
+                               if signal["signal"] == "repaired" and k in result["failed"]
+                               and owner(k) in brief["specialists"]), None)
+            if specialist:
+                keys = [k for k in result["failed"] if owner(k) == specialist]
+                assignments[specialist] = dict(
+                    candidate=candidate, failed=keys,
+                    checks={k: brief["checks"][k] for k in keys if k in brief["checks"]},
+                    metrics={k: result["metrics"][k] for k in keys if k in result["metrics"]})
+        advice = batch("diagnose", assignments, specialist)
         if advice is None:
             return finish()
-        for answer in advice.values():
-            _fields(answer, ("cause", "fix"))
-            _require(all(map(_text, answer.values())), "Diagnose before revising")
         context = dict(previous=change, observations=result, advice=advice)
 
 
-def drive(request, dispatch):
-    """Run host-supplied batches. Preserve replies in request and pause on partial input."""
+def _next_tasks(result):
+    tasks = result["tasks"]
+    if result["mode"] == "adaptive":
+        return [t for t in tasks if t["worker"] == "primary"] or tasks
+    return tasks
+
+
+def drive(request, dispatch, *, max_calls=None):
+    """Dispatch complete batches within this invocation's optional host call limit."""
+    _require(max_calls is None or type(max_calls) is int and max_calls >= 0,
+             "Expected a nonnegative integer call budget")
+    calls = 0
+
+    def report(result):
+        if max_calls is not None:
+            result["calls_used"] = calls
+        return result
+
     while True:
         result = orchestrate(request)
         if result["status"] != "NEEDS_INPUT":
-            return result
-        pending = {t["id"] for t in result["tasks"]}
-        answers = dispatch(result["stage"], result["tasks"])
+            return report(result)
+        if calls == max_calls:
+            result["pause"] = "CALL_LIMIT"
+            return report(result)
+        tasks = _next_tasks(result)
+        pending = {t["id"] for t in tasks}
+        calls += 1
+        answers = dispatch(result["stage"], tasks)
         _require(isinstance(answers, dict) and answers.keys() <= pending, "Unexpected task response")
         request.setdefault("replies", {}).update(answers)
         if answers.keys() != pending:
-            return orchestrate(request)
+            return report(orchestrate(request))
+
+
+def drive_saved(initial, dispatch, *, read, save, start_calls=None, resolution=None):
+    """Run against a trusted per-task store with atomic compare-and-swap and readback."""
+    _require(isinstance(initial, dict) and "replies" not in initial, "Supply the original input without replies")
+    initial = deepcopy(initial)
+    state = deepcopy(read())
+    if state is None:
+        _require(start_calls is not None, "Missing checkpoint on resume")
+        state = dict(source=_digest(initial), limit=start_calls, used=0, replies={}, pending=None)
+    else:
+        _require(start_calls is None, "Cannot reset an existing task")
+    _fields(state, ("source", "limit", "used", "replies", "pending"))
+    _require(state["source"] == _digest(initial) and type(state["limit"]) is int
+             and type(state["used"]) is int and 0 <= state["used"] <= state["limit"]
+             and isinstance(state["replies"], dict), "Invalid checkpoint or changed request")
+    _require(resolution is None or state["pending"] is not None, "No pending effect to resolve")
+
+    def persist(old, new):
+        _require(save(deepcopy(old), deepcopy(new)) is True and _digest(read()) == _digest(new),
+                 "Checkpoint conflict or readback mismatch. Reconcile before continuing.")
+
+    if start_calls is not None:
+        orchestrate(initial)
+        persist(None, state)
+    partial = False
+    while True:
+        request = dict(initial, replies=state["replies"])
+        result = orchestrate(request)
+        result.update(calls_used=state["used"], calls_left=state["limit"] - state["used"])
+        if result["status"] != "NEEDS_INPUT" or partial:
+            _require(state["pending"] is None, "Unexpected pending effect")
+            return result
+        tasks = _next_tasks(result)
+        ids = [t["id"] for t in tasks]
+        pending = state["pending"]
+        if pending is not None:
+            _require(pending == ids and state["used"] > 0, "Pending batch changed")
+            ticket = _digest(state)
+            if resolution is None:
+                # Do not return runnable tasks until the host reconciles the uncertain effect.
+                return dict(status="HOLD", pause="RECONCILE", ticket=ticket, pending=ids,
+                            stage=result["stage"], calls_used=state["used"], calls_left=result["calls_left"],
+                            completion="NOT_RUN", provenance="UNVERIFIED")
+            _fields(resolution, ("ticket", "answers"))
+            _require(ticket == resolution["ticket"], "Stale resolution")
+            answers = resolution["answers"]
+            resolution = None
+        else:
+            if result["calls_left"] == 0:
+                result["pause"] = "CALL_LIMIT"
+                return result
+            reserved = dict(state, used=state["used"] + 1, pending=ids)
+            persist(state, reserved)
+            state = reserved
+            answers = dispatch(result["stage"], deepcopy(tasks))
+        _require(isinstance(answers, dict) and answers.keys() <= set(ids), "Unexpected task response")
+        settled = dict(state, pending=None, replies={**state["replies"], **deepcopy(answers)})
+        orchestrate(dict(initial, replies=settled["replies"]))
+        persist(state, settled)
+        state = settled
+        partial = len(answers) < len(ids)
