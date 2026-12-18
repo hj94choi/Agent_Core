@@ -236,6 +236,55 @@ def _valid_report(report, expected, required):
     return True
 
 
+ROLE_NAMES = ("function", "future", "performance", "design")
+
+
+def read_role_review(path, digest, base, commit, changed, required):
+    """Bind an independently pinned review to the audited change before test imports."""
+    if not path.is_file():
+        raise SourceError("Expected a regular role review file.")
+    with path.open("rb") as source:
+        data = source.read(1_048_577)
+    if len(data) > 1_048_576 or hashlib.sha256(data).hexdigest() != digest:
+        raise SourceError("Role review exceeds 1 MiB or differs from the pinned SHA-256.")
+    try:
+        plan = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
+    except (ValueError, RecursionError) as error:
+        raise SourceError("Expected one role review JSON object.") from error
+    if (not isinstance(plan, dict) or set(plan) != {"base", "commit", "changed_paths", "goal", "findings"}
+            or plan["base"] != base or plan["commit"] != commit or not changed
+            or plan["changed_paths"] != list(changed)
+            or not isinstance(plan["goal"], str) or not plan["goal"].strip()
+            or not isinstance(plan["findings"], list)):
+        raise SourceError("Expected a role review for the exact goal, commits and changed paths.")
+
+    fields = {"id", "role", "reviewed_by", "mandatory", "conflict_open", "decision", "rationale", "proof"}
+    available = set(required)
+    seen, used, findings = set(), set(), []
+    for index, row in enumerate(plan["findings"], 1):
+        if (not isinstance(row, dict) or set(row) != fields
+                or not isinstance(row["id"], str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", row["id"])
+                or row["id"] in seen or row["role"] not in ROLE_NAMES
+                or row["reviewed_by"] not in ROLE_NAMES or row["role"] == row["reviewed_by"]
+                or row["conflict_open"] is not False or type(row["mandatory"]) is not bool
+                or row["decision"] not in ("accepted", "rejected", "deferred")
+                or row["mandatory"] and row["decision"] != "accepted"
+                or not isinstance(row["rationale"], str) or not row["rationale"].strip()):
+            raise SourceError(f"Invalid or unresolved cross-role finding at position {index}.")
+        proof = row["proof"]
+        if (not _names(proof) or bool(proof) != (row["decision"] == "accepted")
+                or len(set(proof)) != len(proof) or used.intersection(proof)
+                or not available.issuperset(proof)):
+            raise SourceError(f"Expected distinct, explicitly required unit IDs for finding {index}.")
+        seen.add(row["id"])
+        used.update(proof)
+        findings.append({key: row[key] for key in ("id", "role", "reviewed_by", "decision", "proof")})
+    if (not used or {f["role"] for f in findings} != set(ROLE_NAMES)
+            or {f["reviewed_by"] for f in findings} != set(ROLE_NAMES)):
+        raise SourceError("All four roles must contribute and review, with at least one tested finding.")
+    return {"sha256": digest, "findings": findings, "provenance": "UNVERIFIED"}
+
+
 def baseline_outcomes(path, base):
     """Read one reviewed audit receipt. It may add obligations, never satisfy them."""
     with path.open("rb") as source:
@@ -246,6 +295,11 @@ def baseline_outcomes(path, base):
         prior = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
     except (ValueError, RecursionError) as error:
         raise SourceError("Expected one baseline JSON receipt.") from error
+    return checked_outcomes(prior, base), hashlib.sha256(data).hexdigest()
+
+
+def checked_outcomes(prior, base):
+    """Validate a complete scoped result before comparison or goal review."""
     if (not isinstance(prior, dict) or prior.get("check") != "scoped_unittest"
             or prior.get("commit") != base or prior.get("completion") != "NOT_RUN"
             or prior.get("stage") != "tests" or prior.get("status") not in ("PASS", "FAIL")
@@ -261,7 +315,7 @@ def baseline_outcomes(path, base):
     if (passed == any(prior[k] for k in _COUNTERS.values())
             or (prior["status"], prior["exit"]) != (("PASS", 0) if passed else ("FAIL", 1))):
         raise SourceError("Baseline outcomes disagree with the reported result.")
-    return outcomes, hashlib.sha256(data).hexdigest()
+    return outcomes
 
 
 def compare_outcomes(before, receipt):

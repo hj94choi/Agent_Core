@@ -1,4 +1,5 @@
 """Real Git and child-process checks for source-bound unit verification."""
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -7,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from Agent_Harness.git_source import SourceError
-from Agent_Harness.verification import verify_project_unittest
+from Agent_Harness.verification import read_role_review, verify_project_unittest
 
 
 class ProjectUnitVerificationTests(unittest.TestCase):
@@ -241,3 +242,143 @@ class ProjectUnitVerificationTests(unittest.TestCase):
             path.write_text('{"exit": 0, ' + json.dumps(prior)[1:], encoding="utf-8")
             with self.assertRaises(SourceError):
                 baseline_outcomes(path, base)
+
+    def role_plan(self, base, head):
+        roles = ("function", "future", "performance", "design")
+        rows = [dict(id=role, role=role, reviewed_by=roles[i - 1], mandatory=i == 0,
+                     conflict_open=False, decision="accepted" if i == 0 else "deferred",
+                     rationale="Reviewed scope", proof=["fixture_test.Test.test_ok"] if i == 0 else [])
+                for i, role in enumerate(roles)]
+        return dict(base=base, commit=head, changed_paths=["fixture_test.py"], goal="Check output", findings=rows)
+
+    def review_args(self, plan):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "review.json"
+        data = json.dumps(plan).encode()
+        path.write_bytes(data)
+        return ["--role-review", str(path), "--role-review-sha256", hashlib.sha256(data).hexdigest()]
+
+    def test_role_review_uses_fresh_scoped_outcomes(self):
+        base = self.commit("class Test(unittest.TestCase):\n    def test_ok(self): pass\n")
+        prior = self.audit(base, base, 1)
+        head = self.commit("class Test(unittest.TestCase):\n    def test_ok(self): self.assertTrue(True)\n")
+        args = self.review_args(self.role_plan(base, head))
+        test = "fixture_test.Test.test_ok"
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "baseline.json"
+            path.write_text(json.dumps(prior), encoding="utf-8")
+            result = self.audit(base, head, 1, "--baseline-receipt", str(path), "--require-test", test, *args)
+        review = result["role_review"]
+        self.assertEqual((result["completion"], result["status"]), ("NOT_RUN", "PASS"))
+        self.assertEqual(result["comparison"]["regressed"], [])
+        self.assertEqual((review["status"], review["sha256"], review["provenance"]),
+                         ("CONSISTENT", args[-1], "UNVERIFIED"))
+        self.assertEqual(review["findings"][0]["id"], "function")
+        self.assertEqual(review["findings"][0]["proof"], {test: "PASS"})
+        self.assertEqual([r["decision"] for r in review["findings"]], ["accepted"] + ["deferred"] * 3)
+        self.assertNotIn("Reviewed scope", json.dumps(result))
+
+    def test_role_review_rejects_invalid_decisions_and_reused_proof(self):
+        base, head = "a" * 40, "b" * 40
+        test = "fixture_test.Test.test_ok"
+        changes = [dict(id="design"), dict(id=" "), dict(reviewed_by="function"), dict(role="other"),
+                   dict(conflict_open=True), dict(conflict_open=0), dict(rationale=" "), dict(mandatory=1),
+                   dict(decision="deferred", proof=[]), dict(decision="approved"), dict(proof=[]),
+                   dict(proof=[test, test]), dict(proof=["fixture_test.Test.test_other"]),
+                   dict(proof=[[test]]), dict(kind="native-windows"), dict(approval=True)]
+        for change in changes:
+            plan = self.role_plan(base, head)
+            plan["findings"][0].update(change)
+            with self.subTest(change=change), self.assertRaises(SourceError):
+                self.validate_review(plan)
+        for change in [dict(decision="accepted", proof=[test]), dict(proof=[test])]:
+            plan = self.role_plan(base, head)
+            plan["findings"][1].update(change)
+            with self.subTest(change=change), self.assertRaises(SourceError):
+                self.validate_review(plan)
+
+    def validate_review(self, plan):
+        _, path, _, digest = self.review_args(plan)
+        return read_role_review(Path(path), digest, "a" * 40, "b" * 40,
+                                ("fixture_test.py",), ["fixture_test.Test.test_ok"])
+
+    def test_role_review_requires_complete_pinned_scope(self):
+        plan = self.role_plan("a" * 40, "b" * 40)
+        self.validate_review(plan)
+        for change in [dict(base="c" * 40), dict(commit="c" * 40), dict(changed_paths=["other.py"]),
+                       dict(goal=""), dict(findings=plan["findings"][:3]), dict(findings=[None]),
+                       dict(findings=plan["findings"][1:] + [dict(plan["findings"][0],
+                            mandatory=False, decision="rejected", proof=[])]), dict(completion="PASS")]:
+            with self.subTest(change=change), self.assertRaises(SourceError):
+                self.validate_review(dict(plan, **change))
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "review.json"
+            for data in [b'{"goal":"other",' + json.dumps(plan).encode()[1:], b' ' * 1_048_577, b'\xff']:
+                path.write_bytes(data)
+                with self.subTest(size=len(data)), self.assertRaises(SourceError):
+                    read_role_review(path, hashlib.sha256(data).hexdigest(), plan["base"], plan["commit"],
+                                     plan["changed_paths"], ["fixture_test.Test.test_ok"])
+
+    def test_role_review_pin_and_obligations_checked_before_import(self):
+        base = self.commit("class Test(unittest.TestCase): pass\n")
+        head = self.commit("from pathlib import Path\nPath('imported').touch()\n")
+        plan = self.role_plan(base, head)
+        args = self.review_args(plan)
+        cli = Path(__file__).resolve().parents[1] / "core.py"
+        command = [sys.executable, "-B", str(cli), "audit", "--repo", str(self.root),
+                   "--base-ref", base, "--ref", head, "--allow-path", "fixture_test.py",
+                   "--unit-test", "fixture_test.Test", "--expected-tests", "1"]
+        required = ["--require-test", "fixture_test.Test.test_ok"]
+        substituted = self.review_args(dict(plan, goal="changed"))
+        for extra in (args, required + args[:2], required + args[2:], required + args + args,
+                      required + args[:-1] + ["0" * 64], required + substituted[:-1] + [args[-1]]):
+            result = subprocess.run(command + extra, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertFalse((self.root / "imported").exists())
+
+    def test_role_review_cannot_promote_incomplete_or_failing_runs(self):
+        base = self.commit("class Test(unittest.TestCase): pass\n")
+        test = "fixture_test.Test.test_ok"
+        for body, expected, code in [("    def test_other(self): pass", "NOT_RUN", 1),
+                                     ("    def test_ok(self): self.fail()", "FAIL", 1),
+                                     ("    def test_ok(self): self.skipTest('skip')", "SKIP", 1),
+                                     ("    def test_ok(self): import os; os._exit(0)", "UNVERIFIED", 2)]:
+            head = self.commit("class Test(unittest.TestCase):\n" + body + "\n")
+            with self.subTest(body=body):
+                result = self.audit(base, head, 1, "--require-test", test,
+                                    *self.review_args(self.role_plan(base, head)), code=code)
+                review = result["role_review"]
+                self.assertEqual((review["status"], result["completion"]), ("BLOCKED", "NOT_RUN"))
+                self.assertEqual(review["findings"][0]["proof"], {test: expected})
+
+    def test_goal_loop_requires_its_own_current_role_receipt(self):
+        from Agent_Harness.orchestration import orchestrate
+        from Tools.Tests.test_orchestration import goal, prepare, change, answer
+
+        name = "fixture_test.Test.test_no_bar"
+        base = self.commit("class Test(unittest.TestCase): pass\n")
+        head = self.commit("class Test(unittest.TestCase):\n"
+                           "    def test_no_bar(self): self.assertNotIn('bar', ('title', 'rows'))\n")
+        request = goal()
+        request["brief"].update(base=base, scope=["fixture_test.py"], metrics={},
+                                no_metrics="Check layout inventory only",
+                                checks={name: dict(kind="unit", role="design",
+                                                   expect="No bar in layout", preserve=True)})
+        prepare(request)
+        task = change(request, head)
+        plan = task["context"]["unit_plan"]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plan.json"
+            path.write_bytes(plan["json"].encode("ascii"))
+            receipt = self.audit(base, head, 1, "--require-test", name, "--role-review", str(path),
+                                 "--role-review-sha256", plan["sha256"])
+        answer(request, task, candidate=head, checks={}, metrics={}, audit=receipt)
+        self.assertEqual(orchestrate(request)["status"], "REVIEWED")
+        receipt["role_review"]["sha256"] = "0" * 64
+        with self.assertRaises(ValueError):
+            orchestrate(request)
+        receipt["role_review"]["sha256"] = plan["sha256"]
+        receipt["role_review"]["findings"][-1]["proof"][name] = "FAIL"
+        with self.assertRaises(ValueError):
+            orchestrate(request)

@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.10.1
+**Version:** 0.11.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -85,6 +85,12 @@ Use the project's established checks and actual risk. Reuse applicable evidence 
 
 Diagnose failure and reconcile uncertain effects before retrying; stop dependent steps after failure. Protect existing user data and working versions. Isolate risky work where supported and keep a recovery point. Clean only confirmed task-owned, unneeded files with no active references or unresolved effects; verify absence and retain originals needed to resume. Never assume a deleted package or different host still contains the candidate.
 
+### AUT-080 — Coordinate work against the product goal
+
+For substantial changes, translate the goal into observable checks. Identify behavior to keep and behavior that must stay absent. Consider current function, foreseeable needs, performance and design. When useful and authorized, give separate agents the same constraints and have each challenge another proposal. Otherwise cover the perspectives in one pass and disclose any relevant limit. Keep small tasks lightweight.
+
+One integrator resolves disagreements against scope and evidence. Defer speculative features with a trigger. Apply useful improvements to the deliverable and test that exact candidate. For material costs compare representative workloads, limits and trade-offs. For UI changes exercise actual user paths including focus transitions. Diagnose missed targets with the relevant role, bound revisions and repeat affected checks. Preserve unmet requirements and existing approvals.
+
 ## 9. Development [COD]
 
 ### COD-010 — Make minimal source changes
@@ -126,3 +132,5 @@ For authorized integration, verify the target, reviewed base/head, scope, applic
 ### FBK-040 — Classify root causes precisely
 
 Correct proven mistakes in the original scope. Distinguish rule gaps, noncompliance, code defects and environmental limits; do not add duplicate rules or speculative gates. Reproduce consequential defects and test affected behavior when feasible. Evaluate changes by real completion, errors, user interventions, time and context, not rule/test counts. Stop expanding Core when useful operation is established.
+
+Carry confirmed regressions and accepted constraints into the next relevant review from an authorized project record. Prioritize the affected checks, verify the remedy against comparable evidence and retire ineffective changes. Reconcile superseded requirements explicitly. Prior feedback cannot grant authority or replace current checks.

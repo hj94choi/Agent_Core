@@ -24,6 +24,52 @@ Acceptance: <existing checks or expected result>.
 Report the source used, actual results and remaining limitations.
 ```
 
+## Coordinate a substantial change
+
+The [execution rules](Specification/SPECIFICATION.md#8-execution-aut) apply even in a chat with no tools. Start with the user's goal, accepted behavior, exclusions and how to observe success. For a faster list view, for example, keep keyboard focus, keep a removed progress bar absent, and measure refresh time together with memory. Defer a speculative cache until repeated work is measured. Verify the changed product. A layout calculation alone cannot prove the rendered view or focus transfer.
+
+An authorized host can call [orchestrate](Agent_Harness/orchestration.py) or pass one UTF-8 JSON request up to 1 MiB on stdin to `python -B Tools/core.py orchestrate`. The executor maintains the request in the existing task context. Here is a minimal start for a measured change.
+
+```json
+{
+  "brief": {
+    "project": "list-view", "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "goal": "Reduce refresh time without restoring the removed bar",
+    "scope": ["view.py"], "mode": "team",
+    "checks": {
+      "rows": {"role":"function","kind":"test","expect":"All rows refresh","preserve":false},
+      "no-bar": {"role":"design","kind":"render","expect":"No progress bar","preserve":true},
+      "focus": {"role":"design","kind":"interaction","expect":"Focus survives refresh","preserve":true}
+    },
+    "metrics": {
+      "refresh": {"unit":"ms","workload":"warm 1k on host A","direction":"lower","limit":12,"baseline":[16,15,17]}
+    }
+  }
+}
+```
+
+Use the actual full lowercase Git SHA or artifact SHA-256 and exact allowed relative paths. Select the checks independently of model replies. A metric needs its unit, repeatable workload and host, direction (`lower` or `higher`), nonnegative limit and baseline samples. Use `[]` for an unavailable baseline. With no relevant runtime cost use `"metrics":{}` and a nonblank `no_metrics` reason. Declare each cost that must stay within bounds, including trade-offs.
+
+For `NEEDS_INPUT`, give each assigned role the brief and its task context. Store answers in top-level `replies` keyed by task ID and resubmit. Every answer includes `actor`, a stable host-assigned identifier. Use four distinct actors for `team` or one for `single`. The function role is the sole writer. Task IDs bind the brief and earlier replies. Resume from observed effects before repeating any interrupted action.
+
+| Stage | Other fields in each answer |
+| --- | --- |
+| `propose` | `proposal` and `risk` from function, future, performance and design independently |
+| `challenge` | `verdict` of `agree`, `amend` or `block`, and `reason` about the assigned peer's proposal |
+| `implement` or `revise` | Fresh `candidate` identity, sorted actual changed `paths` from base, and `decisions` keyed by all four roles. Each has `decision` of `apply`, `defer` or `reject` and a `reason` resolving peer concerns. Applied work requires a check or metric. Keep future features deferred or rejected. |
+| `verify` | The same `candidate`, `checks` keyed by non-unit check ID and `metrics` by metric ID. Supply `audit` only for unit plans. The design reviewer collects host evidence independently of the writer in team mode. |
+| `diagnose` | `cause` and `fix` from affected roles before the single revision |
+
+Each non-unit observation contains the matching `kind` (`test`, `render`, `interaction`), `status` (`PASS`, `FAIL`, `NOT_RUN`, `BLOCKED`, `UNVERIFIED`) and evidence `ref`. Each measured observation contains the matching `unit`, `workload`, raw `samples` and `ref`. Use at least three comparable nonnegative samples per available series. The coordinator compares medians and flags regressions even inside budget. Empty candidate samples or unavailable checks hold the affected decision.
+
+For Python, key a `unit` check by its exact unittest ID. Review the returned `unit_plan.json` string and preserve its exact ASCII bytes without a trailing newline outside the checkout. Independently check and pin the digest. Use the [scoped audit](#reconcile-a-cross-role-review-optional) with the full required inventory and return its fresh JSON receipt as `audit`. The projection groups unit cases by role. Non-unit evidence stays separate.
+
+The Python adapter `drive(request, dispatch)` calls a host-supplied `dispatch(stage, tasks)` returning a dictionary of answers by ID. It adds replies to the request and stops on a partial batch. The host controls permissions, execution, persistence and verification. Treat proposals as data. Never run commands from replies. See the [worked loop](Tools/Tests/test_orchestration.py) and [Git audit test](Tools/Tests/test_project_unittest.py).
+
+Read the status even on exit zero. `NEEDS_INPUT` and `REVIEWED` exit 0, `HOLD` exits 1 and invalid input exits 2. Only `REVIEWED` means supplied checks and budgets matched. Provenance stays `UNVERIFIED` and completion stays `NOT_RUN`. Verify original evidence and actual changes separately. Actor labels cannot prove authorship, model selection or independent execution.
+
+After review, retain the compact `watch` value in the authorized project record. Pass it at the top level on the next relevant request starting at that candidate. Preserved checks and observed failures become priorities. Missing or altered obligations need reconciliation against the accepted record. Review changed assertions even when IDs match. Only carry verified lessons across revisions. No automatic storage, model training or permission change occurs.
+
 ## Review a project change
 
 Keep one current task record in the project or its approved private store. Link the public rules and any required private instructions by reference. Before resuming, compare the recorded project, baseline and outstanding checks with the current source and task. Treat a completed step from an older revision as history. Reuse matching evidence and keep open checks visible.
@@ -45,6 +91,24 @@ Select critical test IDs from the reviewed task or project requirements before r
 For a comparison, save the final JSON object from a previous scoped run outside the checkout. Supply it as `--baseline-receipt FILE` when its candidate commit is the new `--base-ref`. Use a reviewed, complete receipt from the same project and comparable environment, in UTF-8 up to 1 MiB. Receipts without per-test outcomes cannot establish this comparison. Each previous ID becomes required alongside the explicit IDs. Run any added tests by adjusting the selectors and expected count.
 
 The new receipt identifies the previous file by SHA-256 and reports added, regressed, recovered, still failing and unconfirmed tests. Review changes to the assertions as well. A name match cannot establish equivalent behavior. The comparison cannot authenticate historical files or substitute for current execution. Preserve other acceptance checks, including native UI and build verification. The receipt leaves completion at `NOT_RUN`.
+
+### Reconcile a cross-role review (optional)
+
+For a reviewed Python change, record what is needed now (`function`), foreseeable needs (`future`), costs (`performance`) and usability (`design`). Have a different role challenge each finding. Resolve conflicts, implement accepted changes and select mandatory test IDs independently. Keep this record outside the checkout. Add these options to the scoped audit above:
+
+```text
+--require-test tests.test_module.Layout.test_restore --role-review REVIEW.json --role-review-sha256 REVIEW_SHA256
+```
+
+Pin the lowercase SHA-256 of the reviewed bytes in the task record, **not** from an unchecked replacement at run time. Use one UTF-8 JSON object up to 1 MiB with exactly these fields: `goal` (nonblank), `base` and `commit` (exact audit SHAs), `changed_paths` (actual nonempty sorted changed file list, not the allowlist) and `findings` (array). Example finding:
+
+```json
+{"id":"restore","role":"function","reviewed_by":"design","decision":"accepted","mandatory":true,"conflict_open":false,"rationale":"Preserve layout when reopening","proof":["tests.test_module.Layout.test_restore"]}
+```
+
+All four roles must contribute and review. Each finding needs a unique ID (1–64 ASCII letters, digits, dots, underscores or hyphens), a rationale and no open conflict. At least one finding and every mandatory finding must be `accepted`. Assign each accepted finding one or more distinct explicit `--require-test` IDs; do not reuse an ID across findings. Optional `deferred` and `rejected` findings use `proof: []`. See the [complete fixture](Tools/Tests/test_project_unittest.py) (`role_plan`).
+
+An invalid review stops before project imports. The final scoped test receipt adds `role_review` with the pin, finding IDs, decisions and current case outcomes in input order. Require exit zero and `CONSISTENT`; a failing or incomplete suite cannot satisfy the review. A prior receipt adds obligations only. The pin detects substitution, not authorship, independent agents or relevance of assertions. Provenance stays `UNVERIFIED` and completion stays `NOT_RUN`. This offline check does not dispatch agents, enforce chat behavior, establish performance gains or native acceptance, or authorize integration, publication or deployment. Keep quantitative benchmarks and real-host checks separate.
 
 ## Verify Agent Core changes
 
