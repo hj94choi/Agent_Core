@@ -11,12 +11,28 @@ sys.path.insert(0, str(ROOT))
 from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
 from Agent_Harness.git_source import SourceError, check_change_scope, resolve_commit
 from Agent_Harness.verification import (audit_python, baseline_outcomes, check_context, check_checkout_paths,
-                                        compare_outcomes, verify_core, verify_project_unittest)
+                                        compare_outcomes, read_role_review, _unique_fields,
+                                        verify_core, verify_project_unittest)
+
+
+def coordinate():
+    from Agent_Harness.orchestration import orchestrate
+    try:
+        data = sys.stdin.buffer.read(1_048_577)
+        if len(data) > 1_048_576:
+            raise ValueError("Goal request exceeds 1 MiB")
+        request = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
+        result = orchestrate(request)
+    except (SourceError, ValueError, RecursionError, OverflowError, OSError) as error:
+        print(json.dumps(dict(status="INVALID", reason=str(error))))
+        return 2
+    print(json.dumps(result))
+    return int(result["status"] == "HOLD")
 
 
 def main(argv=None, *, root=ROOT):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare", "paths"))
+    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare", "paths", "orchestrate"))
     parser.add_argument("--ref", help="Local ref (default: HEAD); explicit fallback for prepare --live")
     parser.add_argument("--live", action="store_true", help="Read the current public GitHub main for prepare")
     parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit or verify")
@@ -33,7 +49,19 @@ def main(argv=None, *, root=ROOT):
                         help="Require this exact test ID in the selected suite. Repeat for each required case.")
     parser.add_argument("--baseline-receipt", type=Path, metavar="JSON",
                         help="Keep the reviewed baseline test IDs and compare their outcomes.")
+    parser.add_argument("--role-review", type=Path, action="append", default=[], metavar="JSON",
+                        help="Reconcile a pinned cross-role review with freshly observed unit tests.")
+    parser.add_argument("--role-review-sha256", action="append", default=[], metavar="SHA256",
+                        help="Independently reviewed SHA-256 of --role-review.")
+    argv = sys.argv[1:] if argv is None else list(argv)
     args = parser.parse_args(argv)
+    if args.mode == "orchestrate":
+        if argv != ["orchestrate"]:
+            parser.error("orchestrate reads a JSON request from stdin and takes no options")
+        return coordinate()
+    if args.role_review or args.role_review_sha256:
+        if len(args.role_review) != 1 or len(args.role_review_sha256) != 1 or not args.require_test:
+            parser.error("Supply one --role-review and --role-review-sha256 with explicit --require-test IDs")
     if args.unit_test or args.expected_tests is not None or args.require_test or args.baseline_receipt:
         if (args.mode != "audit" or not args.allow_path or not args.ref or not args.unit_test
                 or args.expected_tests is None or args.expected_tests < 1):
@@ -74,6 +102,9 @@ def main(argv=None, *, root=ROOT):
             sys.stdout.buffer.write(output.encode("utf-8"))
             sys.stdout.flush()
             if not status and args.unit_test:
+                if args.role_review:
+                    review = read_role_review(args.role_review[0], args.role_review_sha256[0],
+                                              args.base_ref, ref, changed, args.require_test)
                 required = list(args.require_test)
                 if args.baseline_receipt:
                     before, digest = baseline_outcomes(args.baseline_receipt, args.base_ref)
@@ -87,6 +118,14 @@ def main(argv=None, *, root=ROOT):
                 receipt.update(base=args.base_ref, allowed_paths=args.allow_path,
                                changed_paths=list(changed), selectors=args.unit_test,
                                check="scoped_unittest", completion="NOT_RUN")
+                if args.role_review:
+                    # Only this invocation's checked child results can satisfy the pinned IDs.
+                    outcomes = receipt.get("outcomes", {})
+                    absent = "NOT_RUN" if receipt.get("stage") == "selection" else "UNVERIFIED"
+                    for finding in review["findings"]:
+                        finding["proof"] = {name: outcomes.get(name, absent) for name in finding["proof"]}
+                    review["status"] = "CONSISTENT" if status == 0 else "BLOCKED"
+                    receipt["role_review"] = review
                 print(json.dumps(receipt), flush=True)
             return status
         if args.mode == "paths":

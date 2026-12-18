@@ -24,7 +24,7 @@ Use the [Python verification command](QUICKSTART.md#verify-agent-core-changes) l
 | --- | --- | --- |
 | Agent Operations Specification (AOS) | [Specification/](Specification/README.md) | Canonical rules and rule version; optional maintainer validator. |
 | Engineering Standards | [Engineering_Standards/](Engineering_Standards/README.md) | Task-specific engineering references. |
-| Agent Harness | [`Agent_Harness/`](Agent_Harness/) | Active Python package for Git reads, context preparation and verification. |
+| Agent Harness | [`Agent_Harness/`](Agent_Harness/) | Active Python package for Git reads, context preparation, goal coordination and verification. |
 | Core CLI | [`Tools/core.py`](Tools/core.py) | Command-line entry point for the Agent Harness. |
 | ChatGPT Guidance | [`CHATGPT.md`](CHATGPT.md) | Ordinary-conversation instructions, host setup, source-access guidance and paired behavior checks. |
 | Legacy Harness | [`Legacy_Harness/`](Legacy_Harness/README.md) | Historical compatibility documentation, not the active Python package. |
@@ -42,6 +42,7 @@ The project display name is **Agent Core**; its GitHub repository is `hj94choi/A
 | --- | --- |
 | Ordinary ChatGPT | [CHATGPT.md](CHATGPT.md) → ordinary answer using relevant facts and conversation constraints. For Core-governed work, the host retrieves the AOS and relevant project/engineering guidance as needed. No automatic Python invocation is implied. |
 | Python context preparation | `Tools/core.py prepare --live` → `Agent_Harness/context.py` → public GitHub main Specification, or explicitly authorized local commit via `git_source.py`. |
+| [Goal coordination](QUICKSTART.md#coordinate-a-substantial-change) | `Tools/core.py orchestrate` → [orchestration.py](Agent_Harness/orchestration.py) returns the next tasks and evaluates submitted observations. The host controls dispatch and effects. The scoped audit can bind decisions to current unit tests. |
 | Python verification | `Tools/core.py verify` → `Agent_Harness/verification.py` → committed Python source-loss audit → physical checkout path and committed execution-input checks → context check → Specification validator → Specification and Core regression tests. |
 | Hosted verification | `.github/workflows/core-verification.yml` invokes the same CLI only on an approved manual dispatch for an exact candidate. No automatic push/PR run or waiting for CI is required by this workflow. |
 | Legacy Harness / proposed Runtime | Historical pinned consumers retain their contracts. Neither a historical document nor an unmerged proposal is an active execution path. |

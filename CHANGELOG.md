@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Goal coordination and feedback
+
+- Add optional host-driven role review, measured revision and carry-forward of scoped regression checks. Support single-executor review and bind the unit portion of a plan to a fresh scoped audit. No provider, background learning service or new dependency is required.
+
 ### Source verification and interaction guidance
 
 - Clarify identity-first repository reads, scoped context retrieval and recovery of partial reads in the ChatGPT entry point. Distinguish source freshness from actual claim verification and reuse a verified recovery link for handoff. No hosted enforcement or measured latency improvement is asserted.
