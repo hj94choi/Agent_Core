@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.12.0 | Match ordinary answers to the requested context, check tool responses and measure web, delivery and repeat work. All existing and retired IDs retained. |
 | 0.11.0 | Goal-based collaboration, measured product review and reuse of verified regression evidence. Existing and retired IDs retained. |
 | 0.10.1 | Proactive recovery checkpoints and explicit Git-managed/local-only data boundaries |
 | 0.10.0 | Consolidated rules, method-independent execution and selective references; retired IDs preserved |

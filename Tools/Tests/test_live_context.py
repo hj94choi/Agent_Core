@@ -79,6 +79,26 @@ class LiveContextTests(unittest.TestCase):
                 self.assertIn("repository ID", record["reason"])
                 opener.return_value.open.assert_called_once()
 
+    def test_structured_mcp_requires_complete_results_in_identity_order(self):
+        def structured(url):
+            return {"isError": False, "structuredContent": self.fetch(url)}
+        self.assertEqual(github_context(structured)["blob"], self.blob)
+        self.assertEqual(len(self.urls), 3)
+        for failure in ({"isError": True, "structuredContent": self.repository},
+                        {"error_code": "INVALID_ARGUMENT"}, {"truncated": True, **self.repository},
+                        {"nextCursor": "partial", "structuredContent": self.repository}, []):
+            requests = []
+            with self.assertRaises(SourceError):
+                github_context(lambda url: requests.append(url) or failure)
+            self.assertEqual(requests, [GITHUB_API])
+
+    def test_duplicate_json_fields_refused(self):
+        with patch("Agent_Harness.context.build_opener") as opener:
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.read.return_value = b'{"id":1,"id":1482368766}'
+            with self.assertRaisesRegex(SourceError, "malformed JSON"):
+                read_public_json(GITHUB_API)
+
     def test_tampered_bytes_do_not_get_ready_status(self):
         self.file["content"] = base64.b64encode(self.specification.replace(b"0.10.1", b"9.10.1")).decode()
         with self.assertRaisesRegex(SourceError, "do not match the Git blob"):

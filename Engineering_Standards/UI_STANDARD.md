@@ -1,4 +1,4 @@
-# Desktop UI and UX Standard
+# UI and UX Standard
 
 Design compact, readable, accessible applications around their actual tasks. The following patterns are technology-neutral reference designs; apply them selectively rather than copying one application's layout into another.
 
@@ -119,3 +119,13 @@ Compare before/after behavior on equivalent hosts: minimum/default/maximized win
 For changed buttons and panel toggles verify initial/default focus, pointer click and leave, Tab/Shift+Tab, keyboard activation, deactivate/reactivate, repeated open/close, externally changed visibility, failure and supported themes; retain primary control geometry during log expansion. Reuse an accepted compatible reference implementation and affected regression evidence before introducing another solution.
 
 Follow [DEVELOPMENT.md](DEVELOPMENT.md) for risk-based verification and [BUILD.md](BUILD.md) for release gates. Document project-specific exceptions and mark unobserved real-host behavior UNVERIFIED. A static geometry check, screenshot or shared-standard reference does not establish runtime acceptance.
+
+## Responsive web design
+
+Start from the audience, primary action and real content. Identify the reading order, visual hierarchy and action states before choosing layout, type, spacing and imagery. Borrow principles from references while preserving the product's identity. Avoid copying a desktop frame into a web page. Check the initial viewport with representative data, including long localized text.
+
+- Give the main action a clear label, visible focus and immediate feedback. Support keyboard, pointer and touch. Keep tab order meaningful, return focus after dialogs and provide text or shape alongside color. Avoid hover-only operations.
+- Reflow at content breakpoints. Inspect a narrow phone and a wide desktop, intermediate widths near transitions and increased text size. Check overflow, overlap, wrapping, fixed navigation and whether the on-screen keyboard hides the active field. Keep deliberate horizontal scrolling local to a table or canvas.
+- Exercise a real task through loading, empty, success, error and retry. Preserve entries and selection where appropriate. Disable duplicate submissions while an effect is unresolved. Check refresh, back navigation and reduced motion when relevant.
+- Size media for its rendered use, reserve dimensions and defer below-fold work. Prioritize visible content. Compare transferred bytes, requests, layout shifts and time to usable interaction on matched cold and warm loads. Check responsiveness under slow data and repeat actions.
+- Use the existing browser test route. At each width check the rendered view, primary interaction and tab path. A useful smoke assertion is `document.documentElement.scrollWidth <= document.documentElement.clientWidth`. Also inspect clipped descendants, focus visibility and hit targets. An overflow check alone cannot establish visual quality. Report actual browser and viewport coverage and any missing device evidence.

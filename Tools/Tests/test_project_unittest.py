@@ -130,6 +130,26 @@ class ProjectUnitVerificationTests(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         return json.loads(result.stdout.splitlines()[-1])
 
+    def test_project_verify_reuses_selection_but_runs_every_test_again(self):
+        body = 'class Test(unittest.TestCase):\n    def test_ok(self): self.assertTrue(True)\n'
+        base = self.commit(body)
+        prior = self.audit(base, base, 1)
+        with TemporaryDirectory() as directory:
+            file = Path(directory) / "receipt.json"
+            file.write_text(json.dumps(prior))
+            for replacement, code in [(body + "# edit\n", 0), (body.replace("True)", "False)"), 1),
+                                      (body.replace("test_ok", "test_other"), 1)]:
+                head = self.commit(replacement)
+                cli = Path(__file__).resolve().parents[1] / "core.py"
+                child = subprocess.run([sys.executable, "-B", str(cli), "verify", "--repo", self.root,
+                                        "--baseline-receipt", file, "--ref", head,
+                                        "--allow-path", "fixture_test.py"], capture_output=True, text=True)
+                self.assertEqual(child.returncode, code, child.stdout + child.stderr)
+                receipt = json.loads(child.stdout.splitlines()[-1])
+                self.assertEqual(receipt["required_tests"], prior["test_ids"])
+                self.assertEqual(receipt["base"], base)
+                self.assertEqual(receipt["completion"], "NOT_RUN")
+
     def test_same_count_substitution_blocked_before_test_body(self):
         base = self.commit("class Test(unittest.TestCase):\n    def test_version(self): pass\n")
         head = self.commit("from pathlib import Path\nclass Test(unittest.TestCase):\n"

@@ -4,6 +4,12 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Everyday work and project verification
+
+- Clarify ordinary answers, tool evidence, responsive design and delivery costs in the existing AOS rules.
+- Check loss across tracked regular files, inspect working files, protect explicitly selected bytes and reuse a reviewed test selection. Batch Git reads while checking execution inputs.
+- Add optional helpers for dedicated build stages and validated single-file package reuse. Adoption and end-to-end results stay project-specific.
+
 ### Goal coordination and feedback
 
 - Add optional host-driven role review, measured revision and carry-forward of scoped regression checks. Support single-executor review and bind the unit portion of a plan to a fresh scoped audit. No provider, background learning service or new dependency is required.
