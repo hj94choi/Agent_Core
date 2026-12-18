@@ -1,28 +1,17 @@
 # Quick Start
 
-For Core-governed work, use the verified current [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), either through authorized Git reads or an exact supplied copy. Ordinary questions follow the lightweight [ChatGPT Guidance](CHATGPT.md) without an unnecessary Core lookup. Configure a short project pointer only if useful; the host may not load it automatically. A [project example](Specification/Examples/AGENTS.md) is optional.
-
-Define the goal, allowed scope, exclusions and acceptance criteria in the request or existing task record. Read the relevant sources and [engineering guidance](Engineering_Standards/README.md), do the authorized work and use the existing project checks. Reuse matching evidence. Do not turn missing optional Core tooling into a blocker. When an actual mandatory capability or check is unavailable, preserve the result and isolate only the dependent action.
-
-Keep resume information in the existing PR, issue, commit or handoff when needed: goal/scope, current candidate, observed effects/checks, remaining work and recovery point. Resume or update an existing record only when the current request matches its task scope and the candidate identity has been verified against the actual source. For unrelated work, use its own existing authorized task record; preserve unresolved work and its evidence. Do not create a separate state file by default. User intervention is reserved for real decisions or a necessary unavailable capability.
+| Task | Start here |
+| --- | --- |
+| Ordinary question or writing | [Chat guidance](CHATGPT.md). Answer directly. |
+| Project work | [Rules](Specification/SPECIFICATION.md), actual project instructions and relevant [standards](Engineering_Standards/README.md). |
+| Check or protect work | [Project change](#review-a-project-change) or [Core verification](#verify-agent-core-changes). |
+| Web, integrations or build speed | [Responsive web](Engineering_Standards/UI_STANDARD.md#responsive-web-design), [MCP and APIs](Engineering_Standards/AI_TOOL_ADOPTION.md#tools-mcp-and-api-calls), [build time](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time). |
 
 ## Start in an AI host
 
-For ordinary ChatGPT, use the [copyable instructions and source-access guide](CHATGPT.md). They distinguish a live read, an attached snapshot, and an unavailable source.
+Point the host to the current rules or a verified copy and the actual project entry point. Provide the goal, exclusions and observable result. Check what the host really loaded. Start with one executor and native checks. No coordinator, new state file or additional model call is required.
 
-1. In your existing chat, project instructions or agent entry point, identify the canonical Core source (for example, the repository URL and `Specification/SPECIFICATION.md` path). Use a host-supported, authorized read mechanism or provide a verified exact copy. A URL alone does not grant access.
-2. Give the AI one concrete task with its allowed scope, exclusions and acceptance criteria. The [optional project example](Specification/Examples/AGENTS.md) shows how to link existing project guidance and checks rather than copying the rules.
-3. Ask it to report the source/version it actually read and any unavailable source or capability. Confirm that the first task follows your scope and uses your project's checks. For subsequent chats, reuse the short pointer and check that it is loaded; do not assume automatic cross-chat enforcement.
-
-For a first chat or a host that does not load project instructions automatically, adapt this short message:
-
-```text
-Use the current Agent Operations Specification (AOS) at <canonical URL or verified copy>.
-Read only the relevant engineering standards and project guidance.
-My task: <goal>. Allowed scope: <scope>. Exclusions: <limits>.
-Acceptance: <existing checks or expected result>.
-Report the source used, actual results and remaining limitations.
-```
+For substantial work, update the existing authorized task record with scope, revision, effects, open checks and recovery point. Verify persistence. Resume only the same task after reconciling current source and effects. Keep optional tools optional. A missing mandatory check blocks its dependent action.
 
 ## Coordinate a substantial change
 
@@ -107,7 +96,23 @@ The tool checks project, exact source continuity, series, mode, paths and check 
 
 ## Review a project change
 
-Keep one current task record in the project or its approved private store. Link the public rules and any required private instructions by reference. Before resuming, compare the recorded project, baseline and outstanding checks with the current source and task. Treat a completed step from an older revision as history. Reuse matching evidence and keep open checks visible.
+Use the existing project test and update paths. These optional examples use a separate Core checkout.
+
+```sh
+python -B Tools/core.py verify --repo PROJECT
+python -B Tools/core.py protect --repo PROJECT --backup NEW_PRIVATE_DIR --allow-path src/file.cs
+python -B Tools/core.py recover --repo PROJECT --backup NEW_PRIVATE_DIR --allow-path src/file.cs --sha256 SAVED_DIGEST
+```
+
+Plain project verification checks HEAD, index and working files for deletion, emptying or severe shrinkage, including staged additions. Review moves conservatively. Untracked files lack a baseline. It executes no project tests and leaves completion open. Use [audit](CHATGPT.md#review-python-cleanup) to compare commits.
+
+Before risky work in a trusted, idle checkout, select permitted working files explicitly, repeating `--allow-path`. Include untracked drafts if needed. Keep the separate new directory in the same approved private boundary. Save the returned paths and digest. Recovery checks the original checkout path, selection and digest first, recreates missing bytes and refuses different existing files. For a damaged file compare the independent copy. After interruption inspect both sides before retry. Only file contents are copied. Preserve permissions, staged-only versions, ignored data and configuration separately.
+
+To rerun a reviewed suite from a trusted external scoped receipt, provide the new exact commit and newly reviewed paths. The executor derives the base, selectors, count and all previous IDs. This executes project code, so first review the source, imports and receipt. Changed suites and role reviews use the explicit route below.
+
+```sh
+python -B Tools/core.py verify --repo PROJECT --ref CANDIDATE_SHA --allow-path module.py --baseline-receipt PRIOR.json
+```
 
 For reviewed Python projects, the existing audit can check committed paths, run the source audit and then execute selected unit tests. Use the exact base and candidate commit IDs, approved paths and required test selection from the task. Repeat each path and test flag as needed.
 
@@ -153,7 +158,7 @@ Run the verification command locally by default. Hosted CI is optional, not a pr
 python -B Tools/core.py verify --base-ref BASE_COMMIT
 ```
 
-Use a clean checkout of the candidate and the reviewed baseline commit. Python checks for lost or heavily reduced source and actual tracked path spelling, validates the committed ChatGPT instruction block and the Specification, and runs the existing Specification and Core tool tests. Verification refuses assume-unchanged and skip-worktree index flags and checks tracked Python and Specification execution inputs against their committed bytes (normal CRLF checkout conversion is allowed). Independent regression suites both run after a suite failure; any mandatory failure still returns a nonzero exit code. For intentional edited moves, follow the [reviewed-move audit procedure](CHATGPT.md#review-python-cleanup) with exact commit IDs; never suppress unresolved findings.
+Use a clean checkout of the candidate and the reviewed baseline commit. The CLI checks for lost or heavily reduced tracked regular files and actual tracked path spelling, validates the committed ChatGPT instruction block and the Specification, and runs the existing Specification and Core tool tests. Verification refuses assume-unchanged and skip-worktree index flags and checks tracked Python and Specification execution inputs against their committed bytes (normal CRLF checkout conversion is allowed). Independent regression suites both run after a suite failure; any mandatory failure still returns a nonzero exit code. For intentional edited moves, follow the [reviewed-move audit procedure](CHATGPT.md#review-python-cleanup) with exact commit IDs; never suppress unresolved findings.
 
 Use the [local-first Actions policy](Engineering_Standards/DEVELOPMENT.md#github-actions-and-availability-local-first) if a needed check cannot run locally. Ask the Owner before dispatching or knowingly triggering optional CI. The [GitHub workflow](.github/workflows/core-verification.yml) is manual-only: after it is available on the default branch, an approved run selects the reviewed ref and supplies full `base_commit` and `candidate_commit` SHAs (the candidate must match the selected ref at dispatch). If needed, supply only already reviewed move pairs as a JSON array of `[old, new]` pairs through `reviewed_moves`; the default is `[]`. The same Core CLI and audit protections apply. Inputs do not authorize a run or independently establish review. Do not wait for a pending run in the current response; return the actual status and confirmed run link, then reconcile it on a later request. Manual dispatch is not a substitute for an existing required server-side PR check. Other repositories retain their own mandatory gates and must check existing automatic triggers before writes.
 
@@ -171,40 +176,14 @@ If a case-only transition fails, preserve the existing checkout rather than repe
 
 ## Optional private user context
 
-For simple use, keep preferences and boundaries in the request or existing personal instructions. If the same context is needed across projects, create a private local folder or, if you want authorized remote access, your own private repository named `User_Context` (the name and layout are optional). Do not clone or publish another person's context. Start with only the information you need.
+Use existing personal instructions for occasional preferences. For repeated work use a private local source or an authorized private repository. Keep facts separate from grants. Exclude credentials, logs and unnecessary personal information.
 
 ### Minimal example
 
-The following fictional templates are deliberately empty of personal data and grants. Replace placeholders privately; omit irrelevant fields. Keep facts and preferences separate from operating instructions.
-
-**User_Context/AGENTS.md** — user-specific instructions and authority boundaries:
-
-```markdown
-# User instructions
-- Core source: <canonical URL or verified exact copy>
-- User profile: PROFILE.md
-- Response and work preferences: <your preferences>
-- Allowed routine actions: <explicit scope; none implied>
-- Ask before: <decisions or effects you reserve>
-- Exclusions: <data, hosts or actions outside scope>
-```
-
-**User_Context/PROFILE.md** — relevant facts, environment and preferences:
-
-```markdown
-# User profile
-- Preferred language: <your choice>
-- Relevant working environment: <verified facts, if needed>
-- Workflow preferences: <your preferences>
-- Last reviewed: <date>
-```
-
-Use these as examples, not mandatory files. Do not put passwords, tokens, sensitive logs or unnecessary personal information in the context, even in a private repository. Keep secrets in an appropriate secret store. Instructions and repository access do not themselves confer permission to execute actions.
+An optional private `AGENTS.md` can link the canonical Core source and a private `PROFILE.md`, then list language, allowed actions, reserved decisions and exclusions. Keep relevant environment facts and review dates in the profile. Project facts stay with the project.
 
 ### Connect and maintain it
 
-- In the AI host's supported personal instructions, project instructions or private agent entry point, add a short pointer to your own private source, alongside the Core pointer. For example: "For my tasks, read the relevant authorized User_Context/AGENTS.md and PROFILE.md at <private source or verified local copy>. Use the current Core rules and applicable project guidance. If access is unavailable, report that limitation; do not invent preferences or grants." Keep private pointers and contents out of public project files. Authorize only the necessary access through the host; never paste credentials into a prompt.
-- Check that the host can actually retrieve the intended files in a fresh conversation. If it cannot, supply only the relevant, permitted excerpts or a verified copy. Missing optional context need not block independent work, but missing authority blocks the affected action. Different hosts may have different access.
-- Update the private source when your confirmed preferences, facts or grants change. Review the exact change and verify persistence before relying on it. Keep existing project requirements in their owning project; do not duplicate Core rules or treat memory, stale copies or generated summaries as a second authority. Refresh relevant context at task start or when it changes. No automatic creation, synchronization, memory update or permission grant is implied.
+Point the authorized host to those private paths outside public files. Test actual retrieval and read back updates. Report missing authority and continue eligible work. A pointer does not establish permission, automatic synchronization or durable Memory.
 
-For Core rule maintenance only, see the [optional validator](Specification/README.md#maintainer-checks). Previous Harness users should keep their [exact historical revision](Legacy_Harness/README.md) for in-flight work. No installation or migration is implied.
+For rule maintenance see the [validator](Specification/README.md#maintainer-checks). Keep [historical revisions](Legacy_Harness/README.md) for bound tasks.

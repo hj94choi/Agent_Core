@@ -13,23 +13,36 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from .context import INSTRUCTION_LIMIT, SPECIFICATION, read_context
-from .git_source import SourceError, git, git_bytes, resolve_commit
+from .git_source import SourceError, blob_batch, git, git_bytes, resolve_commit
 from .unittest_runner import cases, run_suite
 
 
 VALIDATOR = "Specification/Tools/validate_specification.py"
 
 
-def python_files(root, commit):
+def regular_files(root, commit):
     files = {}
     for record in git(root, "ls-tree", "-rlz", "--full-tree", commit).split("\0"):
         if not record:
             continue
         metadata, path = record.split("\t", 1)
         mode, _, object_id, size = metadata.split()
-        if mode in {"100644", "100755"} and PurePosixPath(path).suffix.lower() in {".py", ".pyw"}:
+        if mode in {"100644", "100755"}:
             files[path] = (object_id, int(size))
     return files
+
+
+def _kind(path):
+    suffix = PurePosixPath(path).suffix.lower()
+    return ".py" if suffix == ".pyw" else suffix
+
+
+def python_files(root, commit):
+    return {p: item for p, item in regular_files(root, commit).items() if _kind(p) == ".py"}
+
+
+def shrunk(old, new):
+    return (old > 0 and new == 0) or (old >= 300 and new * 2 < old)
 
 
 def reviewed_renames(root, before, after, moves):
@@ -38,8 +51,8 @@ def reviewed_renames(root, before, after, moves):
     destinations = set()
     for old, new in moves:
         if (old not in before or old in after or new not in after or new in before
-                or old in reviewed or new in destinations):
-            raise SourceError("Reviewed move must pair unique removed and added Python paths.")
+                or old in reviewed or new in destinations or _kind(old) != _kind(new)):
+            raise SourceError("Reviewed move must pair unique removed and added Python paths or matching file types.")
         old_blob, old_size = before[old]
         new_blob, new_size = after[new]
         if old_blob == new_blob:
@@ -64,17 +77,23 @@ def reviewed_renames(root, before, after, moves):
 
 
 def audit_python(root, base_ref, ref, *, reviewed_moves=()):
+    """Compatibility entry point for callers explicitly requesting Python only."""
+    return audit_files(root, base_ref, ref, reviewed_moves=reviewed_moves, python_only=True)
+
+
+def audit_files(root, base_ref, ref, *, reviewed_moves=(), python_only=False):
     base = resolve_commit(root, base_ref)
     candidate = resolve_commit(root, ref)
-    before = python_files(root, base)
-    after = python_files(root, candidate)
+    inventory = python_files if python_only else regular_files
+    before = inventory(root, base)
+    after = inventory(root, candidate)
     if reviewed_moves and (base_ref != base or ref != candidate):
         raise SourceError("Reviewed moves require exact baseline and candidate commit IDs.")
     reviewed = reviewed_renames(root, before, after, reviewed_moves)
     reviewed_destinations = {new for new, _ in reviewed.values()}
     added_paths = defaultdict(deque)
     for path in sorted(after.keys() - before.keys() - reviewed_destinations):
-        added_paths[after[path][0]].append(path)
+        added_paths[_kind(path), after[path][0]].append(path)
     findings = []
     notes = []
     for path, (object_id, old_size) in sorted(before.items()):
@@ -82,16 +101,17 @@ def audit_python(root, base_ref, ref, *, reviewed_moves=()):
         if path not in after:
             if path in reviewed:
                 notes.append(reviewed[path][1])
-            elif added_paths.get(object_id):
-                new = added_paths[object_id].popleft()
+            elif added_paths.get((_kind(path), object_id)):
+                new = added_paths[_kind(path), object_id].popleft()
                 notes.append(f"IDENTICAL_MOVE {label} -> {json.dumps(new)} ({object_id})")
             else:
                 findings.append(f"REMOVED {label}")
-        elif old_size >= 300 and after[path][1] * 2 < old_size:
+        elif shrunk(old_size, after[path][1]):
             findings.append(f"SHRUNK {label} ({old_size} -> {after[path][1]} bytes)")
 
     status = "REVIEW" if findings else "PASS"
-    summary = f"{status} {base}..{candidate} | Python files {len(before)} -> {len(after)} | Python source-loss check"
+    label = "Python" if python_only else "Tracked regular"
+    summary = f"{status} {base}..{candidate} | {label} files {len(before)} -> {len(after)} | {label} source-loss check"
     return ("\n".join((summary, *notes, *findings)) + "\n", int(bool(findings)))
 
 
@@ -145,11 +165,18 @@ def check_execution_inputs(root, commit, *, sources=None):
         if record:
             metadata, path = record.split("\t", 1)
             inputs[path] = metadata.split()[2]
-    for path, blob in inputs.items():
-        expected = git_bytes(root, "cat-file", "blob", blob)
-        actual = (root / path).read_bytes()
-        if actual != expected and actual.replace(b"\r\n", b"\n") != expected:
-            raise SourceError(f"Verification input differs from committed source: {path}")
+    remaining = list(inputs)
+    while remaining:
+        batch, size = [], 0
+        while remaining and len(batch) < 128 and size < 4 * 1024 * 1024:
+            path = remaining.pop()
+            batch.append(path)
+            size += sources.get(path, (None, 0))[1]
+        blobs = blob_batch(root, [inputs[p] for p in batch])
+        for path, expected in zip(batch, blobs, strict=True):
+            actual = (root / path).read_bytes()
+            if actual != expected and actual.replace(b"\r\n", b"\n") != expected:
+                raise SourceError(f"Verification input differs from committed source: {path}")
     return f"PASS committed execution inputs {commit} | {len(inputs)} files"
 
 
@@ -183,7 +210,7 @@ def verify_core(root, base_ref, ref, *, reviewed_moves=()):
     require_checkout(root, commit)
     if reviewed_moves and (base_ref != baseline or ref != commit):
         raise SourceError("Reviewed moves require exact baseline and candidate commit IDs.")
-    summary, status = audit_python(root, baseline, commit, reviewed_moves=reviewed_moves)
+    summary, status = audit_files(root, baseline, commit, reviewed_moves=reviewed_moves)
     print(summary, end="", flush=True)
     if status:
         return status
@@ -287,6 +314,11 @@ def read_role_review(path, digest, base, commit, changed, required):
 
 def baseline_outcomes(path, base):
     """Read one reviewed audit receipt. It may add obligations, never satisfy them."""
+    prior, digest = baseline_receipt(path)
+    return checked_outcomes(prior, base), digest
+
+
+def baseline_receipt(path):
     with path.open("rb") as source:
         data = source.read(1_048_577)
     if len(data) > 1_048_576:
@@ -295,7 +327,7 @@ def baseline_outcomes(path, base):
         prior = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
     except (ValueError, RecursionError) as error:
         raise SourceError("Expected one baseline JSON receipt.") from error
-    return checked_outcomes(prior, base), hashlib.sha256(data).hexdigest()
+    return prior, hashlib.sha256(data).hexdigest()
 
 
 def checked_outcomes(prior, base):

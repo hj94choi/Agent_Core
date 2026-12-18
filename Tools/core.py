@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
 from Agent_Harness.git_source import SourceError, check_change_scope, resolve_commit
-from Agent_Harness.verification import (audit_python, baseline_outcomes, check_context, check_checkout_paths,
+from Agent_Harness.verification import (audit_files, baseline_outcomes, baseline_receipt, checked_outcomes,
+                                        check_context, check_checkout_paths,
                                         compare_outcomes, read_role_review, _unique_fields,
                                         verify_core, verify_project_unittest)
 
@@ -30,16 +31,38 @@ def coordinate():
     return int(result["status"] == "HOLD")
 
 
+def local_copy(argv):
+    from Agent_Harness.workspace import recovery_copy
+    parser = argparse.ArgumentParser(description=recovery_copy.__doc__, allow_abbrev=False)
+    parser.add_argument("mode", choices=("protect", "recover"))
+    parser.add_argument("--repo", type=Path, required=True)
+    parser.add_argument("--backup", type=Path, required=True)
+    parser.add_argument("--allow-path", action="append", required=True)
+    parser.add_argument("--sha256", required=argv[0] == "recover")
+    args = parser.parse_args(argv)
+    if args.mode == "protect" and args.sha256 is not None:
+        parser.error("Only recover accepts a receipt digest")
+    try:
+        print(json.dumps(recovery_copy(args.repo, args.backup, args.allow_path, restore=args.sha256)))
+    except (OSError, SourceError, ValueError) as error:
+        print(f"Agent Core: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv=None, *, root=ROOT):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] in ("protect", "recover"):
+        return local_copy(argv)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare", "paths", "orchestrate"))
+    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare", "paths", "orchestrate", "protect", "recover"))
     parser.add_argument("--ref", help="Local ref (default: HEAD); explicit fallback for prepare --live")
     parser.add_argument("--live", action="store_true", help="Read the current public GitHub main for prepare")
     parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit or verify")
-    parser.add_argument("--repo", type=Path, help="Audit a different local Git repository")
+    parser.add_argument("--repo", type=Path, help="Review a project. Plain verify --repo checks working files only.")
     parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
     parser.add_argument("--reviewed-move", nargs=2, action="append", default=[], metavar=("OLD", "NEW"),
-                        help="Explicitly reviewed one-to-one edited Python move; requires exact commit IDs")
+                        help="Reviewed one-to-one edited move with exact commit IDs and matching file types")
     parser.add_argument("--allow-path", action="append", default=[], metavar="PATH",
                         help="Check exact committed file scope in audit; repeat per allowed path")
     parser.add_argument("--unit-test", action="append", default=[], metavar="SELECTOR",
@@ -53,8 +76,34 @@ def main(argv=None, *, root=ROOT):
                         help="Reconcile a pinned cross-role review with freshly observed unit tests.")
     parser.add_argument("--role-review-sha256", action="append", default=[], metavar="SHA256",
                         help="Independently reviewed SHA-256 of --role-review.")
-    argv = sys.argv[1:] if argv is None else list(argv)
     args = parser.parse_args(argv)
+    if args.mode in ("protect", "recover"):
+        parser.error("Put protect or recover before the options")
+    previous = None
+    if args.mode == "verify" and args.repo:
+        try:
+            if not args.baseline_receipt:
+                if args.expected_tests is not None or any(v for k, v in vars(args).items() if k not in {"mode", "repo"}):
+                    parser.error("Plain verify --repo accepts only the project root")
+                from Agent_Harness.workspace import audit_workspace
+                result = audit_workspace(args.repo)
+                print(json.dumps(result))
+                return int(bool(result["findings"]))
+            if (not args.ref or not args.allow_path or args.unit_test or args.expected_tests is not None
+                    or args.base_ref or args.require_test or args.role_review or args.role_review_sha256):
+                parser.error("Receipt replay needs --ref and --allow-path. Use audit for a changed test plan.")
+            prior, digest = baseline_receipt(args.baseline_receipt)
+            if not isinstance(prior, dict) or prior.get("role_review") is not None:
+                raise SourceError("Use audit with a fresh review for reviewed role plans.")
+            args.base_ref = prior.get("commit")
+            before = checked_outcomes(prior, args.base_ref)
+            args.unit_test = prior.get("selectors")
+            args.expected_tests = len(before)
+            previous = before, digest
+            args.mode = "audit"
+        except (OSError, SourceError) as error:
+            print(f"Agent Core: {error}", file=sys.stderr)
+            return 2
     if args.mode == "orchestrate":
         if argv != ["orchestrate"]:
             parser.error("orchestrate reads a JSON request from stdin and takes no options")
@@ -75,7 +124,7 @@ def main(argv=None, *, root=ROOT):
     if (args.mode in {"audit", "verify"}) != bool(args.base_ref):
         parser.error("--base-ref is required for audit and verify only")
     if args.mode != "audit" and args.repo:
-        parser.error("--repo is only for audit")
+        parser.error("--repo is available for project audit and verification")
     if args.mode != "prepare" and args.live:
         parser.error("--live is only for prepare")
     if args.mode == "prepare":
@@ -98,7 +147,7 @@ def main(argv=None, *, root=ROOT):
                     print(f"OUTSIDE_SCOPE {json.dumps(path)}", flush=True)
                 if outside:
                     return 1
-            output, status = audit_python(args.repo or root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
+            output, status = audit_files(args.repo or root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
             sys.stdout.buffer.write(output.encode("utf-8"))
             sys.stdout.flush()
             if not status and args.unit_test:
@@ -107,7 +156,7 @@ def main(argv=None, *, root=ROOT):
                                               args.base_ref, ref, changed, args.require_test)
                 required = list(args.require_test)
                 if args.baseline_receipt:
-                    before, digest = baseline_outcomes(args.baseline_receipt, args.base_ref)
+                    before, digest = previous or baseline_outcomes(args.baseline_receipt, args.base_ref)
                     required.extend(name for name in before if name not in args.require_test)
                 receipt, status = verify_project_unittest(
                     args.repo or root, ref, args.unit_test, args.expected_tests,

@@ -64,6 +64,13 @@ def github_http_error(error):
     return SourceError(f"GitHub API request failed (HTTP {error.code}).")
 
 
+def _unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate JSON field")
+    return result
+
+
 def read_public_json(url):
     request = Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "Agent-Core-context"})
     try:
@@ -81,8 +88,8 @@ def read_public_json(url):
     if len(data) > MAX_RESPONSE_BYTES:
         raise SourceError("The public GitHub response exceeded the size limit.")
     try:
-        result = json.loads(data)
-    except ValueError as error:
+        result = json.loads(data, object_pairs_hook=_unique)
+    except (ValueError, RecursionError) as error:
         raise SourceError("GitHub returned malformed JSON.") from error
     if not isinstance(result, dict):
         raise SourceError("GitHub returned an unexpected source record.")
@@ -111,19 +118,33 @@ def context_record(source, commit, blob, data):
     }
 
 
+def _record(fetch, url):
+    """Accept a GitHub object or an explicit MCP result carrying that object."""
+    result = fetch(url)
+    if isinstance(result, dict) and ("isError" in result or "structuredContent" in result):
+        if result.get("isError", False) is not False or result.get("nextCursor"):
+            raise SourceError("MCP read failed or returned a partial result.")
+        result = result.get("structuredContent")
+    if (not isinstance(result, dict) or "error_code" in result or result.get("truncated")
+            or result.get("nextCursor") or result.get("isError")):
+        raise SourceError("Expected one complete GitHub source object.")
+    return result
+
+
 def github_context(fetch):
-    repository_id = fetch(GITHUB_API).get("id")
+    repository_id = _record(fetch, GITHUB_API).get("id")
     if type(repository_id) is not int or repository_id != GITHUB_REPOSITORY_ID:
         raise SourceError(f"Could not verify the public GitHub repository ID ({GITHUB_REPOSITORY_ID}).")
-    branch = fetch(f"{GITHUB_API}/git/ref/heads/main")
+    branch = _record(fetch, f"{GITHUB_API}/git/ref/heads/main")
     target = branch.get("object")
     if (branch.get("ref") != "refs/heads/main" or not isinstance(target, dict)
             or target.get("type") != "commit" or not is_git_id(target.get("sha"))):
         raise SourceError("Could not establish the current public main commit.")
     commit = target["sha"]
-    file = fetch(f"{GITHUB_API}/contents/{SPECIFICATION}?ref={commit}")
+    file = _record(fetch, f"{GITHUB_API}/contents/{SPECIFICATION}?ref={commit}")
     if (file.get("type") != "file" or file.get("path") != SPECIFICATION
-            or file.get("encoding") != "base64" or not isinstance(file.get("content"), str)):
+            or file.get("encoding") != "base64" or not isinstance(file.get("content"), str)
+            or len(file["content"]) > MAX_RESPONSE_BYTES or type(file.get("size")) is not int):
         raise SourceError("GitHub returned an invalid specification file record.")
     try:
         data = base64.b64decode("".join(file["content"].split()), validate=True)

@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.11.0
+**Version:** 0.12.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -63,13 +63,13 @@ Establish the accepted baseline and inspect relevant actual sources before editi
 
 ### RSP-010 — Answer first, then explain
 
-Use the requested language and format; deliver the actual result first. Keep status, blockers and the smallest next action clear. Do not ask the Owner to repeat available information or perform work an eligible executor can do. For unavoidable assistance, prefer a reviewed existing entry point and a compact result; do not routinely require downloads, manual placement or lengthy commands.
+Answer ordinary questions directly in the requested language and format. Keep active constraints across follow-ups. Verify the exact subject, place, date, time zone or version when relevant. Explain a challenged decision against its evidence and correct affected conclusions. Reserve project procedures for actual project work. Keep status, blockers and the smallest next action clear. Do not ask the Owner to repeat available information or perform work an eligible executor can do. For unavoidable assistance, prefer a reviewed existing entry point and a compact result; do not routinely require downloads, manual placement or lengthy commands.
 
 ## 7. Evidence [VER]
 
 ### VER-040 — Do not overstate what a tool proves
 
-Separate observations, inference, Owner reports and tool limitations. Verify claims against applicable sources; report PASS, FAIL, NOT_RUN, UNVERIFIED and BLOCKED accurately. A tool capability, hash, proposed plan or supplied metadata is not proof of authority, actual execution or completion.
+Separate observations, inference, Owner reports and tool limitations. Verify claims against applicable sources; report PASS, FAIL, NOT_RUN, UNVERIFIED and BLOCKED accurately. For tools, MCP and APIs, verify target, operation, response and completeness. Reuse matching reads. Bound time, pagination and retries. After an uncertain write reconcile the actual effect before another attempt. A capability, hash, proposal or status alone cannot establish authority or completion.
 
 ## 8. Execution [AUT]
 
@@ -87,9 +87,9 @@ Diagnose failure and reconcile uncertain effects before retrying; stop dependent
 
 ### AUT-080 — Coordinate work against the product goal
 
-For substantial changes, translate the goal into observable checks. Identify behavior to keep and behavior that must stay absent. Consider current function, foreseeable needs, performance and design. When useful and authorized, give separate agents the same constraints and have each challenge another proposal. Otherwise cover the perspectives in one pass and disclose any relevant limit. Keep small tasks lightweight.
+For substantial changes, translate the goal into observable checks. Identify behavior to keep and behavior that must stay absent. Consider current function, foreseeable needs, performance and design. Start with one executor and the relevant perspectives. Bring in authorized help for a concrete gap, sharing constraints and challenging proposals. Keep small tasks lightweight.
 
-One integrator resolves disagreements against scope and evidence. Defer speculative features with a trigger. Apply useful improvements to the deliverable and test that exact candidate. For material costs compare representative workloads, limits and trade-offs. For UI changes exercise actual user paths including focus transitions. Diagnose missed targets with the relevant role, bound revisions and repeat affected checks. Preserve unmet requirements and existing approvals.
+One integrator resolves disagreements against scope and evidence. Defer speculative features with a trigger. Apply useful improvements to the deliverable and test that exact candidate. Optimize the actual output against representative workloads, including repeat use. Compare time, resource use and quality at the affected stage. For clone, update and build, avoid redundant transfer and work only when source, inputs, artifacts and required checks remain valid. For UI changes exercise actual user paths including focus transitions. Diagnose missed targets with the relevant role, bound revisions and repeat affected checks. Preserve unmet requirements and existing approvals.
 
 ## 9. Development [COD]
 
@@ -113,7 +113,7 @@ Protect credentials, personal and employer information, project data and local-o
 
 ### VIS-010 — Separate observed visuals from guesses
 
-Preserve unrequested visual elements and verify important rendered output, text, geometry and interaction using appropriate actual checks. Do not infer GUI or visual acceptance from a static check; disclose unavailable real-host checks.
+Design around the primary user task. Preserve unrequested elements. Inspect rendered content, hierarchy, geometry and interaction. For web changes check relevant wide and narrow layouts, keyboard and touch paths, slow or missing data, overflow and loading cost. Do not infer GUI or visual acceptance from a static check; disclose unavailable real-host checks.
 
 ## 13. Numerical results [NUM]
 
