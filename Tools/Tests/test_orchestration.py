@@ -235,3 +235,121 @@ class GoalTests(unittest.TestCase):
         self.assertEqual(len(dispatched), 8)
         with self.assertRaises(ValueError):
             drive(goal(), lambda stage, tasks: {"unassigned": {}})
+
+
+class FeedbackTests(unittest.TestCase):
+    def start(self, prior=None):
+        request = goal()
+        request["brief"]["mode"] = "single"
+        request["brief"]["metrics"]["rate"]["baseline"] = [32] * 3
+        request["learning"] = dict(series="refresh", watch_sha256=None)
+        if prior:
+            request["watch"] = deepcopy(prior["watch"])
+            request["brief"]["base"] = request["watch"]["base"]
+            request["learning"]["watch_sha256"] = prior["watch_sha256"]
+        return request
+
+    def run_change(self, prior, index, miss=False, slower=False):
+        request = self.start(prior)
+        prepare(request)
+        if miss:
+            observe(request, f"{index * 2:040x}", status="FAIL")
+            advice, = orchestrate(request)["tasks"]
+            answer(request, advice, cause="Control restored", fix="Remove extra control")
+        row = observe(request, f"{index * 2 + 1:040x}")
+        if slower:
+            row["metrics"]["rate"]["samples"] = [30] * 3
+        result = orchestrate(request)
+        self.assertEqual(result["status"], "REVIEWED")
+        self.assertEqual(result, orchestrate(json.loads(json.dumps(request))))
+        return result
+
+    def test_repeated_repairs_rank_before_tradeoffs_and_age_out(self):
+        one = self.run_change(None, 1, True, True)
+        two = self.run_change(one, 2, True, True)
+        self.assertEqual(two["guidance"]["check_first"], [])
+        request = self.start(two)
+        result = orchestrate(request)
+        guide = result["guidance"]
+        self.assertEqual((guide["samples"], guide["consult"]), (2, "design"))
+        self.assertEqual(guide["check_first"], ["no-bar", "rate"])
+        self.assertEqual(guide["signals"]["rate"], dict(signal="regressed", occurrences=2))
+        self.assertEqual(result["mode"], "single")
+        self.assertEqual([t["context"]["check_first"] for t in result["tasks"]],
+                         [[], [], ["rate"], ["no-bar"]])
+        prepare(request)
+        self.assertEqual(change(request, "b" * 40)["context"]["check_first"], guide["check_first"])
+        three = self.run_change(two, 3, True)
+        self.assertEqual(three["recurred"], ["no-bar"])
+        four = self.run_change(three, 4)
+        five = self.run_change(four, 5)
+        self.assertEqual(len(five["watch"]["learning"]["window"]), 3)
+        self.assertNotIn("Control restored", json.dumps(five["watch"]))
+        resumed = orchestrate(self.start(five))
+        self.assertIsNone(resumed["guidance"]["consult"])
+        self.assertIn("no-bar", resumed["tasks"][-1]["context"]["priority"])
+
+    def test_unavailable_evidence_and_conflict_add_no_learning(self):
+        request = self.start()
+        prepare(request)
+        observe(request, status="NOT_RUN")
+        held = orchestrate(request)
+        self.assertEqual(held["status"], "HOLD")
+        self.assertNotIn("watch_sha256", held)
+        self.assertNotIn("learning", held["watch"])
+        request = self.start()
+        prepare(request)
+        list(request["replies"].values())[-1]["verdict"] = "block"
+        self.assertNotIn("watch_sha256", orchestrate(request))
+
+    def test_scoped_history_pin_and_old_candidate(self):
+        one = self.run_change(None, 1, True)
+        two = self.run_change(one, 2, True)
+        for part, key, value in (("learning", "series", "other"), ("learning", "watch_sha256", None),
+                                 ("brief", "scope", ["other.py"]), ("brief", "mode", "team")):
+            request = self.start(two)
+            request[part][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                orchestrate(request)
+        request = self.start(two)
+        request["brief"]["metrics"]["rate"]["limit"] = 1
+        with self.assertRaises(ValueError):
+            orchestrate(request)
+        request = self.start(two)
+        request["watch"]["learning"]["window"][0]["repaired"] = []
+        with self.assertRaises(ValueError):
+            orchestrate(request)
+        request = self.start(two)
+        prepare(request)
+        with self.assertRaises(ValueError):
+            change(request, one["watch"]["base"])
+
+    def test_malformed_window_rejected_even_with_matching_digest(self):
+        import hashlib
+        result = self.run_change(self.run_change(None, 1), 2)
+        for field, value in (("base", "1" * 40), ("candidate", "a" * 40),
+                             ("repaired", ["extra"]), ("regressed", ["no-bar"]),
+                             ("regressed", ["rate", "rate"])):
+            request = self.start(result)
+            request["watch"]["learning"]["window"][1][field] = value
+            data = json.dumps(request["watch"], sort_keys=True, separators=(",", ":")).encode("ascii")
+            request["learning"]["watch_sha256"] = hashlib.sha256(data).hexdigest()
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                orchestrate(request)
+
+    def test_legacy_review_keeps_original_shape_and_ids(self):
+        import hashlib
+        request = goal()
+        before = orchestrate(request)
+        self.assertNotIn("guidance", before)
+        original = json.dumps(["goal-v1", request["brief"], None], sort_keys=True, separators=(",", ":"))
+        first = before["tasks"][0]
+        chain = hashlib.sha256(original.encode("ascii")).hexdigest()
+        raw = json.dumps([chain, "propose", "function", first["context"]], sort_keys=True, separators=(",", ":"))
+        self.assertNotIn("check_first", first["context"])
+        self.assertEqual(first["id"], hashlib.sha256(raw.encode("ascii")).hexdigest())
+        prepare(request)
+        observe(request)
+        prior = orchestrate(request)
+        self.assertEqual(set(prior["watch"]), {"project", "base", "contracts"})
+        self.assertNotIn("watch_sha256", prior)
