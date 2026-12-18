@@ -70,6 +70,27 @@ Read the status even on exit zero. `NEEDS_INPUT` and `REVIEWED` exit 0, `HOLD` e
 
 After review, retain the compact `watch` value in the authorized project record. Pass it at the top level on the next relevant request starting at that candidate. Preserved checks and observed failures become priorities. Missing or altered obligations need reconciliation against the accepted record. Review changed assertions even when IDs match. Only carry verified lessons across revisions. No automatic storage, model training or permission change occurs.
 
+### Limit host calls and specialist work
+
+For a small allowance the host can run `drive(request, dispatch, max_calls=3)`. This bounds callbacks during that invocation. Zero only inspects state. On `NEEDS_INPUT` with `pause: CALL_LIMIT`, retain the updated request and resume with the remaining authorized budget. Subtract `calls_used` across invocations. Preserve original evidence and reconcile interrupted effects before retrying. A callback may use local tools, one model request or several. This limit neither reads nor caps account usage. A pause never waives a check.
+
+For one primary executor with optional help, set `brief.mode` to `adaptive` and include `brief.specialists` as a list of explicitly authorized roles. Start with `[]` for no delegation. One primary actor covers all four perspectives and keeps all writes and verification. A clean change takes four full callbacks when the host answers each batch completely. Existing single and team requests keep their behavior.
+
+With the optional history below, only a current failure of the same repeatedly repaired check can route a diagnosis to a specialist. Historical advice alone, a within-budget slowdown or unavailable evidence cannot do this. At most one authorized role gets a read-only consultation, selected in priority order. Its actor must differ from the primary. Send only that task's scoped evidence through the approved route. The host must verify permissions and data boundaries before dispatch. The primary handles other diagnoses. The adapter separates batches by `worker` (`primary` or `specialist`). CLI hosts must do the same. For a new mode start a comparable series while retaining required checks. No model is called by the coordinator itself.
+
+For a whole-task budget across restarts, use the optional Python adapter with a trusted store bound to one task. Pass the original input without replies. Create once with `start_calls`. Omit that argument to resume using the same input. A missing record on resume or a second initialization is rejected.
+
+```python
+from Agent_Harness.orchestration import drive_saved
+result = drive_saved(initial, dispatch, read=store.read, save=store.compare_and_swap, start_calls=4)
+# On a later invocation, after checking the task, permissions and current effects
+result = drive_saved(initial, dispatch, read=store.read, save=store.compare_and_swap)
+```
+
+The host supplies durable, access-controlled storage in the approved data boundary. The record includes replies. Use a single writer. `read()` returns the exact current record or `None` only for confirmed absence. `save(old, new)` must atomically compare the prior record (including absence), persist the replacement and return `True` only on success. A blind overwrite is unsafe. The adapter checks readback before dispatch and charges each attempted callback in advance. `calls_used` and `calls_left` refer to the task. Exhaustion stops new calls and leaves required verification pending.
+
+After an uncertain effect, `HOLD` with `pause: RECONCILE` returns pending IDs and a ticket. Verify actual effects and authority independently. Once resolved pass `resolution={"ticket": ticket, "answers": observed_answers}` on resume. Supply verified replies keyed by the pending IDs. Omit a pending answer only after confirming no effect and that a retry is safe. Unresolved cases stay on hold. The ticket binds the record, provides no authentication and never refunds a call. The adapter does not create storage, manage account limits or guarantee exactly-once external effects.
+
 ### Learn which checks to run first
 
 This optional pilot uses the last three comparable reviews to prioritize work. It adds no model calls or verification exemptions. Start with the same request and this additional top-level field.

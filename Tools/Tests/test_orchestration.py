@@ -353,3 +353,206 @@ class FeedbackTests(unittest.TestCase):
         prior = orchestrate(request)
         self.assertEqual(set(prior["watch"]), {"project", "base", "contracts"})
         self.assertNotIn("watch_sha256", prior)
+
+
+class StrategyTests(unittest.TestCase):
+    def start(self, prior=None, roles=("design",)):
+        request = goal()
+        request["brief"].update(mode="adaptive", specialists=list(roles))
+        request["learning"] = dict(series="panel", watch_sha256=None)
+        if prior:
+            request["brief"]["base"] = prior["watch"]["base"]
+            request.update(watch=deepcopy(prior["watch"]))
+            request["learning"]["watch_sha256"] = prior["watch_sha256"]
+        return request
+
+    def history(self):
+        prior = None
+        for first, second in ("bc", "de"):
+            request = self.start(prior)
+            prepare(request)
+            observe(request, first * 40, status="FAIL")
+            task, = orchestrate(request)["tasks"]
+            self.assertEqual(task["worker"], "primary")
+            answer(request, task, cause="Restored bar", fix="Remove it")
+            observe(request, second * 40)
+            prior = orchestrate(request)
+            self.assertEqual(prior["status"], "REVIEWED")
+        return prior
+
+    def test_no_escalation_without_grant_failure_or_matching_evidence(self):
+        prior = self.history()
+        for roles, status, ms in [([], "FAIL", 7), (["design"], "PASS", 9),
+                                  (["performance"], "FAIL", 7), (["design"], "PASS", 7),
+                                  (["design"], "NOT_RUN", 9)]:
+            request = self.start(prior, roles)
+            prepare(request)
+            observe(request, "f" * 40, ms, status)
+            result = orchestrate(request)
+            self.assertTrue(all(t["worker"] == "primary" for t in result.get("tasks", [])))
+            self.assertEqual(result["status"], "HOLD" if status == "NOT_RUN" else
+                             "REVIEWED" if status == "PASS" and ms == 7 else "NEEDS_INPUT")
+
+    def test_one_scoped_consultation_and_primary_keeps_write_and_recheck(self):
+        from Agent_Harness.orchestration import drive
+
+        request = self.start(self.history(), ["performance", "design"])
+        prepare(request)
+        observe(request, "f" * 40, 10, "FAIL")
+        calls = []
+
+        def diagnose(stage, tasks):
+            task, = tasks
+            self.assertEqual(stage, "diagnose")
+            calls.append(task["worker"])
+            if task["worker"] == "specialist":
+                self.assertEqual(task["role"], "design")
+                self.assertEqual(task["context"]["failed"], ["no-bar"])
+                self.assertEqual(set(task["context"]["checks"]), {"no-bar"})
+                self.assertFalse(task["context"]["metrics"])
+                self.assertNotIn("focus", str(task))
+            return {task["id"]: dict(actor="peer" if task["worker"] == "specialist" else "one",
+                                     cause="Extra render", fix="Remove repeated paint")}
+
+        paused = drive(request, diagnose, max_calls=1)
+        self.assertEqual((paused["pause"], paused["calls_used"]), ("CALL_LIMIT", 1))
+        self.assertEqual(paused["tasks"][0]["worker"], "specialist")
+        invalid = deepcopy(request)
+        answer(invalid, paused["tasks"][0], cause="Extra render", fix="Remove repeated paint")
+        with self.assertRaises(ValueError):
+            orchestrate(invalid)
+        resumed = drive(request, diagnose, max_calls=1)
+        self.assertEqual(calls, ["primary", "specialist"])
+        self.assertEqual((resumed["stage"], resumed["tasks"][0]["worker"]), ("revise", "primary"))
+        observe(request, "1" * 40)
+        self.assertEqual(drive(request, diagnose, max_calls=0)["status"], "REVIEWED")
+
+    def test_host_budget_resume_does_not_replay_a_write(self):
+        from Agent_Harness.orchestration import drive
+
+        request = self.start()
+        reference = deepcopy(request)
+        prepare(reference)
+        observe(reference)
+        calls = []
+
+        def host(stage, tasks):
+            calls.append((stage, len(tasks)))
+            return {t["id"]: reference["replies"][t["id"]] for t in tasks}
+
+        self.assertEqual(drive(request, host, max_calls=0)["calls_used"], 0)
+        pause = drive(request, host, max_calls=3)
+        self.assertEqual((pause["stage"], pause["pause"], pause["completion"]),
+                         ("verify", "CALL_LIMIT", "NOT_RUN"))
+        done = drive(json.loads(json.dumps(request)), host, max_calls=1)
+        self.assertEqual((done["status"], done["calls_used"]), ("REVIEWED", 1))
+        self.assertEqual(calls, [("propose", 4), ("challenge", 4), ("implement", 1), ("verify", 1)])
+
+    def test_invalid_grants_and_budgets_fail_closed(self):
+        from Agent_Harness.orchestration import drive
+
+        for roles in (["unknown"], ["design"] * 2, [False]):
+            with self.assertRaises(ValueError):
+                orchestrate(self.start(roles=roles))
+        for budget in (-1, 1.5, True):
+            with self.assertRaises(ValueError):
+                drive(self.start(), None, max_calls=budget)
+        request = self.start()
+        prepare(request)
+        request["brief"]["specialists"] = []
+        with self.assertRaises(ValueError):
+            orchestrate(request)
+
+
+class SavedDispatchTests(unittest.TestCase):
+    def setUp(self):
+        from Agent_Harness.orchestration import drive_saved
+        self.drive = drive_saved
+        self.input = dict(brief=dict(goal()["brief"], mode="adaptive", specialists=[]))
+        self.data = None
+        self.calls = []
+        self.example = dict(deepcopy(self.input), replies={})
+        prepare(self.example)
+        observe(self.example)
+
+    def save(self, old, new):
+        if self.data != old:
+            return False
+        self.data = json.loads(json.dumps(new))
+        return True
+
+    def host(self, stage, tasks):
+        self.calls.append(stage)
+        return {t["id"]: self.example["replies"][t["id"]] for t in tasks}
+
+    def run_saved(self, **options):
+        return self.drive(self.input, options.pop("dispatch", self.host), read=lambda: self.data,
+                          save=options.pop("save", self.save), **options)
+
+    def test_total_limit_survives_restarts_and_changed_input(self):
+        with self.assertRaises(ValueError):
+            self.run_saved()
+        first = self.run_saved(start_calls=3)
+        self.assertEqual((first["pause"], first["stage"], first["calls_left"]), ("CALL_LIMIT", "verify", 0))
+        self.assertEqual(self.run_saved(), first)
+        with self.assertRaises(ValueError):
+            self.run_saved(start_calls=4)
+        self.input["brief"]["goal"] = "other"
+        with self.assertRaises(ValueError):
+            self.run_saved()
+        self.assertEqual(self.calls, ["propose", "challenge", "implement"])
+
+    def test_interrupted_write_is_reconciled_without_replay(self):
+        observed = {}
+
+        def interrupt(stage, tasks):
+            reply = self.host(stage, tasks)
+            if stage == "implement":
+                observed.update(reply)
+                raise TimeoutError("effect unknown")
+            return reply
+
+        with self.assertRaises(TimeoutError):
+            self.run_saved(dispatch=interrupt, start_calls=4)
+        blocked = self.run_saved()
+        self.assertEqual((blocked["status"], blocked["pause"], blocked["calls_left"]), ("HOLD", "RECONCILE", 1))
+        self.assertNotIn("tasks", blocked)
+        with self.assertRaises(ValueError):
+            self.run_saved(resolution=dict(ticket="stale", answers=observed))
+        done = self.run_saved(resolution=dict(ticket=blocked["ticket"], answers=observed))
+        self.assertEqual((done["status"], done["calls_left"]), ("REVIEWED", 0))
+        self.assertEqual(self.run_saved(), done)
+        self.assertEqual(self.calls.count("implement"), 1)
+
+    def test_failed_reservation_or_readback_never_dispatches(self):
+        for fake_success in (False, True):
+            self.data = None
+            with self.assertRaises(ValueError):
+                self.run_saved(start_calls=4, save=lambda a, b: self.save(a, b) if a is None else fake_success)
+            self.assertEqual(self.calls, [])
+
+    def test_lost_settlement_does_not_refund_or_replay(self):
+        def fail(old, new):
+            return False if old and old["pending"] else self.save(old, new)
+        with self.assertRaises(ValueError):
+            self.run_saved(start_calls=1, save=fail)
+        blocked = self.run_saved()
+        self.assertEqual(blocked["pause"], "RECONCILE")
+        self.assertEqual(blocked["calls_left"], 0)
+        self.assertEqual(self.calls, ["propose"])
+
+    def test_partial_batch_resumes_only_missing_roles(self):
+        def one(stage, tasks):
+            return self.host(stage, tasks[:1])
+        result = self.run_saved(start_calls=5, dispatch=one)
+        self.assertEqual(len(result["tasks"]), 3)
+        self.assertEqual(self.run_saved()["status"], "REVIEWED")
+        self.assertEqual(self.data["used"], 5)
+
+    def test_malformed_partial_answer_cannot_poison_checkpoint(self):
+        def invalid(stage, tasks):
+            return {tasks[0]["id"]: dict(actor="one", risk="Missing proposal")}
+        with self.assertRaises(ValueError):
+            self.run_saved(start_calls=2, dispatch=invalid)
+        self.assertEqual(self.data["replies"], {})
+        self.assertEqual(self.run_saved()["pause"], "RECONCILE")
