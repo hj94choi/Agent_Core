@@ -70,6 +70,20 @@ Read the status even on exit zero. `NEEDS_INPUT` and `REVIEWED` exit 0, `HOLD` e
 
 After review, retain the compact `watch` value in the authorized project record. Pass it at the top level on the next relevant request starting at that candidate. Preserved checks and observed failures become priorities. Missing or altered obligations need reconciliation against the accepted record. Review changed assertions even when IDs match. Only carry verified lessons across revisions. No automatic storage, model training or permission change occurs.
 
+### Learn which checks to run first
+
+This optional pilot uses the last three comparable reviews to prioritize work. It adds no model calls or verification exemptions. Start with the same request and this additional top-level field.
+
+```json
+{"learning":{"series":"warm-list-refresh","watch_sha256":null}}
+```
+
+Choose a stable series for the same task family and environment. Only after checking the actual evidence and accepting a `REVIEWED` candidate, retain its `watch` and `watch_sha256` in the authorized task record. On the next request use that candidate as the base, return the watch unchanged, and put the **previously trusted** digest in `learning.watch_sha256`. The digest covers the watch encoded as Python `json.dumps(watch, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("ascii")`. It detects replacement against a trusted pin. It cannot authenticate supplied observations or prove a review happened. A held attempt produces no new learning pin.
+
+The host checks `guidance.check_first` before scheduling verification. Two or more first-attempt misses corrected in the reviewed window put a check first. Repeated final metric regressions within budget follow. Counts break ties within each group, then IDs. `consult` names the role responsible for the first item. Use that perspective in the current executor unless separate help is warranted and authorized. The same hints appear in proposal and verification tasks. Keep every required check. `recurred` lists highlighted signals observed again, allowing comparison with the next result. A quiet window removes the extra priority while preserving existing obligations.
+
+The tool checks project, exact source continuity, series, mode, paths and check and metric definitions. Baseline samples can be refreshed. Reconcile changed work or a different integration commit before starting a new series. Keep outstanding checks and approved exclusions. To stop the pilot, retain the original record and pass only the ordinary watch fields (`project`, `base`, `contracts`) without the top-level learning field. The tool never writes a learning store or modifies policy.
+
 ## Review a project change
 
 Keep one current task record in the project or its approved private store. Link the public rules and any required private instructions by reference. Before resuming, compare the recorded project, baseline and outstanding checks with the current source and task. Treat a completed step from an older revision as history. Reuse matching evidence and keep open checks visible.

@@ -3,6 +3,7 @@ import hashlib
 import json
 import math
 import re
+from collections import Counter
 from operator import gt, lt
 from statistics import median
 
@@ -53,7 +54,7 @@ def _samples(values):
     return median(values)
 
 
-def _validate(brief, watch):
+def _validate(brief, watch, learning):
     keys = {"project", "goal", "base", "scope", "mode", "checks", "metrics"}
     _require(isinstance(brief, dict), "Missing brief")
     _fields(brief, keys if brief.get("metrics") else keys | {"no_metrics"})
@@ -85,12 +86,56 @@ def _validate(brief, watch):
             _samples(spec["baseline"])
         contracts[key] = _digest({k: v for k, v in spec.items() if k != "baseline"})
     if watch is not None:
-        _fields(watch, ("project", "base", "contracts"))
+        names = {"project", "base", "contracts"}
+        if learning and isinstance(watch, dict) and "learning" in watch:
+            names.add("learning")
+        _fields(watch, names)
         _require((watch["project"], watch["base"]) == (brief["project"], brief["base"])
                  and isinstance(watch["contracts"], dict)
                  and all(contracts.get(k) == v and k in contracts for k, v in watch["contracts"].items()),
                  "Reconcile stale, missing or changed regression obligations")
     return contracts
+
+
+def _feedback(learning, brief, contracts, watch):
+    """Read up to three reviewed transitions for the same work and checks."""
+    _fields(learning, ("series", "watch_sha256"))
+    _require(_text(learning["series"]), "Name a comparable task series")
+    pin = _digest(watch) if watch is not None else None
+    _require(learning["watch_sha256"] == pin, "Expected the independently pinned watch")
+    scope = _digest(["review-v1", learning["series"], brief["project"], brief["mode"],
+                     sorted(brief["scope"]), contracts])
+    window = []
+    if watch is not None and "learning" in watch:
+        saved = watch["learning"]
+        _fields(saved, ("scope", "window"))
+        window = saved["window"]
+        _require(saved["scope"] == scope and isinstance(window, list) and 1 <= len(window) <= 3,
+                 "Incomparable or invalid review history")
+        seen = set()
+        expected = brief["base"]
+        for row in reversed(window):
+            _fields(row, ("base", "candidate", "repaired", "regressed"))
+            _require(row["candidate"] == expected and _source(row["base"])
+                     and len(row["base"]) == len(expected) and expected not in seen,
+                     "Disconnected or repeated review")
+            seen.add(expected)
+            expected = row["base"]
+            for name, allowed in (("repaired", watch["contracts"]), ("regressed", brief["metrics"])):
+                keys = row[name]
+                _require(isinstance(keys, list) and all(map(_text, keys))
+                         and keys == sorted(set(keys)) and set(keys) <= allowed.keys(),
+                         "Unrecognized review evidence")
+        _require(expected not in seen, "Review history contains a cycle")
+
+    # Repeated corrections take precedence over within-budget trade-offs.
+    repeated = {}
+    for name in ("repaired", "regressed"):
+        counts = Counter(key for row in window for key in row[name])
+        for key in sorted(counts, key=lambda k: (-counts[k], k)):
+            if counts[key] >= 2:
+                repeated.setdefault(key, dict(signal=name, occurrences=counts[key]))
+    return dict(scope=scope, window=window), repeated
 
 
 def _unit_plan(brief, change, reviews, chain):
@@ -168,9 +213,10 @@ def _observe(brief, change, plan, observed):
 def orchestrate(request):
     """Return only missing tasks from the first unfinished batch, or a review result."""
     _require(isinstance(request, dict) and "brief" in request
-             and request.keys() <= {"brief", "watch", "replies"}, "Expected one goal request")
+             and request.keys() <= {"brief", "watch", "replies", "learning"}, "Expected one goal request")
     brief, watch, replies = request["brief"], request.get("watch"), request.get("replies", {})
-    contracts = _validate(brief, watch)
+    learning = "learning" in request
+    contracts = _validate(brief, watch, learning)
     _require(isinstance(replies, dict), "Expected replies by task ID")
     team = brief["mode"] == "team"
     actors, used, history = {}, set(), []
@@ -178,6 +224,9 @@ def orchestrate(request):
     focus.update(k for k, spec in brief["checks"].items() if spec["preserve"])
     state = dict(mode=brief["mode"], history=history, completion="NOT_RUN", provenance="UNVERIFIED")
     chain = _digest(["goal-v1", brief, watch])
+    if learning:
+        memory, repeated = _feedback(request["learning"], brief, contracts, watch)
+        chain = _digest([chain, request["learning"]])
 
     def batch(stage, assignments):
         nonlocal chain
@@ -206,13 +255,28 @@ def orchestrate(request):
         if status:
             state.update(status=status, watch=dict(project=brief["project"], base=history[-1]["candidate"],
                                                    contracts={k: contracts[k] for k in sorted(focus)}))
+            if learning and status == "REVIEWED":
+                row = dict(base=brief["base"], candidate=history[-1]["candidate"],
+                           repaired=sorted(history[0]["failed"]),
+                           regressed=sorted(k for k, v in history[-1]["metrics"].items() if v["regressed"]))
+                state["watch"]["learning"] = dict(scope=memory["scope"], window=memory["window"][-2:] + [row])
+                state["watch_sha256"] = _digest(state["watch"])
+                state["recurred"] = sorted(k for k, signal in repeated.items()
+                                           if k in row[signal["signal"]])
         return state
 
     def owner(key):
         return brief["checks"][key]["role"] if key in brief["checks"] else "performance"
 
-    proposals = batch("propose", {r: dict(prompt=PROMPTS[r], priority=sorted(
-        k for k in focus if owner(k) == r)) for r in ROLE_NAMES})
+    assignments = {r: dict(prompt=PROMPTS[r], priority=sorted(
+        k for k in focus if owner(k) == r)) for r in ROLE_NAMES}
+    if learning:
+        first = list(repeated)
+        state["guidance"] = dict(samples=len(memory["window"]), signals=repeated, check_first=first,
+                                 consult=owner(first[0]) if first else None)
+        for role, task in assignments.items():
+            task["check_first"] = [k for k in first if owner(k) == role]
+    proposals = batch("propose", assignments)
     if proposals is None:
         return finish()
     for answer in proposals.values():
@@ -248,8 +312,14 @@ def orchestrate(request):
             _require(_text(row["reason"]) and row["decision"] in ("apply", "defer", "reject")
                      and (row["decision"] != "apply" or role in covered and role != "future"),
                      "An applied proposal needs a check. Keep speculative features deferred.")
+        if learning:
+            _require(all(candidate not in (r["base"], r["candidate"]) for r in memory["window"]),
+                     "Replayed candidate in review history")
         plan = _unit_plan(brief, change, reviews, chain)
-        observations = batch("verify", {"design": dict(change=change, unit_plan=plan)})
+        verification = dict(change=change, unit_plan=plan)
+        if learning:
+            verification["check_first"] = first
+        observations = batch("verify", {"design": verification})
         if observations is None:
             return finish()
         result = _observe(brief, change, plan, observations["design"])
