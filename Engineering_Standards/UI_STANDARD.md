@@ -53,6 +53,16 @@ A possible compact starting point (logical pixels; adjust to actual fonts, platf
 
 Use system fonts and suitable language fallbacks. Determine minimum size, scrolling and panel collapse from actual content, font metrics, DPI and available display area. Avoid excessive animation, borders, shadows and decoration. A theme is supported only when implemented and verified.
 
+### Readability and spacing in applications and on the web
+
+Name the task the user finds difficult, such as matching a value to its heading or distinguishing two groups at a glance. Compare the affected view with an accepted counterpart in the same product. If a view is missing, state which conclusions remain provisional.
+
+- **Preserve the visual baseline.** For a spacing correction, keep the font family and fallback, size, weight, line height, surface opacity and emphasis of each role. Change them for a demonstrated problem or requested redesign. Check the same roles in adjacent windows, panels and pages. For new surfaces, start with a small set of shared roles and test the actual fonts and scripts.
+- **Measure visible gaps.** Inspect text, icons, badges and controls on both axes. Include nested padding, alignment, transparent icon insets, line boxes and scrollbar space. Compare gaps within groups, between groups and at outer edges. Move spare room to crowded areas while protecting readable line lengths, stable numeric alignment, content growth, focus rings and hit targets.
+- **Check grouping.** Two 40-unit groups centered in adjacent 44-unit columns leave 4 units between them. If icons within each group are also 4 units apart, all the icons appear equally related. Widening each column to 52 units creates a 12-unit gap without resizing the icons. Derive actual targets from the content and reference.
+- **Preserve meaning.** Reuse accessible state cues. If color alone is insufficient, consider a compact shape with an accessible name. Keep unrelated fields free of duplicate labels. On translucent surfaces, check boundaries against bright, dark and busy backgrounds with fills and markers present. Inspect inherited opacity, clipping and scaling. Keep guides distinct from active regions.
+
+
 ## Custom title bars
 
 Use native window controls unless a custom header is explicitly chosen. Integrate a custom title bar with the outer window: no detached panel margin, border or rounded lower corners; follow the real outer shape at the upper corners. Put the app icon and title on the left and necessary window controls on the right. Keep pointer hover/press effects restrained, avoid persistent decorative mouse-focus borders, and retain visible keyboard focus. Preserve moving, resizing, minimizing, maximizing/restoring, closing and supported native Snap behavior. Do not silently substitute a native title bar for an approved custom-header requirement. Verify actual window controls, DPI, accessibility and appearance on supported Windows hosts separately from source or simulated GUI checks.
@@ -114,6 +124,8 @@ Store style resources within the owning package. Preserve technology-native reso
 
 ## Verification
 
+For readability changes, compare the same content and state before and after at typical and tight supported sizes. Include short and long localized values, relevant text scaling or zoom and any scrollbar or state transition that changes available space. Verify the reported gap, neighboring content and preserved style roles. For a recurring defect, add a focused check to the existing UI or browser tests that would fail on the old example. Check an actual distance alongside alignment. A symmetric layout can waste space on both sides. Distinguish model estimates, inspected renders and real-use acceptance.
+
 Compare before/after behavior on equivalent hosts: minimum/default/maximized window, high DPI, supported themes, long paths, empty/large lists, keyboard access, sorting/filtering, progress, cancellation, error and update/relaunch behavior. Repeat log opening/closing and state changes to verify base layout stability and retained log content. Check that background work does not block input or unexpectedly change data.
 
 For changed buttons and panel toggles verify initial/default focus, pointer click and leave, Tab/Shift+Tab, keyboard activation, deactivate/reactivate, repeated open/close, externally changed visibility, failure and supported themes; retain primary control geometry during log expansion. Reuse an accepted compatible reference implementation and affected regression evidence before introducing another solution.
@@ -122,7 +134,7 @@ Follow [DEVELOPMENT.md](DEVELOPMENT.md) for risk-based verification and [BUILD.m
 
 ## Responsive web design
 
-Start from the audience, primary action and real content. Identify the reading order, visual hierarchy and action states before choosing layout, type, spacing and imagery. Borrow principles from references while preserving the product's identity. Avoid copying a desktop frame into a web page. Check the initial viewport with representative data, including long localized text.
+Start from the audience, primary action and real content. Apply the [readability and spacing checks](#readability-and-spacing-in-applications-and-on-the-web) at the relevant widths. Identify the reading order, visual hierarchy and action states before choosing layout, type, spacing and imagery. Borrow principles from references while preserving the product's identity. Avoid copying a desktop frame into a web page. Check the initial viewport with representative data, including long localized text.
 
 - Give the main action a clear label, visible focus and immediate feedback. Support keyboard, pointer and touch. Keep tab order meaningful, return focus after dialogs and provide text or shape alongside color. Avoid hover-only operations.
 - Reflow at content breakpoints. Inspect a narrow phone and a wide desktop, intermediate widths near transitions and increased text size. Check overflow, overlap, wrapping, fixed navigation and whether the on-screen keyboard hides the active field. Keep deliberate horizontal scrolling local to a table or canvas.
