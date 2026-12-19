@@ -185,9 +185,20 @@ class ProjectFeedback(unittest.TestCase):
         desk.window, desk.progress, desk.tabs = Mock(), Mock(), Mock()
         desk.output, desk.insights = Mock(), Mock()
         desk.storage, desk.state = Mock(), Mock()
-        desk.buttons = {name: Mock() for name in ("open", "diagnose", "restore", "copy")}
+        desk.buttons = {name: Mock() for name in ("open", "diagnose", "restore", "copy", "folder")}
         desk.results = Queue()
         desk.plan = None
+        desk.root = None
+        desk.refresh()
+        desk.buttons["open"].configure.assert_any_call(style="Main.TButton")
+        desk.root = self.src
+        desk.refresh()
+        desk.buttons["diagnose"].configure.assert_any_call(style="Main.TButton")
+        desk.buttons["folder"].configure.assert_any_call(text="연결 해제")
+        desk.folder = None
+        desk.refresh()
+        desk.buttons["folder"].configure.assert_called_with(text="기록 연결")
+        desk.folder = self.folder
 
         def click(name, data=None):
             desk.start(name, data)

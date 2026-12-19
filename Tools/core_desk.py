@@ -176,67 +176,83 @@ class Desk:
         self.root = self.folder = self.plan = None
         self.results = queue.Queue()
         self.buttons, self.busy, self.notes = {}, False, []
-        window.title("Core Desk  ·  프로젝트 진단과 복구")
-        window.configure(bg="#eff3f8")
-        window.geometry("960x680")
-        window.minsize(760, 560)
+        window.title("Core Desk")
+        canvas, ink, muted = "#f4f6fa", "#172b44", "#465c73"
+        window.configure(bg=canvas)
+        window.geometry("820x540")
         window.columnconfigure(0, weight=1)
         window.rowconfigure(2, weight=1)
         font = "Malgun Gothic" if sys.platform == "win32" else "Noto Sans CJK KR"
         self.font = (font, 10)
         style = ttk.Style(window)
         style.theme_use("clam")
-        style.configure("TButton", padding=(12, 8), background="#ffffff", foreground="#1b3246",
-                        font=self.font, bordercolor="#c8d2dc", relief="flat")
-        style.map("TButton", background=[("disabled", "#e9edf2"), ("pressed", "#bdd8fa"),
-                                         ("active", "#e5f0ff")], foreground=[("disabled", "#596774")])
-        style.configure("Main.TButton", background="#174fab", foreground="white")
+        style.configure("TButton", padding=(10, 4), background="white", foreground=ink,
+                        font=self.font, bordercolor="#bdc9d8", relief="flat")
+        style.map("TButton", background=[("disabled", "#edf1f6"), ("pressed", "#d2e2fc"),
+                                         ("active", "#e5f0ff")], foreground=[("disabled", "#5c6b80")],
+                  bordercolor=[("focus", "#1756ad")])
+        style.configure("Main.TButton", background="#174fab", foreground="white", focuscolor="white")
         style.map("Main.TButton", background=[("disabled", "#dde5ed"), ("pressed", "#0d3476"),
                                               ("active", "#2463c4")])
-        style.configure("TNotebook.Tab", padding=(16, 9), font=self.font)
-        style.map("TNotebook.Tab", background=[("selected", "#fff")],
+        style.configure("TNotebook", background=canvas, borderwidth=0)
+        style.configure("TNotebook.Tab", padding=(12, 5), font=self.font, background="#e6ebf2",
+                        foreground=muted)
+        style.map("TNotebook.Tab", background=[("selected", "white")],
                   foreground=[("selected", "#134c9c")])
-        header = tk.Frame(window, bg="#132e46", padx=20, pady=14)
+        header = tk.Frame(window, bg="white", padx=12, pady=8)
         header.grid(row=0, column=0, sticky="ew")
         header.columnconfigure(1, weight=1)
-        tk.Label(header, text="Core Desk", bg="#132e46", fg="white", font=(font, 17, "bold")).grid(row=0, column=0)
-        self.project = tk.Label(header, text="로컬 Git 프로젝트를 선택하세요", bg="#132e46",
-                                fg="#dce9fc", font=self.font, anchor="w", width=12)
-        self.project.grid(row=0, column=1, sticky="ew", padx=20)
+        tk.Label(header, text="Core Desk", bg="white", fg=ink,
+                 font=(font, 14, "bold")).grid(row=0, column=0)
+        self.project = tk.Label(header, text="프로젝트를 선택하세요", bg="white", fg=muted,
+                                font=self.font, anchor="w", width=12)
+        self.project.grid(row=0, column=1, sticky="ew", padx=12)
         self.button(header, "open", "프로젝트 열기", self.choose_project).grid(row=0, column=2)
-        tools = tk.Frame(window, bg="#eff3f8")
-        tools.grid(row=1, column=0, sticky="ew", padx=18, pady=14)
-        controls = [("diagnose", "진단", lambda: self.start("diagnose")),
-                    ("verify", "커밋 검증", lambda: self.start("verify")),
-                    ("backup", "선택 백업", self.backup), ("preview", "복구 미리보기", self.preview),
-                    ("restore", "복구 실행", self.restore)]
-        for name, label, command in controls:
-            self.button(tools, name, label, command).pack(side="left", padx=(0, 6))
-        self.button(tools, "folder", "기록 폴더 연결", self.connect).pack(side="right")
+        tools = tk.Frame(window, bg=canvas)
+        tools.grid(row=1, column=0, sticky="ew", padx=12, pady=8)
+        tools.columnconfigure(1, weight=1)
+        checks = tk.Frame(tools, bg=canvas)
+        checks.grid(row=0, column=0, sticky="w")
+        files = tk.Frame(tools, bg=canvas)
+        files.grid(row=0, column=2, sticky="e")
+        self.button(checks, "diagnose", "진단", lambda: self.start("diagnose")).pack(side="left")
+        self.button(checks, "verify", "커밋 검증", lambda: self.start("verify")).pack(side="left", padx=(4, 0))
+        self.button(files, "backup", "선택 백업", self.backup).pack(side="left")
+        self.button(files, "preview", "복구 미리보기", self.preview).pack(side="left", padx=4)
+        self.button(files, "restore", "복구 실행", self.restore).pack(side="left")
         self.tabs = ttk.Notebook(window)
-        self.tabs.grid(row=2, column=0, sticky="nsew", padx=18)
+        self.tabs.grid(row=2, column=0, sticky="nsew", padx=12)
         def panel(title):
             box = ScrolledText(self.tabs, font=self.font, width=42, height=6, wrap="word",
-                               bg="white", fg="#193752", padx=18, pady=14, spacing3=5,
+                               bg="white", fg=ink, padx=12, pady=10, spacing3=4,
                                relief="flat", state="disabled", takefocus=True)
             self.tabs.add(box.frame, text=title)
             return box
         self.output = panel("작업 결과")
         self.insights = panel("다음 점검")
-        self.write(self.output, ["프로젝트를 열면 작업 파일을 진단합니다.",
-            "커밋 검증은 최근 커밋과 첫 부모 사이의 삭제·축소를 확인합니다.",
-            "수정 전에 필요한 파일을 선택 백업하세요. 복구는 미리보기 후 누락된 파일에만 적용됩니다.",
-            "신뢰하는 프로젝트와 백업만 사용하고 작업 중에는 다른 편집을 멈춰 주세요."])
-        self.write(self.insights, ["기록 폴더를 연결하면 이후 진단과 검증 결과를 이 PC에 요약합니다.",
+        self.write(self.output, ["프로젝트 열기  ·  Ctrl+O", "신뢰하는 Git 폴더를 열면 진단이 시작됩니다. 작업 중에는 편집을 멈춰 주세요.", "",
+            "진단  ·  F5     작업 파일과 스테이징의 삭제·축소를 확인합니다.",
+            "커밋 검증     최근 커밋과 첫 부모를 비교합니다.", "",
+            "선택 백업으로 파일을 보관하세요. 신뢰하는 백업을 미리 보고 누락 파일만 복구할 수 있습니다."])
+        self.write(self.insights, ["기록을 연결하면 이후 진단과 검증 결과를 이 PC에 요약합니다.",
             "동일한 검사를 여러 번 눌러도 반복 문제로 집계하지 않습니다. 자동 전송하지 않습니다."])
-        bottom = tk.Frame(window, bg="#eff3f8")
-        bottom.grid(row=3, column=0, sticky="ew", padx=18, pady=12)
-        self.state = tk.Label(bottom, text="대기", font=(font, 10, "bold"), fg="#193752", bg="#eff3f8")
+        bottom = tk.Frame(window, bg=canvas)
+        bottom.grid(row=3, column=0, sticky="ew", padx=12, pady=8)
+        self.state = tk.Label(bottom, text="대기", font=(font, 10, "bold"), fg=ink, bg=canvas)
         self.state.pack(side="left")
-        self.progress = ttk.Progressbar(bottom, mode="indeterminate", length=90)
-        self.storage = tk.Label(bottom, text="기록 꺼짐", font=self.font, fg="#425970", bg="#eff3f8")
-        self.storage.pack(side="left", padx=14)
-        self.button(bottom, "copy", "점검 요약 복사", self.copy).pack(side="right")
+        self.progress = ttk.Progressbar(bottom, mode="indeterminate", length=72)
+        records = tk.Frame(bottom, bg=canvas)
+        records.pack(side="right")
+        self.storage = tk.Label(records, text="기록 꺼짐", font=self.font, fg=muted, bg=canvas)
+        self.storage.pack(side="left", padx=(0, 8))
+        self.button(records, "folder", "기록 연결", self.connect).pack(side="left")
+        self.button(records, "copy", "요약 복사", self.copy).pack(side="left", padx=(4, 0))
+        # Allow space for both groups, long status and a busy indicator at the current font scale.
+        window.update_idletasks()
+        window.minsize(max(580, tools.winfo_reqwidth() + 40, header.winfo_reqwidth(),
+                           records.winfo_reqwidth() + self.progress.winfo_reqwidth()
+                           + self.buttons["preview"].winfo_reqwidth() * 2 + 64),
+                       max(380, window.winfo_reqheight()))
         window.protocol("WM_DELETE_WINDOW", self.close)
         window.bind("<Control-o>", lambda e: self.buttons["open"].invoke())
         window.bind("<F5>", lambda e: self.buttons["diagnose"].invoke())
@@ -244,8 +260,7 @@ class Desk:
 
     def button(self, parent, name, label, command):
         from tkinter import ttk
-        button = ttk.Button(parent, text=label, width=-6, command=command,
-                            style="Main.TButton" if name == "diagnose" else "TButton")
+        button = ttk.Button(parent, text=label, width=-4, command=command)
         self.buttons[name] = button
         return button
 
@@ -261,7 +276,11 @@ class Desk:
                       and (name != "restore" or self.plan is not None)
                       and (name != "copy" or bool(self.notes)))
             button.configure(state="normal" if active else "disabled")
-        self.storage.configure(text="로컬 기록 연결됨" if self.folder else "기록 꺼짐")
+        primary = "open" if self.root is None else "diagnose"
+        for name in ("open", "diagnose"):
+            self.buttons[name].configure(style="Main.TButton" if name == primary else "TButton")
+        self.buttons["folder"].configure(text="연결 해제" if self.folder else "기록 연결")
+        self.storage.configure(text="기록 켜짐" if self.folder else "기록 꺼짐")
 
     def choose_project(self):
         selected = self.dialog.askdirectory(title="신뢰하는 Git 프로젝트의 최상위 폴더", mustexist=True)
@@ -274,7 +293,6 @@ class Desk:
     def connect(self):
         if self.folder:
             self.folder, self.plan, self.notes = None, None, []
-            self.buttons["folder"].configure(text="기록 폴더 연결")
             self.write(self.insights, ["연결을 해제했습니다. 저장된 기록은 삭제되지 않습니다."])
             self.refresh()
             return
@@ -314,7 +332,7 @@ class Desk:
         self.refresh()
         self.tabs.select(0)
         self.write(self.output, [str(self.root), "작업 중…"])
-        self.progress.pack(side="left", padx=8)
+        self.progress.pack(side="left", after=self.state, padx=8)
         self.progress.start(15)
         root, folder = self.root, self.folder
         self.started = time.monotonic()
@@ -339,7 +357,6 @@ class Desk:
             if summary is None:
                 self.folder = None
             else:
-                self.buttons["folder"].configure(text="기록 연결 해제")
                 self.tabs.select(1)
         if summary is not None:
             self.notes = recommendations(summary)
@@ -352,7 +369,7 @@ class Desk:
     def copy(self):
         self.window.clipboard_clear()
         self.window.clipboard_append("\n".join(self.notes))
-        self.state.configure(text="점검 요약 복사됨")
+        self.state.configure(text="요약 복사됨")
 
     def close(self):
         if self.busy:

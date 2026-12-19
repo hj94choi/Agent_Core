@@ -2,6 +2,14 @@
 
 Design compact, readable, accessible applications around their actual tasks. The following patterns are technology-neutral reference designs; apply them selectively rather than copying one application's layout into another.
 
+## Compact actions across desktop and web
+
+Start with the most frequent task. Reuse the family's type roles, spacing, controls and [icon conventions](ICONS.md#family-and-interface-icons) in the product's own layout. Prefer one clearly identifiable next action per group. Let quieter actions share a baseline. Remove repeated headings, large empty rows and redundant instructions before reducing text or click areas. Put related controls together and leave a larger gap between groups. Keep exceptional options discoverable under a named disclosure.
+
+Use the shortest familiar verb that predicts the result. Add the object when nearby actions could be confused. For example, “Save” works beside one preset. Keep “Save copy” distinct from “Overwrite”. Give the same operation the same name in navigation, shortcuts, menus and help. Preserve the target, scope and consequence of consent, payment, recovery and deletion. Keep fuller explanations available to keyboard, touch and assistive technology users. A tooltip alone cannot carry an essential distinction.
+
+Check whether someone can identify the action, predict its effect and find the resulting state without opening help. Compare sibling views using the same data, including empty, busy, error and completed states. Test the longest translated labels at the narrowest supported width and at increased text size. Let groups reflow or stack before clipping text or shrinking hit targets.
+
 ## Workspace layout
 
 A sidebar workspace is appropriate for multi-function management tools:
