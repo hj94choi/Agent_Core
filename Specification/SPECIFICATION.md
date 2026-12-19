@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.12.0
+**Version:** 0.12.1
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -132,5 +132,7 @@ For authorized integration, verify the target, reviewed base/head, scope, applic
 ### FBK-040 — Classify root causes precisely
 
 Correct proven mistakes in the original scope. Distinguish rule gaps, noncompliance, code defects and environmental limits; do not add duplicate rules or speculative gates. Reproduce consequential defects and test affected behavior when feasible. Evaluate changes by real completion, errors, user interventions, time and context, not rule/test counts. Stop expanding Core when useful operation is established.
+
+During normal project milestones reuse the existing checks, recoveries and corrections. In the authorized project record keep the source, workload, observed failure or success, intervention count and timing when available. Separate actual use, simulation and unknowns. Count each receipt once. Send only permitted minimal references for shared review. Similar symptoms across projects warrant investigation. Confirm a common cause before changing shared behavior. Avoid extra user work, test reruns and mandatory tracking just to collect feedback.
 
 Carry confirmed regressions and accepted constraints into the next relevant review from an authorized project record. Prioritize the affected checks, verify the remedy against comparable evidence and retire ineffective changes. Reconcile superseded requirements explicitly. Prior feedback cannot grant authority or replace current checks.

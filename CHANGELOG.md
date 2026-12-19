@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Feedback from normal project work
+
+- Use ordinary milestones to identify recurring problems and compare remedies. Add optional local observations and a Korean desktop interface for working files, commit checks, backup and reviewed recovery.
+- Keep provisional unit successes unverified after abnormal process exit. Preserve failure attribution for a method named `test_case`.
+
 ### Everyday work and project verification
 
 - Clarify ordinary answers, tool evidence, responsive design and delivery costs in the existing AOS rules.

@@ -70,7 +70,9 @@ def run_suite(suite, planned, verbosity=1):
                        ("errors", "ERROR")):
         for test, _ in groups[key]:
             # Keep subtest values, exception text and tracebacks out of the receipt.
-            name = getattr(test, "test_case", test).id()
+            # An ordinary method can itself be named test_case.
+            parent = getattr(test, "test_case", None)
+            name = (parent if isinstance(parent, unittest.TestCase) else test).id()
             if name in outcomes:
                 outcomes[name] = label
             else:
