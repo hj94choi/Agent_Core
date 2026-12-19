@@ -99,10 +99,10 @@ The tool checks project, exact source continuity, series, mode, paths and check 
 
 Windows users with Git on PATH and Python 3.10+ including Tk can open `Core_Desk.cmd` from the checkout. On other supported Python desktops run `python -I -B Tools/core_desk.py`. No installation or elevation is requested. Use only a trusted, idle Git workspace and trusted private local directories.
 
-1. **프로젝트 열기** selects a project. **진단** (F5) checks HEAD, staging and working files. **커밋 검증** compares HEAD with its first parent for file loss. A missing parent stays unverified. Neither action executes project tests.
+1. **프로젝트 열기** (Ctrl+O) selects a project. **진단** (F5) checks HEAD, staging and working files. **커밋 검증** compares HEAD with its first parent for file loss. A missing parent stays unverified. Neither action executes project tests.
 2. **선택 백업** copies explicitly selected working files to a new backup in a separate folder. Preserve that folder including its local path list and digest in `backup.json`. Keep the original private backup trusted. The digest cannot authenticate a replacement of both data and manifest.
 3. **복구 미리보기** opens that manifest. Confirm the missing paths. **복구 실행** rechecks the preview, refuses conflicts and writes only missing files. Inspect both sides if interrupted. Permissions, staged-only changes and ignored files need separate protection.
-4. **기록 폴더 연결** selects an existing approved private directory outside the checkout for the current session. **다음 점검** shows what to check next. **점검 요약 복사** replaces the clipboard with the displayed summary only. Reconnect the same directory for later sessions. Disconnecting keeps the files.
+4. **기록 연결** in the footer selects an existing approved private directory outside the checkout for the current session. **다음 점검** shows what to check next. **요약 복사** replaces the clipboard with the displayed summary only. Reconnect the same directory for later sessions. **연결 해제** keeps the files.
 
 ## Learn from project work
 
