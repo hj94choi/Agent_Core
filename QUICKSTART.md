@@ -4,6 +4,7 @@
 | --- | --- |
 | Ordinary question or writing | [Chat guidance](CHATGPT.md). Answer directly. |
 | Project work | [Rules](Specification/SPECIFICATION.md), actual project instructions and relevant [standards](Engineering_Standards/README.md). |
+| Diagnose, verify or recover with buttons | [Core Desk](#core-desk) and [local observations](#learn-from-project-work). |
 | Check or protect work | [Project change](#review-a-project-change) or [Core verification](#verify-agent-core-changes). |
 | Web, integrations or build speed | [Responsive web](Engineering_Standards/UI_STANDARD.md#responsive-web-design), [MCP and APIs](Engineering_Standards/AI_TOOL_ADOPTION.md#tools-mcp-and-api-calls), [build time](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time). |
 
@@ -94,6 +95,42 @@ The host checks `guidance.check_first` before scheduling verification. Two or mo
 
 The tool checks project, exact source continuity, series, mode, paths and check and metric definitions. Baseline samples can be refreshed. Reconcile changed work or a different integration commit before starting a new series. Keep outstanding checks and approved exclusions. To stop the pilot, retain the original record and pass only the ordinary watch fields (`project`, `base`, `contracts`) without the top-level learning field. The tool never writes a learning store or modifies policy.
 
+## Core Desk
+
+Windows users with Git on PATH and Python 3.10+ including Tk can open `Core_Desk.cmd` from the checkout. On other supported Python desktops run `python -I -B Tools/core_desk.py`. No installation or elevation is requested. Use only a trusted, idle Git workspace and trusted private local directories.
+
+1. **프로젝트 열기** selects a project. **진단** (F5) checks HEAD, staging and working files. **커밋 검증** compares HEAD with its first parent for file loss. A missing parent stays unverified. Neither action executes project tests.
+2. **선택 백업** copies explicitly selected working files to a new backup in a separate folder. Preserve that folder including its local path list and digest in `backup.json`. Keep the original private backup trusted. The digest cannot authenticate a replacement of both data and manifest.
+3. **복구 미리보기** opens that manifest. Confirm the missing paths. **복구 실행** rechecks the preview, refuses conflicts and writes only missing files. Inspect both sides if interrupted. Permissions, staged-only changes and ignored files need separate protection.
+4. **기록 폴더 연결** selects an existing approved private directory outside the checkout for the current session. **다음 점검** shows what to check next. **점검 요약 복사** replaces the clipboard with the displayed summary only. Reconnect the same directory for later sessions. Disconnecting keeps the files.
+
+## Learn from project work
+
+Use existing results when an ordinary task exposes a failure, repeated manual step or missed target. Record the smallest permitted reference with the observed scope and compare the next relevant outcome. Keep private and local-only material within its authorized boundary. One report cannot establish a common cause.
+
+The optional [local observer](Agent_Harness/feedback.py) runs without a model or network. Without a selected folder, the normal project commands write no observation database. With a folder connected, Desk records subsequent diagnoses, commit checks and recovery outcomes. For an existing scoped unit audit or project verification, the executor can add `--observations PRIVATE_DIR` once to its invocation. A storage problem is reported separately from the original outcome. Read the summary before the next related change without rerunning checks.
+
+```sh
+python -B Tools/core.py verify --repo PROJECT --observations PRIVATE_DIR
+python -B Tools/core.py feedback --repo PROJECT --observations PRIVATE_DIR
+```
+
+Repeat `--repo` on the feedback command only for specifically authorized comparisons in the same data boundary. Cross-project results indicate shared categories to investigate. Only local or native observations with problems contribute. No repository discovery, project upload, policy change or scheduling occurs.
+
+Existing build and update adapters can use the same optional interface at a known milestone. Provide the exact Git commit, a stable existing receipt identity, a workload including relevant environment and configuration, and controlled symptom identifiers. Count additional user actions only when observed. Leave unknown values unset.
+
+```python
+from Agent_Harness.feedback import observation, record
+
+event = observation(project, commit, "update", result, proof=receipt_id,
+                    origin="native", workload=installed_version_and_host_profile,
+                    symptoms=observed_issue_codes, elapsed_ms=measured_ms,
+                    interventions=extra_user_actions)
+report = record(project, private_directory, event)
+```
+
+The local SQLite file keeps up to 256 distinct observations per resolved checkout path. Use separate locations when reusing a path for another project. Keys include host, interpreter, origin, category and workload. Retained data includes commit IDs, categories, outcomes, digests, optional times and intervention counts. Keep the file private. File names, individual test names and logs stay out of the database. At most 128 distinct symptom digests per observation are used. Recurrence needs the same symptom at two different commits in the same group. A later pass leaves previous evidence intact. Timing is the median of measured successful samples only. Unknown effort differs from zero. Summaries guide review, never replace the original evidence or authorize an action.
+
 ## Review a project change
 
 Use the existing project test and update paths. These optional examples use a separate Core checkout.
@@ -123,6 +160,8 @@ python -B Tools/core.py audit --repo PROJECT --base-ref BASE_SHA --ref CANDIDATE
 Use a clean candidate checkout and an eligible interpreter. The [test runner](Agent_Harness/unittest_runner.py) uses Python isolated mode, a fresh bytecode cache path and the explicit project root. Use trusted, finite tests only. Module imports and discovery can have side effects before the test bodies run. This command provides no sandbox.
 
 A path outside scope stops the test run. Require a successful exit and the final JSON test receipt for the reviewed base, candidate, paths, selectors and distinct test IDs. The runner checks that the test class and underlying method come from tracked Python files. Generated or external tests whose source cannot be established need the project's own verification route. Each selected test must start, report success and finish. Skips, expected failures, duplicate selections, missing outcomes, source drift and unexpected counts prevent a verified result. The JSON records individual outcomes and distinguishes selection, fixture and test failures. Detailed diagnostics remain on stderr.
+
+If a child reports success and then exits with a nonzero status, the audit returns `UNVERIFIED` at `process_exit`. Individual successes and linked review proofs remain unverified. Check `exit` and its 32-bit representation `exit_hex` alongside the local diagnostics. A nonzero exit without a matching report is recorded at `child` without attributing it to a test. Ordinary test failures retain the observed results of other cases.
 
 ### Keep required checks across revisions
 

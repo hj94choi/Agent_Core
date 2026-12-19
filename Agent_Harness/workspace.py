@@ -97,8 +97,10 @@ def _digest(path):
     return value.hexdigest()
 
 
-def recovery_copy(root, folder, paths, *, restore=None):
+def recovery_copy(root, folder, paths, *, restore=None, preview=False):
     """Save selected bytes or recreate missing files. Never replace an existing path."""
+    if preview and restore is None:
+        raise SourceError("Preview requires the original recovery receipt.")
     root = _root(root)
     folder = folder.resolve()
     if folder.is_relative_to(root) or root.is_relative_to(folder):
@@ -128,6 +130,8 @@ def recovery_copy(root, folder, paths, *, restore=None):
     digest = hashlib.sha256(json.dumps([str(root), inventory], sort_keys=True).encode()).hexdigest()
     if restore is not None and digest != restore:
         raise SourceError("Recovery files or selection differ from the original receipt.")
+    if preview:
+        return dict(check="recover", paths=sorted(paths), missing=missing, sha256=digest, status="PREVIEW")
     for name in missing:
         _regular_path(target, name, create=True)
         dest = target / name

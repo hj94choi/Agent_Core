@@ -375,7 +375,10 @@ def project_receipt(child, request, commit):
                    required_tests=list(required))
 
     def invalid():
-        return dict(summary, status="UNVERIFIED", reason="No matching child test receipt"), 2
+        result = dict(summary, status="UNVERIFIED", reason="No matching child test receipt")
+        if child.returncode:
+            result.update(stage="child", exit_hex=f"0x{child.returncode & 0xffffffff:08X}")
+        return result, 2
 
     try:
         receipt = json.loads(child.stdout, object_pairs_hook=_unique_fields)
@@ -406,9 +409,19 @@ def project_receipt(child, request, commit):
     problems = any(receipt[k] for k in _COUNTERS.values())
     if code == 1 and problems:
         return dict(summary, **receipt, status="FAIL"), 1
-    if (code != 0 or problems or receipt["stage"] != "tests" or receipt["tests"] != expected
-            or any(value != "PASS" for value in receipt["outcomes"].values())):
-        return dict(summary, **receipt, status="UNVERIFIED", reason="incomplete_outcomes"), 2
+    complete = (not problems and receipt["stage"] == "tests" and receipt["tests"] == expected
+                and all(value == "PASS" for value in receipt["outcomes"].values()))
+    if code != 0 or not complete:
+        # A child can write a complete report and then fail during shutdown.
+        # Its provisional successes must not become proof for individual findings.
+        receipt["outcomes"] = {name: "UNVERIFIED" if value == "PASS" else value
+                               for name, value in receipt["outcomes"].items()}
+        if code != 0:
+            receipt["exit_hex"] = f"0x{code & 0xffffffff:08X}"
+        if complete:
+            receipt["stage"] = "process_exit"
+        reason = "nonzero_after_receipt" if complete else "incomplete_outcomes"
+        return dict(summary, **receipt, status="UNVERIFIED", reason=reason), 2
     return dict(summary, **receipt, status="PASS"), 0
 
 

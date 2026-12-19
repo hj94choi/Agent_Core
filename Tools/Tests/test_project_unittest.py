@@ -60,6 +60,40 @@ class ProjectUnitVerificationTests(unittest.TestCase):
         result, code = self.verify(commit)
         self.assertEqual((code, result['status'], result['exit']), (2, 'UNVERIFIED', 0))
 
+    def test_shutdown_failure_cannot_supply_passing_proof(self):
+        base = self.commit("class Test(unittest.TestCase): pass\n")
+        head = self.commit("import atexit, os\natexit.register(os._exit, 7)\n"
+                           "class Test(unittest.TestCase):\n    def test_ok(self): pass\n")
+        test = "fixture_test.Test.test_ok"
+        result = self.audit(base, head, 1, "--require-test", test,
+                            *self.review_args(self.role_plan(base, head)), code=2)
+        self.assertEqual((result["status"], result["stage"], result["reason"]),
+                         ("UNVERIFIED", "process_exit", "nonzero_after_receipt"))
+        self.assertEqual((result["exit"], result["exit_hex"], result["tests"]), (7, "0x00000007", 1))
+        self.assertEqual(result["outcomes"], {test: "UNVERIFIED"})
+        self.assertEqual(result["role_review"]["status"], "BLOCKED")
+        self.assertEqual(result["role_review"]["findings"][0]["proof"], {test: "UNVERIFIED"})
+        from Agent_Harness.verification import checked_outcomes
+        with self.assertRaises(SourceError):
+            checked_outcomes(result, head)
+
+    def test_exit_without_matching_receipt_has_no_case_credit(self):
+        from Agent_Harness.verification import project_receipt
+        for code in (-1073741819, 3221225477):
+            child = subprocess.CompletedProcess([], code, stdout=b'{"token":"wrong"}')
+            result, status = project_receipt(child, dict(token="current", expected=1, required=[]), "a" * 40)
+            self.assertEqual((status, result["status"], result["stage"]), (2, "UNVERIFIED", "child"))
+            self.assertEqual((result["exit"], result["exit_hex"]), (code, "0xC0000005"))
+            self.assertNotIn("outcomes", result)
+
+    def test_ordinary_mixed_failure_retains_observed_case_results(self):
+        commit = self.commit("class Test(unittest.TestCase):\n"
+                             "    def test_a(self): pass\n    def test_b(self): self.fail()\n")
+        result, code = self.verify(commit, expected=2)
+        self.assertEqual((code, result["status"], result["stage"]), (1, "FAIL", "tests"))
+        self.assertEqual(result["outcomes"], {"fixture_test.Test.test_a": "PASS",
+                                              "fixture_test.Test.test_b": "FAIL"})
+
     def test_dirty_or_wrong_ref_prevents_execution(self):
         commit = self.commit('class Test(unittest.TestCase):\n    def test_ok(self): pass\n')
         with self.assertRaises(SourceError):

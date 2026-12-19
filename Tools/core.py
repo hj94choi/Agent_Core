@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,16 +51,53 @@ def local_copy(argv):
     return 0
 
 
+def attach_observations(args, receipt, started):
+    if args.observations is None:
+        return
+    # A storage failure must not change or replay the original operation.
+    try:
+        from Agent_Harness.feedback import from_receipt, record
+        event = from_receipt(args.repo, receipt, elapsed_ms=(time.monotonic_ns() - started) // 1_000_000)
+        report = record(args.repo, args.observations, event)
+        receipt["feedback"] = dict(saved=True, samples=report["observations"],
+                                   review_next=[t["category"] for t in report["topics"]
+                                                if t["repeated"] or t["latest_observation"] != "PASS"][:5])
+    except Exception as error:
+        receipt["feedback"] = dict(saved=False, reason=type(error).__name__)
+
+
+def review_evidence(args, kind, findings, started):
+    if args.observations:
+        result = dict(check=kind, status="REVIEW", base=args.base_ref, commit=args.ref,
+                      findings=list(findings), tests="NOT_RUN", completion="NOT_RUN")
+        attach_observations(args, result, started)
+        result.pop("findings")
+        print(json.dumps(result))
+
+
 def main(argv=None, *, root=ROOT):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] in ("protect", "recover"):
         return local_copy(argv)
-    parser = argparse.ArgumentParser(description=__doc__)
+    if argv and argv[0] == "feedback":
+        parser = argparse.ArgumentParser(description="Read local project observations without running checks.")
+        parser.add_argument("--repo", action="append", type=Path, required=True)
+        parser.add_argument("--observations", type=Path, required=True)
+        args = parser.parse_args(argv[1:])
+        try:
+            from Agent_Harness.feedback import review_projects
+            print(json.dumps(review_projects(args.repo, args.observations)))
+        except Exception as error:
+            print(json.dumps(dict(status="UNVERIFIED", reason=type(error).__name__)))
+            return 2
+        return 0
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Use feedback --help to review local observations.")
     parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare", "paths", "orchestrate", "protect", "recover"))
     parser.add_argument("--ref", help="Local ref (default: HEAD); explicit fallback for prepare --live")
     parser.add_argument("--live", action="store_true", help="Read the current public GitHub main for prepare")
     parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit or verify")
     parser.add_argument("--repo", type=Path, help="Review a project. Plain verify --repo checks working files only.")
+    parser.add_argument("--observations", type=Path, help="Save compact project outcomes in a chosen local directory")
     parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
     parser.add_argument("--reviewed-move", nargs=2, action="append", default=[], metavar=("OLD", "NEW"),
                         help="Reviewed one-to-one edited move with exact commit IDs and matching file types")
@@ -77,16 +115,21 @@ def main(argv=None, *, root=ROOT):
     parser.add_argument("--role-review-sha256", action="append", default=[], metavar="SHA256",
                         help="Independently reviewed SHA-256 of --role-review.")
     args = parser.parse_args(argv)
+    if args.observations and (not args.repo or not (args.mode == "verify" or args.mode == "audit" and args.unit_test)):
+        parser.error("--observations needs project verification or a scoped project test run")
     if args.mode in ("protect", "recover"):
         parser.error("Put protect or recover before the options")
     previous = None
     if args.mode == "verify" and args.repo:
         try:
             if not args.baseline_receipt:
-                if args.expected_tests is not None or any(v for k, v in vars(args).items() if k not in {"mode", "repo"}):
+                if args.expected_tests is not None or any(v for k, v in vars(args).items()
+                                                          if k not in {"mode", "repo", "observations"}):
                     parser.error("Plain verify --repo accepts only the project root")
                 from Agent_Harness.workspace import audit_workspace
+                started = time.monotonic_ns()
                 result = audit_workspace(args.repo)
+                attach_observations(args, result, started)
                 print(json.dumps(result))
                 return int(bool(result["findings"]))
             if (not args.ref or not args.allow_path or args.unit_test or args.expected_tests is not None
@@ -140,16 +183,21 @@ def main(argv=None, *, root=ROOT):
         if args.mode == "verify":
             return verify_core(root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
         if args.mode == "audit":
+            started = time.monotonic_ns()
             if args.allow_path:
                 changed, outside = check_change_scope(args.repo or root, args.base_ref, ref, args.allow_path)
                 print(f"{'REVIEW' if outside else 'PASS'} {args.base_ref}..{ref} | committed path scope | {len(changed)} changed", flush=True)
                 for path in outside:
                     print(f"OUTSIDE_SCOPE {json.dumps(path)}", flush=True)
                 if outside:
+                    review_evidence(args, "scope", outside, started)
                     return 1
             output, status = audit_files(args.repo or root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
             sys.stdout.buffer.write(output.encode("utf-8"))
             sys.stdout.flush()
+            if status:
+                review_evidence(args, "source", [line for line in output.splitlines()
+                                                if line.startswith(("REMOVED ", "SHRUNK "))], started)
             if not status and args.unit_test:
                 if args.role_review:
                     review = read_role_review(args.role_review[0], args.role_review_sha256[0],
@@ -158,6 +206,7 @@ def main(argv=None, *, root=ROOT):
                 if args.baseline_receipt:
                     before, digest = previous or baseline_outcomes(args.baseline_receipt, args.base_ref)
                     required.extend(name for name in before if name not in args.require_test)
+                started = time.monotonic_ns()
                 receipt, status = verify_project_unittest(
                     args.repo or root, ref, args.unit_test, args.expected_tests,
                     required_tests=required)
@@ -175,6 +224,7 @@ def main(argv=None, *, root=ROOT):
                         finding["proof"] = {name: outcomes.get(name, absent) for name in finding["proof"]}
                     review["status"] = "CONSISTENT" if status == 0 else "BLOCKED"
                     receipt["role_review"] = review
+                attach_observations(args, receipt, started)
                 print(json.dumps(receipt), flush=True)
             return status
         if args.mode == "paths":
