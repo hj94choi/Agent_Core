@@ -4,11 +4,12 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
-### Optional Runtime checks
+### Optional Runtime checks ([PR #1](https://github.com/hj94choi/Agent_Core/pull/1))
 
 - Add optional checkpoint recovery, evidence reuse, reviewed delivery, checkout planning and execution observation. Existing consumers keep their original acceptance requirements.
 - Honor the requested project and task when resolving a historical sequence. Require verified resolution before clearing a blocker through the CLI.
 - Enable package discovery and cross-platform testing. Check the Windows adapter separately from POSIX execution and preserve live Git override checks.
+- Document the [evidence required for each operating effect](Runtime/README.md#source-integration-and-operational-acceptance). Adding the library leaves protected execution and consumer deployment disabled by default.
 
 ### Check the first reply
 

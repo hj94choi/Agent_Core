@@ -22,6 +22,18 @@ From the distribution root, `python -B -m Runtime --help` lists the CLI. JSON pa
 
 Native guard-run CLI remains restricted to eligible POSIX Python verification with durable pending attempts; child exit is not independent effect settlement. Windows adapter is synthetic-only. Production Windows dispatch, shutdown, deployment and automatic hosted-chat invocation are not established. Preserve original protected revisions and acceptance contracts.
 
+### Source integration and operational acceptance
+
+The scope of [PR #1](https://github.com/hj94choi/Agent_Core/pull/1) is source integration of an optional library. A checkout leaves the existing CLI, hooks, consumers and protected hosts on their current execution paths. The following checks apply to the effect under review.
+
+| Proposed effect | Required evidence |
+| --- | --- |
+| Integrate the optional library | Review the exact source, license, public inventory and supported-host claims. Run the applicable Core and Runtime checks. Verify that the default entry points, startup behavior, permissions and deployment paths remain unchanged. |
+| Activate protected execution or recovery | Require the independently authorized host, current request and grant, actual normal and interrupted runs, and independent confirmation of termination, quiescence, effects and recovery. Keep uncertain attempts pending. |
+| Adopt a consumer or claim portability | Exercise the installed consumer and its update and recovery paths in the intended environment. For physical portability, verify durable resume on a second eligible device, check for repeated effects and compare overhead and operator interventions. |
+
+If merging a change would trigger an operational effect, verify that effect before merging. Existing project-specific acceptance conditions continue to apply unless the owner explicitly revises their scope. A source merge leaves all unverified operating outcomes open. See [publication requirements](../PUBLICATION.md).
+
 ### Verify the Runtime
 
 From the repository root, run `python -B -m unittest discover -v -s Runtime -t .` to load the complete package with its relative imports. For just checkout and delivery, run `python -B -m unittest -v Runtime.test_git_switch_plan Runtime.test_delivery_cli`. The checkout fixtures use local repositories and isolate their child processes from parent Git overrides. The live planner still refuses overrides.
