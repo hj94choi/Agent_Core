@@ -20,6 +20,22 @@ Inspect local source and changes
 - Avoid unnecessary copies of shared source in development clones. Use pinned dependencies and shared caches as described in [SHARED_MODULES.md](SHARED_MODULES.md).
 - Distinguish locked output files, Windows icon caches, signing and antivirus effects from build defects.
 
+## Distribution and deliverable names
+
+Resolve the [project name mapping](REPOSITORY_GOVERNANCE.md#repository-and-output-names) before generating files. Use the project's actual version source and keep the path used by launchers and self-updaters stable. Generate exported names from that mapping in the existing build entry point.
+
+| Purpose | Default for a new project | Example |
+| --- | --- | --- |
+| Installed application | Stable base and native extension | `Example_App.exe` |
+| Downloadable archive | Base, version and relevant target | `Example_App-v1.2.3-windows-x64.zip` |
+| Installer | Same fields with a role when needed | `Example_App-v1.2.3-windows-x64-setup.exe` |
+| User-facing report | Base and purpose, with a revision only for distinct snapshots | `Example_App-Verification.md` |
+| Checksum | Complete exported filename plus checksum extension | `Example_App-v1.2.3-windows-x64.zip.sha256` |
+
+Keep a prerelease suffix from the approved version. Use one leading `v` for a semantic version in an export. Omit target qualifiers on platform-independent files. For unversioned snapshots use an actual revision or a meaningful reporting date when needed. Avoid labels such as `final-final`, `latest2` and machine-specific paths. Preserve localized or explicitly requested deliverable names and platform-native package formats.
+
+Before replacing a file, compare the full set of intended paths under the destination's case and normalization rules. Stop the affected write on collisions or a different existing artifact at an immutable name. Verify actual filenames, package contents, displayed version, checksums and affected download, install, update and rollback references. Reuse verified identical artifacts. A filename alone establishes neither content nor publication.
+
 ## Local build and remote CI independence
 
 - Installed application **Run** means local execution. Do not block it on Actions status, quota or remote build approval. Git synchronization, CI checks and new dependency installation are separate user-selected operations.

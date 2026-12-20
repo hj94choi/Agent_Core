@@ -15,6 +15,17 @@ Separate:
 
 Do not move an application into a shared repository merely to reduce repository count.
 
+## Repository and output names
+
+Before creating a repository or the first build, resolve the display name, repository name, package or import identifier, installed filename and distributed filenames together. Reuse the existing project manifest or build configuration. If there is no project yet, record the mapping once in its initial README. Omit inapplicable fields.
+
+- Preserve established names, casing, proper names and ecosystem requirements. Keep the human-facing title independent of machine identifiers. A package registry, store or host may require a different identifier.
+- For a new project without a stronger convention, use a short descriptive English name in Pascal_Snake_Case, with ASCII letters and digits and a single underscore between words. Preserve recognized initialisms. Use the same base for the repository, checkout directory and project-owned launchers. Keep versions, dates, branch names, build status and temporary suffixes out of that base.
+- Check the intended owner and destination for collisions before creation. Compare case-insensitively on GitHub and Windows, check any registry-specific normalization, and reject reserved device names and ambiguous paths. Reuse the confirmed project if it is the same one. For a different project choose a meaningful qualifier and recheck. Failure to inspect a destination leaves availability unverified.
+- For example, display **Example App**, repository and directory `Example_App`, Python import `example_app`, launcher `Build_Example_App.cmd` and installed executable `Example_App.exe`. See [distribution names](BUILD.md#distribution-and-deliverable-names) for export filenames.
+
+A change to an existing name is a migration. Inventory downstream references, published links, update and rollback paths, signing and package identity, stored data and automation first. Preserve compatibility or verify a transition with the affected consumers. This convention grants no rename, deletion or publication authority.
+
 ## Branch naming (adopted for new branches)
 
 Use a small set of descriptive branch names across repositories. The name should tell a reader **what the work changes** without requiring a date, ticket lookup, or knowledge of an internal abbreviation.
