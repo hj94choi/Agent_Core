@@ -104,6 +104,24 @@ Windows users with Git on PATH and Python 3.10+ including Tk can open `Core_Desk
 3. **복구 미리보기** opens that manifest. Confirm the missing paths. **복구 실행** rechecks the preview, refuses conflicts and writes only missing files. Inspect both sides if interrupted. Permissions, staged-only changes and ignored files need separate protection.
 4. **기록 연결** in the footer selects an existing approved private directory outside the checkout for the current session. **다음 점검** shows what to check next. **요약 복사** replaces the clipboard with the displayed summary only. Reconnect the same directory for later sessions. **연결 해제** keeps the files.
 
+## Respond to corrections
+
+Apply [FBK-040](Specification/SPECIFICATION.md#15-improvement-fbk) to the first report, including complaints embedded in another request. Reconcile the original outcome and any missed handling before ending the response. A simple question can be answered directly. A chat host that loads only the rules relies on the executor to do this. Updating this repository does not change another host's settings.
+
+### Optional local Codex check
+
+A trusted local project can add an independent check through [Codex hooks](https://developers.openai.com/codex/hooks/). With the trusted Python interpreter and a reviewed, stable Core checkout, generate the two handlers for one authorized Git root and an existing private observation directory outside it.
+
+```sh
+python -I -B Tools/core.py feedback-hooks --repo PROJECT --observations PRIVATE_DIR
+```
+
+The command prints JSON. It does not write configuration or start a session. Review the absolute paths and Python command for the local shell (POSIX shell or Windows PowerShell). Merge only these entries into the trusted project's `.codex/hooks.json` without duplicating existing handlers. Keep machine paths private. Review trust in the host before use. Only enable where one additional review within the current turn is authorized. Check the installed handler with a disposable Git project before relying on it.
+
+- `UserPromptSubmit` supplies the semantic check on each in-scope message. Explicit stop requests take priority. Common correction cues also open a local `reported / REVIEW` observation before any response. A trusted adapter that already recognizes a report may set the boolean `correction_report` in the input event, independently of these cues. Standard Codex events do not require this field. The hook uses the checkout HEAD, never a claimed fix. It does not post to Git or invoke a model.
+- `Stop` looks up that project and turn even if HEAD changed. When a flagged answer appears to lack a cause, action and result or concrete blocker, it asks the host to continue once. An active continuation gets only a warning. This may use host allowance. Wording can suppress a reminder but never changes an observation to PASS. Verify and settle the issue in its existing authorized record.
+- The hooks read event JSON from standard input (up to 1 MiB). They do not read transcripts or persist message text, replies, session names or paths. They use the existing bounded project observer below. A repeated event in the same turn counts once. Related hints across revisions do not prove a common cause. Storage or input errors surface as UNVERIFIED. A cue can miss reports or flag examples, so the rule applies independently of the cue list.
+
 ## Learn from project work
 
 Use existing results when an ordinary task exposes a failure, repeated manual step or missed target. Record the smallest permitted reference with the observed scope and compare the next relevant outcome. Keep private and local-only material within its authorized boundary. One report cannot establish a common cause.

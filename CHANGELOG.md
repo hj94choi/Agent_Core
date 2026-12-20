@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Respond to corrections
+
+- Start review when the user reports a problem. Check each reported outcome again before finishing, including any missed review step.
+- Add optional project-scoped prompt and stop handlers for local Codex and reuse the existing private observer. Host configuration remains separate.
+
 ### Feedback from normal project work
 
 - Use ordinary milestones to identify recurring problems and compare remedies. Add optional local observations and a Korean desktop interface for working files, commit checks, backup and reviewed recovery.

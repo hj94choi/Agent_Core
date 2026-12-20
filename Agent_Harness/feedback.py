@@ -148,8 +148,7 @@ def _validate(root, event):
         raise SourceError("Malformed local evidence.")
 
 
-def record(project, folder, event=None):
-    """Use a chosen private local directory outside the project. Read with event=None."""
+def _location(project, folder):
     root = Path(project).resolve(strict=True)
     store = Path(folder).resolve(strict=True)
     if store.is_relative_to(root) or not store.is_dir():
@@ -157,6 +156,28 @@ def record(project, folder, event=None):
     db = store / ("core-" + _key(str(root))[:32] + ".sqlite3")
     if db.is_symlink() or db.exists() and not db.is_file():
         raise SourceError("Invalid local evidence file.")
+    return root, db
+
+
+def reported(project, folder, proof):
+    """Check the same report even if fixing the problem changed HEAD."""
+    root, db = _location(project, folder)
+    if not db.exists():
+        return False
+    with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=3)) as con:
+        rows = con.execute("SELECT body FROM signals ORDER BY rowid DESC LIMIT 256")
+        for raw, in rows:
+            item = json.loads(raw)
+            _validate(root, item)
+            if (item["category"] == "correction" and item["origin"] == "reported"
+                    and item["proof"] == _key(proof)):
+                return True
+    return False
+
+
+def record(project, folder, event=None):
+    """Use a chosen private local directory outside the project. Read with event=None."""
+    root, db = _location(project, folder)
     if event is None and not db.exists():
         return _summary([])
     with closing(sqlite3.connect(db, timeout=3)) as con:
@@ -164,6 +185,7 @@ def record(project, folder, event=None):
             con.execute("CREATE TABLE IF NOT EXISTS signals (id TEXT PRIMARY KEY, body TEXT NOT NULL)")
             if event is not None:
                 _validate(root, event)
+                con.execute("BEGIN IMMEDIATE")
                 key = _key([event["scope"], event["source"], event["proof"]])
                 prior = con.execute("SELECT body FROM signals WHERE id=?", (key,)).fetchone()
                 if prior:
