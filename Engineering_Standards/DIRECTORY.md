@@ -21,6 +21,8 @@ Each project owns its source, build, tests and assets. A shared library is optio
 
 ## Development layout
 
+Resolve [repository and output names](REPOSITORY_GOVERNANCE.md#repository-and-output-names) before creating this layout. See [distribution and deliverable names](BUILD.md#distribution-and-deliverable-names) for packaged files.
+
 ```text
 Example_App/
 ├── Build_Example_App.cmd    # optional user-facing build entry point
