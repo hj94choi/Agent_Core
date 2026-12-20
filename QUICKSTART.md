@@ -122,6 +122,14 @@ The command prints JSON. It does not write configuration or start a session. Rev
 - `Stop` looks up that project and turn even if HEAD changed. When a flagged answer appears to lack a cause, action and result or concrete blocker, it asks the host to continue once. An active continuation gets only a warning. This may use host allowance. Wording can suppress a reminder but never changes an observation to PASS. Verify and settle the issue in its existing authorized record.
 - The hooks read event JSON from standard input (up to 1 MiB). They do not read transcripts or persist message text, replies, session names or paths. They use the existing bounded project observer below. A repeated event in the same turn counts once. Related hints across revisions do not prove a common cause. Storage or input errors surface as UNVERIFIED. A cue can miss reports or flag examples, so the rule applies independently of the cue list.
 
+### Check unfinished requests
+
+The [item detector](Agent_Harness/feedback_items.py) separates named corrections and simple task lists. The [follow-up check](Agent_Harness/feedback_scope.py) compares the reply with those items individually. For example, a verified fix for A cannot settle a missing B just because both were in one request. A same-session continuation in the same directory can surface unfinished items. Check the original instructions for their names and limits. A separate question does not resume a job.
+
+Explicit delegation can trigger a reminder when a reply offers to finish already authorized work later. A request to cancel clears these reminders for that conversation and directory. Required approvals, explicit limits and stop requests still take priority. The check never grants permission or repeats a prior operation.
+
+Only keyed item fingerprints, anonymous conversation and turn identifiers, and reminder flags are kept in a separate local table, bounded to 256 entries. No transcript is read. A lost or expired entry, changed working directory, unfamiliar name or phrasing can miss a connection. A reminder is a cue to check the original request. It cannot certify tests or outputs. Verify the saved artifact with an appropriate project check before claiming success.
+
 ## Learn from project work
 
 Use existing results when an ordinary task exposes a failure, repeated manual step or missed target. Record the smallest permitted reference with the observed scope and compare the next relevant outcome. Keep private and local-only material within its authorized boundary. One report cannot establish a common cause.

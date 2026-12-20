@@ -1,0 +1,219 @@
+"""Optional, bounded follow-through reminders. A reminder is never a test receipt."""
+from contextlib import closing
+from hashlib import sha256
+import json
+import os
+import re
+import sqlite3
+import stat
+
+if __package__:
+    from . import feedback_items as items
+else:
+    import feedback_items as items
+
+
+REPORT = re.compile(
+    r"(?:의뢰|요청|작업|부탁|약속).{0,28}(?:잊|깜빡|빼먹|누락|놓쳤|덜\s*했|"
+    r"(?:전부|모두|다|끝까지).{0,15}(?:안\s*했|못했|않았|안\s*하|못하))"
+    r"|(?:한쪽|일부|하나)만.{0,12}(?:끝냈|처리했|완료했|했잖)|(?:또|계속|자꾸).{0,16}(?:물어|질문하)"
+    r"|\byou (?:only (?:finished|did|completed)|forgot (?:the|my)|keep asking)\b", re.I
+)
+DELEGATE = re.compile(
+    r"(?:질문|물어보|묻|물어|확인받)(?:을|를|하)?지?\s*말고|(?:알아서|자율적으로)\s*(?:전부|모두|다)?\s*(?:진행|처리|완료|해)"
+    r"|(?:without asking|don't ask me|do not ask me|proceed autonomously)\b", re.I
+)
+REVOKE = re.compile(r"먼저\s*(?:질문|물어|확인받)|(?:진행|작업)\s*전에\s*(?:물어|확인)|\bask me first\b", re.I)
+CANCEL = re.compile(r"(?:작업|의뢰|요청|전부|모두)\s*(?:은|는|을|를)?\s*(?:취소|그만|중단)|\bcancel (?:everything|the task)\b", re.I)
+RESUME = re.compile(
+    r"계속(?:해|하|진행|\s*진행|[.! ]*$)|이어서|이전\s*(?:의뢰|요청|작업)|남은\s*(?:것|거|작업|항목|부분)"
+    r"|마저|끝까지\s*(?:진행|해)|\b(?:continue|finish the rest|remaining items)\b", re.I
+)
+HANDOFF = re.compile(
+    r"(?:계속|진행|시작|해드|해\s*드|수정|병합|처리|할까|할지|해볼).{0,16}(?:할까요|릴까요|볼까요|까요\?|알려\s*주|알려줘)"
+    r"|원하(?:시|신다)면.{0,50}(?:진행|처리|해드|하겠|해\s*드|할게)"
+    r"|\b(?:shall I|would you like me to|let me know if I should)\s+(?:continue|finish|proceed|do|fix|run|start)\b", re.I
+)
+LIMIT = re.compile(
+    r"(?:분석|설명|이유|검토|계획|원인|방법)만|(?:진행|작업|실행|수정|테스트|검증)(?:은|는)?\s*"
+    r"(?:하지\s*(?:마|말)|없이|말고|금지)|읽기\s*전용|(?:only|just) explain|\bdo not (?:run|change|fix|edit)", re.I
+)
+TASK = re.compile(r"고쳐|수정해|수정하|개선해|구현해|추가해|추가하|검증해|테스트해|만들어|반영해|\b(?:fix|implement|verify|add|update)\b", re.I)
+UNFINISHED = re.compile(r"미완료|미검증|보류|확인하지 못|남았|확인할 수 없|차단|하지 않|권한이 없|unverified|pending|blocked", re.I)
+TOTAL = re.compile(r"(?:전체|전부|모든|모두|다 끝).{0,24}(?:완료|해결|마쳤|끝냈|통과)|\b(?:all done|everything (?:is )?(?:complete|done))\b", re.I)
+NUMERIC = re.compile(r"(?m)^\s*(?:\d+[.)]|[-*])\s+")
+ACTION_LIMIT = re.compile(r"^(?:왜|어떻게|무엇|what|how|why).{0,160}\?\s*$", re.I)
+HINT = " Reconcile all active requests, including earlier omissions. Continue authorized work without routine handoffs. Respect limits."
+
+
+def named(clean, review):
+    if not review and (not TASK.search(clean) or ACTION_LIMIT.search(clean)):
+        return []
+    if LIMIT.search(clean):
+        return []
+    found = items.items(clean)
+    # In a coordinated pair of multi-word package names the words adjacent to
+    # the conjunction are fragments. Package verification handles these.
+    if not review and not NUMERIC.search(clean) and re.search(
+            r"\b[A-Z]\w*\s+[A-Z]\w*(?:과|와|랑|,| and)\s+[A-Z]\w*\s+[A-Z]\w*", clean):
+        return []
+    if review or (found and (len(NUMERIC.findall(clean)) >= 2 or
+                              all(any(x.isascii() for x in row) for row in found))):
+        return found
+    return []
+
+
+def keys(event, cwd):
+    def key(label):
+        return sha256(json.dumps(["follow-v1", os.path.normcase(str(cwd)), event["session_id"], label],
+                                 ensure_ascii=True).encode("ascii")).hexdigest()
+    return key(None), key(event["turn_id"])
+
+
+def checked(path):
+    if os.path.lexists(path):
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or path.resolve(strict=True) != path
+                or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 1024)):
+            raise ValueError("unsafe follow-through store")
+        return True
+    return False
+
+
+def load(raw):
+    rows = json.loads(raw)
+    if (not isinstance(rows, list) or len(rows) > items.MAX_ITEMS or
+            not all(isinstance(row, list) and 1 <= len(row) <= 3 and
+                    all(isinstance(x, str) and re.fullmatch("[0-9a-f]{32}", x) for x in row) for row in rows)):
+        raise ValueError("invalid pending items")
+    return rows
+
+
+def submit(store, cwd, event, clean, groups):
+    """Anchor only named obligations. A new question never inherits work or permission."""
+    db = store / "feedback-scope-v1.sqlite3"
+    delegate, report = bool(DELEGATE.search(clean)), bool(REPORT.search(clean))
+    cancel, revoke = bool(CANCEL.search(clean)), bool(REVOKE.search(clean))
+    resume = report or delegate or bool(RESUME.search(clean))
+    if not (groups or delegate or report or cancel or revoke or resume or TASK.search(clean)):
+        return ""
+    if not checked(db) and not (groups or delegate or report):
+        return ""
+    session, turn = keys(event, cwd)
+    salt = bytes.fromhex(session)
+    with closing(sqlite3.connect(db.as_uri() + "?mode=rwc", uri=True, timeout=0.35)) as con, con:
+        con.execute("CREATE TABLE IF NOT EXISTS turns (session TEXT, id TEXT PRIMARY KEY, "
+                    "auto INTEGER, items TEXT, resume INTEGER, report INTEGER, remaining TEXT)")
+        con.execute("BEGIN IMMEDIATE")
+        if cancel:
+            con.execute("DELETE FROM turns WHERE session=?", (session,))
+            return ""
+        existing = con.execute("SELECT auto FROM turns WHERE session=? ORDER BY rowid DESC LIMIT 1",
+                               (session,)).fetchone()
+        auto = bool(delegate or (existing and existing[0])) and not revoke
+        if not (groups or auto or report or resume or revoke):
+            return ""
+        current = [sorted(items.digest(salt, "item:" + x) for x in group) for group in groups]
+        pending = []
+        if resume:
+            for raw, in con.execute("SELECT remaining FROM turns WHERE session=? AND id<>? AND remaining!='[]' "
+                                    "ORDER BY rowid DESC", (session, turn)):
+                for group in load(raw):
+                    if not any(set(group).intersection(x) for x in current + pending):
+                        pending.append(group)
+                    if len(pending) + len(current) >= items.MAX_ITEMS:
+                        break
+                if len(pending) + len(current) >= items.MAX_ITEMS:
+                    break
+        pending = pending[:items.MAX_ITEMS - len(current)]
+        if not (auto or report or pending or current or revoke):
+            return ""
+        packed = json.dumps(current + pending)
+        con.execute("INSERT OR IGNORE INTO turns VALUES(?,?,?,?,?,?,?)",
+                    (session, turn, int(auto), packed, len(pending), int(report), packed))
+        con.execute("DELETE FROM turns WHERE rowid IN (SELECT rowid FROM turns ORDER BY rowid DESC LIMIT -1 OFFSET 256)")
+        auto, count, report = con.execute("SELECT auto,resume,report FROM turns WHERE id=?", (turn,)).fetchone()
+        hint = HINT if auto or report or count else ""
+        if count:
+            hint += f" Recheck {count} earlier unresolved item(s) from this conversation before closing."
+        return hint
+
+
+def resumed_items(store, cwd, event):
+    """A local verifier can match executed cases to a continuation without raw names."""
+    db = store / "feedback-scope-v1.sqlite3"
+    if not checked(db):
+        return None
+    session, turn = keys(event, cwd)
+    with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=0.35)) as con:
+        row = con.execute("SELECT items FROM turns WHERE session=? AND id=? AND resume>0",
+                          (session, turn)).fetchone()
+    return (bytes.fromhex(session), load(row[0])) if row else None
+
+
+def named_results(answer, salt, groups):
+    """Require an outcome per name even when the caller has verified all cases."""
+    seen = set()
+    for line in answer.splitlines():
+        if not re.search(r"확인|통과|저장|완료|활성화|verified|passed|saved|enabled", line, re.I):
+            continue
+        if items.NEGATIVE.search(line) or re.search(r"미수신|거짓|수정\s*전|before|unverified", line, re.I):
+            continue
+        words = {items.digest(salt, "item:" + items.canonical(m[0])) for m in items.TOKENS.finditer(line)}
+        seen.update(n for n, group in enumerate(groups) if words.intersection(group))
+    return len(seen) == len(groups)
+
+
+def finish(store, cwd, event, result, *, checked_here=False, linked=None):
+    db = store / "feedback-scope-v1.sqlite3"
+    if not checked(db):
+        return result
+    session, turn = keys(event, cwd)
+    salt = bytes.fromhex(session)
+    with closing(sqlite3.connect(db.as_uri() + "?mode=rw", uri=True, timeout=0.35)) as con, con:
+        row = con.execute("SELECT rowid,auto,items,resume,report FROM turns WHERE session=? AND id=?",
+                          (session, turn)).fetchone()
+        if not row:
+            return result
+        position, auto, raw, resumed, report = row
+        groups = load(raw)
+        answer = items.prose(event.get("last_assistant_message") or "")
+        missing = items.missing(answer, salt, groups) if groups else []
+        # A private adapter may supply a binding only after the actual, current
+        # tests passed for every named item. This never comes from host JSON.
+        reconciled = (resumed and not result and linked == (salt, groups)
+                      and named_results(answer, salt, groups))
+        if reconciled:
+            missing = []
+        if checked_here and not result:
+            # The adapter has reconciled current item evidence against the
+            # tests completed after the response. Never clear inherited gaps.
+            missing = [i for i in missing if i > len(groups) - resumed]
+        reason = ""
+        if auto and HANDOFF.search(answer) and not (items.BLOCKED.search(answer) or UNFINISHED.search(answer)):
+            reason = "Routine handoff despite delegation. Complete authorized work now. Preserve required approvals."
+        if report and TOTAL.search(answer) and not UNFINISHED.search(answer) and not items.CHECK.search(answer):
+            reason = "Unsupported completion after a missed request. Reconcile every outstanding action and its evidence."
+        if missing and (not checked_here or any(i > len(groups) - resumed for i in missing)):
+            reason = ("Unaccounted request item(s) " + ", ".join(map(str, missing)) + f" of {len(groups)}. "
+                      "Check current items first, then unresolved earlier ones. Verify each or state a concrete blocker.")
+        if reason:
+            issue = "FBK-040 SCOPE: " + reason + " Do not repeat effects, invent evidence or infer new authority."
+            if event["stop_hook_active"]:
+                result = dict(systemMessage=(result.get("systemMessage", "") + " " + issue +
+                                             " No further continuation.").strip())
+            else:
+                result = dict(decision="block", reason=(result.get("reason", "") + " " + issue).strip())
+        # Only clear reminders, never certify success. Keep ambiguous, blocked and failed results open.
+        partial = (missing and not UNFINISHED.search(answer) and
+                   all(x not in str(result) for x in ("AUTO ", "ARTIFACT ", "UNVERIFIED", "handoff")))
+        if groups and ((not result and not missing and (reconciled or not UNFINISHED.search(answer))) or partial):
+            done = [g for i, g in enumerate(groups, 1) if i not in missing]
+            con.execute("BEGIN IMMEDIATE")
+            for pos, prior in con.execute("SELECT rowid,remaining FROM turns WHERE session=? AND rowid<=? "
+                                          "AND remaining!='[]'", (session, position)).fetchall():
+                before = load(prior)
+                after = [x for x in before if not any(set(x).intersection(g) for g in done)]
+                if after != before:
+                    con.execute("UPDATE turns SET remaining=? WHERE rowid=?", (json.dumps(after), pos))
+        return result
