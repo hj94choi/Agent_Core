@@ -79,6 +79,9 @@ def main(argv=None, *, root=ROOT):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv and argv[0] in ("protect", "recover"):
         return local_copy(argv)
+    if argv and argv[0] in ("feedback-hook", "feedback-hooks"):
+        from Agent_Harness.feedback_hook import main as hook
+        return hook(argv, ROOT)
     if argv and argv[0] == "feedback":
         parser = argparse.ArgumentParser(description="Read local project observations without running checks.")
         parser.add_argument("--repo", action="append", type=Path, required=True)

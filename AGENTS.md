@@ -1,6 +1,7 @@
 # Agent Core Maintenance Entry Point
 
 - Read [the canonical Specification](Specification/SPECIFICATION.md) and the relevant [Engineering Standards](Engineering_Standards/README.md). Nested `AGENTS.md` files add scope-specific guidance; they do not replace the canonical rules.
+- Check each user message against FBK-040 before planning and before finishing. A reported oversight triggers review without a separate request. Follow the same procedure if the review itself was missed.
 - Use the [component and execution map](README.md#components) and [implementation boundaries](README.md#implementation-boundaries); keep names, physical paths, imports, commands, links, tests and workflow references aligned. Preserve historical pinned contracts and protected candidates.
 - For changes to executable paths or code, use the established verification entry point from the repository root: `python -B Tools/core.py verify --base-ref BASE_COMMIT` (substitute the reviewed base commit). Follow [verification guidance](QUICKSTART.md#verify-agent-core-changes); report actual checks and preserve required gates. For documentation-only changes, review the exact diff and affected references and reuse applicable evidence.
 - Follow the [local-first Actions approval and return policy](Engineering_Standards/DEVELOPMENT.md#github-actions-and-availability-local-first): no optional hosted run by default, ask before use, and return pending results rather than wait for CI.
