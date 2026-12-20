@@ -27,6 +27,7 @@ Use the [Python verification command](QUICKSTART.md#verify-agent-core-changes) l
 | Agent Harness | [`Agent_Harness/`](Agent_Harness/) | Active Python package for Git reads, context preparation, goal coordination and verification. |
 | Core CLI | [`Tools/core.py`](Tools/core.py) | Command-line entry point for the Agent Harness. |
 | ChatGPT Guidance | [`CHATGPT.md`](CHATGPT.md) | Ordinary-conversation instructions, host setup, source-access guidance and paired behavior checks. |
+| Optional Runtime | [`Runtime/`](Runtime/README.md) | Explicit cooperating-executor utilities for checkpoint recovery, planning and reviewed delivery; not required for ordinary work. |
 | Legacy Harness | [`Legacy_Harness/`](Legacy_Harness/README.md) | Historical compatibility documentation, not the active Python package. |
 | Specification Validator and Tests | [Specification/Tools/](Specification/Tools/) · [Specification/Tests/](Specification/Tests/) | Rule integrity and baseline checks. |
 | Core Regression Tests | [Tools/Tests/](Tools/Tests/) | CLI, source audit and context preparation checks. |
@@ -34,7 +35,7 @@ Use the [Python verification command](QUICKSTART.md#verify-agent-core-changes) l
 | Maintenance Entry Point | [AGENTS.md](AGENTS.md) · [QUICKSTART.md](QUICKSTART.md) | Repository-wide AI guidance and commands. |
 | Change and Publication Records | [CHANGELOG.md](CHANGELOG.md) · [PUBLICATION.md](PUBLICATION.md) | Integrated history and publication boundaries. |
 
-The project display name is **Agent Core**; its GitHub repository is `hj94choi/Agent_Core`. Core-owned directories use Pascal_Snake_Case, Markdown filenames use UPPER_SNAKE_CASE and Python modules use snake_case; platform-defined paths and Python special filenames keep their native spelling. See [Core naming convention](Engineering_Standards/DIRECTORY.md#agent-core-repository-naming). Use Agent Harness for the active package and Legacy Harness for the historical contract. Runtime denotes execution and recovery functionality, not the active context/verification package. A separate Runtime proposal is not part of the current implementation.
+The project display name is **Agent Core**; its GitHub repository is `hj94choi/Agent_Core`. Core-owned directories use Pascal_Snake_Case, Markdown filenames use UPPER_SNAKE_CASE and Python modules use snake_case; platform-defined paths and Python special filenames keep their native spelling. See [Core naming convention](Engineering_Standards/DIRECTORY.md#agent-core-repository-naming). Use Agent Harness for the active package and Legacy Harness for the historical contract. Runtime denotes execution and recovery functionality, not the active context/verification package. The optional Runtime is a separate implementation from Agent Harness; it does not intercept chats or migrate historical consumers.
 
 ## Implementation boundaries
 
@@ -49,7 +50,8 @@ The project display name is **Agent Core**; its GitHub repository is `hj94choi/A
 | [Working files](QUICKSTART.md#review-a-project-change) | `verify --repo`, `protect` and `recover` use [workspace.py](Agent_Harness/workspace.py). Test replay requires an explicit reviewed receipt and candidate. |
 | [Build staging](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time) | [build.py](Agent_Harness/build.py) provides opt-in Git and package helpers for approved project integrations. |
 | Hosted verification | `.github/workflows/core-verification.yml` invokes the same CLI only on an approved manual dispatch for an exact candidate. No automatic push/PR run or waiting for CI is required by this workflow. |
-| Legacy Harness / proposed Runtime | Historical pinned consumers retain their contracts. Neither a historical document nor an unmerged proposal is an active execution path. |
+| Optional Runtime | Eligible cooperating executors can invoke `python -B -m Runtime --help`. Run the separate [Runtime checks](Runtime/README.md#verify-the-runtime) and review [which operating conditions apply](Runtime/README.md#source-integration-and-operational-acceptance). |
+| Legacy Harness | Historical pinned consumers retain their contracts. Neither the optional Runtime nor the legacy documents establish migration or protected-operation acceptance. |
 
 The `prepare` command returns only the public Specification with source identity. It does not load Engineering Standards, project instructions, private user context, task checkpoints, or conversation history. The caller must acquire relevant authorized material separately and decide whether to invoke the model. No automatic chat interception, recovery execution or settings synchronization is provided.
 
