@@ -100,6 +100,7 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(len(cp.plan_prune(s,LATER)),1)
         s=cp.transition(s,s['generation'],'op2','accept',expected_record=cp.digest(r),project_id='a',task_id='t',sequence=r['sequence'],source=r['source'],scope=r['scope'],approval_ref='fixture-approval',updated_at=NOW)
         self.assertEqual(cp.plan_prune(s,LATER),[])
+    @unittest.skipUnless(os.name == 'posix', 'POSIX local writer; Windows uses the separate pilot')
     def test_real_local_store_cli_and_lock(self):
         with tempfile.TemporaryDirectory() as d:
             st=cp.LocalStore(Path(d),'fixture','local');s=st.apply(0,'op1','save',project_id='a',task_id='t',record=record());s=st.apply(1,'op2','select',expected_record=cp.digest(cp.get_task(s,'a','t')),project_id='a',task_id='t',explicit=True)
@@ -108,6 +109,7 @@ class CheckpointTests(unittest.TestCase):
             st.lock.write_text('uncertain');
             with self.assertRaises(FileExistsError):st.apply(2,'op4','save',project_id='b',task_id='t',record=record())
             self.assertEqual(st.lock.read_text(),'uncertain')
+    @unittest.skipUnless(os.name == 'posix', 'POSIX local writer; Windows uses the separate pilot')
     def test_real_two_process_local_conflict(self):
         with tempfile.TemporaryDirectory() as d:
             worker='from Runtime import checkpoint as c; from Runtime.test_pilot import record; from pathlib import Path; import sys; s=c.LocalStore(Path(sys.argv[1]),"fixture","local"); s.apply(0,sys.argv[2],"save",project_id=sys.argv[2],task_id="t",record=record())'
@@ -138,7 +140,7 @@ class GuardTests(unittest.TestCase):
         self.script=self.root/'build.py';self.script.write_text('from pathlib import Path\nimport time\ntime.sleep(.12)\np=Path("effect.txt")\np.write_text((p.read_text() if p.exists() else "")+"x")\n')
         c=dict(schema=1,command_id='build',version='1',operation='BUILD',project_id='a',source_identity=SRC,scope_digest=cp.digest(record()['scope']),authority_ref='fixture-owner',entrypoint='build.py',inputs={'build.py':hashlib.sha256(self.script.read_bytes()).hexdigest()},runtime='python',hosts=[sys.platform],privilege='NORMAL',parameter_schema=[],required_checks=['authority','source','host','scope','recovery'],regression_refs=['synthetic'])
         self.prepared=cg.prepare(c,[]);self.pin=cp.digest(self.prepared)
-        self.obs=dict(review_digest=self.pin,source_identity=SRC,root_digest=cg.root_identity(self.root),host=sys.platform,token='elevated' if os.geteuid()==0 else 'non_elevated',checks={k:'PASS' for k in c['required_checks']},inputs=c['inputs'].copy());self.obs_pin=cp.digest(self.obs)
+        self.obs=dict(review_digest=self.pin,source_identity=SRC,root_digest=cg.root_identity(self.root),host=sys.platform,token=cg.actual_environment(self.root)['token'],checks={k:'PASS' for k in c['required_checks']},inputs=c['inputs'].copy());self.obs_pin=cp.digest(self.obs)
     def review(self):return cg.review(self.root,self.prepared,self.pin,self.obs,self.obs_pin)[0]
     def test_exact_and_changed_input(self):
         self.assertEqual(self.review(),'PASS');self.script.write_text('changed');self.assertEqual(self.review(),'FAIL')
@@ -157,6 +159,7 @@ class GuardTests(unittest.TestCase):
         self.obs['checks']['scope']='FAIL';self.obs_pin=cp.digest(self.obs);self.assertEqual(self.review(),'FAIL')
     def test_host_and_token(self):
         self.obs['host']='wrong';self.obs_pin=cp.digest(self.obs);self.assertEqual(self.review(),'FAIL')
+    @unittest.skipUnless(os.name == 'posix', 'POSIX guarded execution; Windows uses the separate pilot')
     def test_native_actual_once(self):
         st=cp.LocalStore(self.root,'fixture','local');a=dict(id='attempt',state='PENDING',operation_digest=self.pin,expected_effect='one write',observed_effect_ref=None);s=st.apply(0,'plan','save',project_id='a',task_id='t',record=record(attempt=a));progress=[]
         with (self.root/'log.txt').open('wb') as log:
@@ -165,6 +168,13 @@ class GuardTests(unittest.TestCase):
             retry=cg.run_python(self.root,self.prepared,self.pin,self.obs,self.obs_pin,**kw)
         self.assertEqual(result['exit_code'],0);self.assertEqual(result['status'],'UNVERIFIED');self.assertEqual(retry['status'],'BLOCKED');self.assertEqual((self.root/'effect.txt').read_text(),'x');self.assertTrue(progress);self.assertEqual(cp.get_task(st.load(),'a','t')['attempt']['state'],'UNKNOWN');self.assertIn('[RESULT_BEGIN]',cg.result_text('attempt',result))
     def test_required_input_symlink(self):
-        self.script.rename(self.root/'original.py');self.script.symlink_to(self.root/'original.py');self.assertNotEqual(self.review(),'PASS')
+        self.script.rename(self.root/'original.py')
+        try:
+            self.script.symlink_to(self.root/'original.py')
+        except OSError as exc:
+            if getattr(exc, 'winerror', None) == 1314:
+                self.skipTest('The current Windows token cannot create symbolic links')
+            raise
+        self.assertNotEqual(self.review(),'PASS')
 
 if __name__=='__main__':unittest.main()

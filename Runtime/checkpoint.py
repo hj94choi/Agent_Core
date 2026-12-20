@@ -212,13 +212,17 @@ def resolve(s, *, explicit=None, session=None, sequence=None):
     validate(s)
     if sequence is not None:
         require(number(sequence) and sequence>0,'invalid sequence')
+        scope = explicit or session
+        task = scope[1] if scope else None
         for p,project in s['projects'].items():
+            if scope and scope[0] != p:
+                continue
             item=project['history'].get(str(sequence))
-            if item:
+            if item and (task is None or item['task_id'] == task):
                 t,r=item['task_id'],item['record']
                 return {'status':'HISTORICAL_REFERENCE','pointer':pointer(p,t,r),'record':r}
             for t,r in project['tasks'].items():
-                if r['sequence']==sequence:
+                if r['sequence']==sequence and (task is None or t == task):
                     return {'status':'HISTORICAL_REFERENCE','pointer':pointer(p,t,r),'record':r}
         return {'status':'BLOCKED','reason':'UNKNOWN_SEQUENCE'}
     choice = explicit or session
@@ -463,6 +467,8 @@ def settlement_required(old, rec):
         return True
     if old is None:
         return False
+    if old['status']=='BLOCKED' and rec.get('status')!='BLOCKED':
+        return True
     prior=old.get('attempt'); current=rec.get('attempt')
     return bool(set(old['pending'])-set(rec.get('pending',[])) or
                 (prior and prior['state']!='SETTLED' and current and current.get('state')=='SETTLED'))

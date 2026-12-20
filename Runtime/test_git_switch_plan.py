@@ -1,5 +1,6 @@
 """Actual Git and CLI regression for a disposable single-branch checkout."""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -10,6 +11,10 @@ from . import checkpoint as cp, command_guard as cg
 
 class SwitchTests(unittest.TestCase):
     def setUp(self):
+        # The parent may inject credential configuration for remote repositories.
+        # These processes only touch this test's temporary, local repositories.
+        self.env = {key: value for key, value in os.environ.items()
+                    if not key.upper().startswith('GIT_')}
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         d=Path(self.temp.name); remote=d/'remote';remote.mkdir()
         self.git(remote,'init','-q','-b','main');self.git(remote,'config','user.name','Fixture');self.git(remote,'config','user.email','fixture@example.invalid')
@@ -24,13 +29,18 @@ class SwitchTests(unittest.TestCase):
         self.refspec=self.git(self.root,'config','--get-all','remote.origin.fetch').stdout
         self.binding=dict(root_digest=cg.root_identity(self.root),source_branch='main',source_head=source,target_branch='release/v2',target_head=target,partial_ref=None)
     def git(self,root,*args,check=True):
-        return subprocess.run(['git','-C',str(root),*args],text=True,capture_output=True,check=check,timeout=15)
-    def plan(self,pin=None):
-        p=subprocess.run([sys.executable,'-B','-m','Runtime','git-switch-plan','--root',str(self.root),'--review-pin',pin or cp.digest(self.binding)],input=cp.raw(self.binding),capture_output=True,check=False,timeout=30)
+        return subprocess.run(['git','-C',str(root),*args],env=self.env,text=True,capture_output=True,check=check,timeout=15)
+    def plan(self,pin=None,*,env=None):
+        p=subprocess.run([sys.executable,'-B','-m','Runtime','git-switch-plan','--root',str(self.root),'--review-pin',pin or cp.digest(self.binding)],env=self.env if env is None else env,input=cp.raw(self.binding),capture_output=True,check=False,timeout=30)
         return p.returncode,json.loads(p.stdout or p.stderr)
+    def test_environment_override_still_blocks_switch(self):
+        for key, value in [('GIT_CONFIG_COUNT', '0'), ('GIT_INDEX_FILE', 'other-index')]:
+            with self.subTest(key=key):
+                _, result = self.plan(env={**self.env, key: value})
+                self.assertEqual(result, dict(status='BLOCKED', reason='GIT_ENVIRONMENT_OVERRIDE', dispatch=False))
     def execute(self,out):
         self.assertFalse(out['dispatch']);self.assertTrue(out['requires_recheck']);self.assertEqual(self.plan()[1],out)
-        p=subprocess.run(out['argv'],cwd=self.root,text=True,capture_output=True,check=False,timeout=15)
+        p=subprocess.run(out['argv'],cwd=self.root,env=self.env,text=True,capture_output=True,check=False,timeout=15)
         self.assertEqual(p.returncode,0,p.stderr)
         self.assertEqual(self.git(self.root,'rev-parse','HEAD').stdout.strip(),self.binding['target_head'])
         self.assertEqual(self.git(self.root,'symbolic-ref','--short','HEAD').stdout.strip(),self.binding['target_branch'])
@@ -65,7 +75,7 @@ class SwitchTests(unittest.TestCase):
         code,out=self.plan();self.assertEqual(code,0);self.assertNotIn('-c',out['argv']);self.execute(out)
     def test_ignored_collision_preserved_by_git(self):
         p=self.root/'output.txt';p.write_text('user output\n');code,out=self.plan();self.assertEqual(code,0)
-        result=subprocess.run(out['argv'],cwd=self.root,capture_output=True,check=False,timeout=15)
+        result=subprocess.run(out['argv'],cwd=self.root,env=self.env,capture_output=True,check=False,timeout=15)
         self.assertNotEqual(result.returncode,0);self.assertEqual(p.read_text(),'user output\n')
         self.assertEqual(self.git(self.root,'rev-parse','HEAD').stdout.strip(),self.binding['source_head'])
     def test_missing_target_has_stage_and_exit(self):

@@ -30,6 +30,12 @@ class EventTests(unittest.TestCase):
             st=cp.LocalStore(Path(d),'fixture','local');s=st.load()
             r=record();op=operation(s,'a','t',r,'start')
             out=cli('checkpoint-save',dict(event='START',operation=op),*flags)
+            if os.name != 'posix':
+                self.assertEqual(out.returncode, 2)
+                self.assertEqual(json.loads(out.stderr)['status'], 'UNVERIFIED')
+                self.assertEqual(st.load(), s)
+                self.assertEqual(list(Path(d).iterdir()), [])
+                return
             self.assertEqual(out.returncode,0,out.stderr);self.assertEqual(st.load()['generation'],1)
             s=st.load();op=operation(s,'a','t',r,'noop')
             out=cli('checkpoint-save',dict(event='NO_CHANGE',operation=op),*flags)
@@ -126,7 +132,13 @@ class SourceTests(unittest.TestCase):
         with self.assertRaises(ValueError):cg.source_plan(reviewed,current,'b'*64,cp.digest(current))
     def test_actual_git_same_file_competing_update(self):
         with tempfile.TemporaryDirectory() as d:
-            def git(*args,input=None,check=True):return subprocess.run(['git','-C',d,*args],input=input,text=True,capture_output=True,check=check)
+            def git(*args,input=None,check=True):
+                # mktree consumes LF-delimited bytes. Text-mode stdin on Windows
+                # appends a CR to the name of each tracked file.
+                data = input.encode('utf-8') if input is not None else None
+                result = subprocess.run(['git','-C',d,*args],input=data,capture_output=True,check=check)
+                result.stdout = result.stdout.decode('utf-8')
+                return result
             git('init','--bare','-q');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid')
             def commit(a,b,parent=None):
                 blobs=[git('hash-object','-w','--stdin',input=v).stdout.strip() for v in (a,b)]

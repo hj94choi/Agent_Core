@@ -93,7 +93,11 @@ class CompatibilityTests(unittest.TestCase):
         binding['parameters']=[CASE]
         variant=dict(prepared=p,review_pin=pin,observation=obs,observation_pin=op)
         out=cg.select_command(self.root,[variant],binding)
-        self.assertEqual((out['status'],out['review_pin'],out['dispatch']),('PASS',pin,False))
+        if os.name == 'posix':
+            self.assertEqual((out['status'],out['review_pin'],out['dispatch']),('PASS',pin,False))
+        else:
+            self.assertEqual((out['status'], out['dispatch']), ('UNVERIFIED', False))
+            self.assertEqual(out['rejected'][0]['reason_code'], 'ADAPTER_UNVERIFIED')
         win=dict(self.contract,hosts=['win32'])
         wp,wr,wo,_=self.prepared(win);wo.update(host='win32',token='elevated')
         wv=dict(prepared=wp,review_pin=wr,observation=wo,observation_pin=cp.digest(wo))

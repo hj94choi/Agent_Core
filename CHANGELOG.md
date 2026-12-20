@@ -4,10 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
-### Optional Runtime reconciliation (pending acceptance)
+### Optional Runtime checks
 
-- Preserve the Runtime proposal's exact implementation and tests, including Actions-aware planning, evidence/context reuse, reviewed artifact delivery, Git checkout planning, interruption recovery and bound completion/effect settlement. Retain the separate project-scoped unfinished-task selection correction. No hosted dispatch, automatic chat interception or mandatory runtime dependency.
-- Reconcile the proposal with the current Agent Harness, Core CLI, Legacy Harness paths and integrated history. The reconciliation candidate is not operational acceptance, a release, or a waiver of original Windows, consumer and protected gates. Apply existing Core and relevant Runtime checks before promotion.
+- Add optional checkpoint recovery, evidence reuse, reviewed delivery, checkout planning and execution observation. Existing consumers keep their original acceptance requirements.
+- Honor the requested project and task when resolving a historical sequence. Require verified resolution before clearing a blocker through the CLI.
+- Enable package discovery and cross-platform testing. Check the Windows adapter separately from POSIX execution and preserve live Git override checks.
 
 ### Check the first reply
 

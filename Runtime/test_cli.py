@@ -43,6 +43,46 @@ class CliTests(unittest.TestCase):
             with self.subTest(change=change):
                 r=cli('git-resolve',bad,*flags);self.assertEqual(r.returncode,2);self.assertFalse(r.stdout)
 
+    def test_sequence_respects_project_and_task_scope(self):
+        state = save(self.s, '123', 'other', record('git'), 'create-other')
+        state = save(state, '123', 'other', record('git', next_action='updated'), 'edit-other')
+        # The selected task is t. Scope by project alone still allows other.
+        for seq, project, task, allowed in [
+            ('2', '123', None, False), ('3', '456', None, False),
+            ('3', '123', 't', False), ('4', '123', 't', False),
+            ('3', '123', None, True), ('4', '123', 'other', True),
+        ]:
+            with self.subTest(seq=seq, project=project, task=task):
+                flags = ['--sequence', seq, '--project', project]
+                if task:
+                    flags.extend(['--task', task])
+                out = cli('git-resolve', snap(state), *self.flags, *flags)
+                self.assertEqual(out.returncode, 0, out.stderr)
+                result = json.loads(out.stdout)['selection']
+                if allowed:
+                    self.assertEqual(result['status'], 'HISTORICAL_REFERENCE')
+                    self.assertEqual(result['pointer']['task_id'], 'other')
+                else:
+                    self.assertEqual(result, {'status': 'BLOCKED', 'reason': 'UNKNOWN_SEQUENCE'})
+
+    def test_legacy_git_plan_cannot_clear_blocker(self):
+        for protected in (False, True):
+            with self.subTest(protected=protected):
+                state = save(self.s, '123', 't', record('git', status='BLOCKED',
+                             protected=protected), 'block')
+                current = cp.get_task(state, '123', 't')
+                proposed = dict(current, next_action='review blocker')
+                op = dict(expected_generation=state['generation'], operation_id='edit',
+                          action='save', expected_record=cp.digest(current),
+                          args=dict(project_id='123', task_id='t', record=proposed))
+                payload = dict(snapshot=snap(state), operation=op)
+                edit = cli('git-plan', payload, *self.flags)
+                self.assertEqual(edit.returncode, 0, edit.stderr)
+                proposed['status'] = 'IN_PROGRESS'
+                result = cli('git-plan', payload, *self.flags)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(result.stdout)
+
     def test_plan_exact_postimages_and_stale_refusal(self):
         r=cli('git-plan',dict(snapshot=self.snapshot,operation=self.op),*self.flags)
         self.assertEqual(r.returncode,0,r.stderr);plan=json.loads(r.stdout)
