@@ -4,7 +4,7 @@ Lightweight operating rules for human-directed AI work, with ordinary-conversati
 
 ## Use
 
-For ordinary questions, use the lightweight [ChatGPT Guidance](CHATGPT.md): answer directly, preserve relevant constraints, verify consequential facts when needed and update conclusions after corrections. Core-specific and project-governed work follows the steps below.
+Honor any required startup sources and response format from the first reply. For ordinary questions, use the lightweight [ChatGPT Guidance](CHATGPT.md): answer directly, preserve relevant constraints, verify consequential facts when needed and update conclusions after corrections. Core-specific and project-governed work follows the steps below.
 
 1. Read the [canonical Agent Operations Specification (AOS)](Specification/SPECIFICATION.md) and the actual project instructions.
 2. Establish the authorized objective, change scope and acceptance criteria. Use the current executor's available tools; read only the [relevant standards](Engineering_Standards/README.md).
@@ -40,7 +40,7 @@ The project display name is **Agent Core**; its GitHub repository is `hj94choi/A
 
 | Entry / flow | Actual dependency or responsibility |
 | --- | --- |
-| Ordinary ChatGPT | [CHATGPT.md](CHATGPT.md) → ordinary answer using relevant facts and conversation constraints. For Core-governed work, the host retrieves the AOS and relevant project/engineering guidance as needed. No automatic Python invocation is implied. |
+| Ordinary ChatGPT | [CHATGPT.md](CHATGPT.md) → check required sources and format, then answer using relevant facts and conversation constraints. For Core-governed work, the host retrieves the AOS and relevant project/engineering guidance as needed. No automatic Python invocation is implied. |
 | Python context preparation | `Tools/core.py prepare --live` → `Agent_Harness/context.py` → public GitHub main Specification, or explicitly authorized local commit via `git_source.py`. |
 | [Goal coordination](QUICKSTART.md#coordinate-a-substantial-change) | `Tools/core.py orchestrate` → [orchestration.py](Agent_Harness/orchestration.py) returns the next tasks and evaluates submitted observations. The host controls dispatch and effects. The scoped audit can bind decisions to current unit tests. |
 | Python verification | `Tools/core.py verify` → `Agent_Harness/verification.py` → committed regular-file loss audit → physical checkout path and committed execution-input checks → context check → Specification validator → Specification and Core regression tests. |

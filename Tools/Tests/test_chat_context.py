@@ -81,6 +81,33 @@ class ChatContextTests(unittest.TestCase):
         with self.assertRaisesRegex(SourceError, "1,500 characters"):
             read_context(self.root, self.commit())
 
+    def test_chat_entry_survives_both_exports(self):
+        # Use public sources only. Prose elsewhere in the guide never reaches the host.
+        root = Path(__file__).resolve().parents[2]
+        for path in (GUIDE, SPECIFICATION):
+            self.write(path, (root / path).read_text(encoding="utf-8"))
+        revision = self.commit()
+        for mode in ("instructions", "snapshot"):
+            with self.subTest(mode=mode):
+                dest = self.root / (mode + ".txt")
+                self.assertEqual(main([mode, "--ref", revision, "--output", str(dest)],
+                                      root=self.root), 0)
+                text = dest.read_text(encoding="utf-8")
+                if mode == "snapshot":
+                    text = text.split("```text\n", 1)[1].split("\n```", 1)[0]
+                self.assertTrue(text.startswith("Before the first reply"))
+                intro, _, rest = text.partition("On every message")
+                review, _, finish = rest.partition("Before sending")
+                for phrase in ("each required source", "designated private context",
+                               "authorized reads", "one commit", "Disclose gaps"):
+                    self.assertIn(phrase, intro)
+                for phrase in ("FBK-040", "indirect complaints", "quotes", "verify", "blocker"):
+                    self.assertIn(phrase, review)
+                for phrase in ("actual first line", "required reads", "each report", "FBK-040"):
+                    self.assertIn(phrase, finish)
+                self.assertLessEqual(len(text.strip()), INSTRUCTION_LIMIT)
+                self.assertNotIn("excluded sentinel", text)
+
     def test_check_notices_committed_validator_deletion(self):
         (self.root / VALIDATOR).unlink()
         self.commit()

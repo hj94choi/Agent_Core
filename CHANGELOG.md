@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Check the first reply
+
+- Honor required sources and formatting before answering ordinary questions. Check scope for reads and writes separately.
+- Check every reported problem against its outcome before replying. Exercise both ChatGPT exports and document how to test fresh chats independently.
+
 ### Respond to corrections
 
 - Start review when the user reports a problem. Check each reported outcome again before finishing, including any missed review step.
