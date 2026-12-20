@@ -4,7 +4,7 @@ Lightweight operating rules for human-directed AI work, with ordinary-conversati
 
 ## Use
 
-For ordinary questions, use the lightweight [ChatGPT Guidance](CHATGPT.md): answer directly, preserve relevant constraints, verify consequential facts when needed and update conclusions after corrections. Core-specific and project-governed work follows the steps below.
+Honor any required startup sources and response format from the first reply. For ordinary questions, use the lightweight [ChatGPT Guidance](CHATGPT.md): answer directly, preserve relevant constraints, verify consequential facts when needed and update conclusions after corrections. Core-specific and project-governed work follows the steps below.
 
 1. Read the [canonical Agent Operations Specification (AOS)](Specification/SPECIFICATION.md) and the actual project instructions.
 2. Establish the authorized objective, change scope and acceptance criteria. Use the current executor's available tools; read only the [relevant standards](Engineering_Standards/README.md).
@@ -12,7 +12,7 @@ For ordinary questions, use the lightweight [ChatGPT Guidance](CHATGPT.md): answ
 
 No particular model, execution method, Python runtime, controller, paid service or extra project file is required for ordinary use. Written rules are not automatic enforcement. See [Quick Start](QUICKSTART.md) for adoption, including [optional private user context](QUICKSTART.md#optional-private-user-context). You can start with a single request; no separate user-context repository is required.
 
-For ordinary ChatGPT, see the [one-time setup and offline snapshot](CHATGPT.md). The optional tool exports an exact Git revision and [checks for Python source loss](CHATGPT.md#review-python-cleanup) between reviewed commits.
+**Start in ChatGPT — no Core installation required.** Copy the [ready-to-paste instructions](CHATGPT.md#one-time-setup) into Settings → Personalization → Custom Instructions and try the [first-use check](CHATGPT.md#first-use-check) in a new chat. See [what this changes in practice](CHATGPT.md#what-this-setup-can-change) and the optional [private user context](QUICKSTART.md#optional-private-user-context). The optional tool exports an exact Git revision and [checks for file loss](CHATGPT.md#review-python-cleanup) between reviewed commits.
 
 For callers that can run Python before a model request, [prepare the rules and source record](CHATGPT.md#prepare-context-in-an-executor).
 
@@ -24,7 +24,7 @@ Use the [Python verification command](QUICKSTART.md#verify-agent-core-changes) l
 | --- | --- | --- |
 | Agent Operations Specification (AOS) | [Specification/](Specification/README.md) | Canonical rules and rule version; optional maintainer validator. |
 | Engineering Standards | [Engineering_Standards/](Engineering_Standards/README.md) | Task-specific engineering references. |
-| Agent Harness | [`Agent_Harness/`](Agent_Harness/) | Active Python package for Git reads, context preparation and verification. |
+| Agent Harness | [`Agent_Harness/`](Agent_Harness/) | Active Python package for Git reads, context preparation, goal coordination and verification. |
 | Core CLI | [`Tools/core.py`](Tools/core.py) | Command-line entry point for the Agent Harness. |
 | ChatGPT Guidance | [`CHATGPT.md`](CHATGPT.md) | Ordinary-conversation instructions, host setup, source-access guidance and paired behavior checks. |
 | Optional Runtime | [`Runtime/`](Runtime/README.md) | Explicit cooperating-executor utilities for checkpoint recovery, planning and reviewed delivery; not required for ordinary work. |
@@ -41,9 +41,14 @@ The project display name is **Agent Core**; its GitHub repository is `hj94choi/A
 
 | Entry / flow | Actual dependency or responsibility |
 | --- | --- |
-| Ordinary ChatGPT | [CHATGPT.md](CHATGPT.md) → ordinary answer using relevant facts and conversation constraints. For Core-governed work, the host retrieves the AOS and relevant project/engineering guidance as needed. No automatic Python invocation is implied. |
+| Ordinary ChatGPT | [CHATGPT.md](CHATGPT.md) → check required sources and format, then answer using relevant facts and conversation constraints. For Core-governed work, the host retrieves the AOS and relevant project/engineering guidance as needed. No automatic Python invocation is implied. |
 | Python context preparation | `Tools/core.py prepare --live` → `Agent_Harness/context.py` → public GitHub main Specification, or explicitly authorized local commit via `git_source.py`. |
-| Python verification | `Tools/core.py verify` → `Agent_Harness/verification.py` → committed Python source-loss audit → physical checkout path and committed execution-input checks → context check → Specification validator → Specification and Core regression tests. |
+| [Goal coordination](QUICKSTART.md#coordinate-a-substantial-change) | `Tools/core.py orchestrate` → [orchestration.py](Agent_Harness/orchestration.py) returns the next tasks and evaluates submitted observations. The host controls dispatch and effects. The scoped audit can bind decisions to current unit tests. |
+| Python verification | `Tools/core.py verify` → `Agent_Harness/verification.py` → committed regular-file loss audit → physical checkout path and committed execution-input checks → context check → Specification validator → Specification and Core regression tests. |
+| [Correction intake](QUICKSTART.md#respond-to-corrections) | FBK-040 applies to ordinary chat. In a configured local host, [prompt and stop handlers](Agent_Harness/feedback_hook.py) add a separate review check. |
+| [Core Desk](QUICKSTART.md#core-desk) | [Desktop controls](Tools/core_desk.py) call the local checks and recovery functions. [Project feedback](Agent_Harness/feedback.py) reviews selected observations offline. |
+| [Working files](QUICKSTART.md#review-a-project-change) | `verify --repo`, `protect` and `recover` use [workspace.py](Agent_Harness/workspace.py). Test replay requires an explicit reviewed receipt and candidate. |
+| [Build staging](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time) | [build.py](Agent_Harness/build.py) provides opt-in Git and package helpers for approved project integrations. |
 | Hosted verification | `.github/workflows/core-verification.yml` invokes the same CLI only on an approved manual dispatch for an exact candidate. No automatic push/PR run or waiting for CI is required by this workflow. |
 | Optional Runtime | Explicit `python -B -m Runtime --help` for eligible cooperating executors; see [Runtime scope and limits](Runtime/README.md). Runtime checks are separate from the Core CLI verification; run applicable Runtime tests before accepting changed execution behavior. |
 | Legacy Harness | Historical pinned consumers retain their contracts. Neither the optional Runtime nor the legacy documents establish migration or protected-operation acceptance. |

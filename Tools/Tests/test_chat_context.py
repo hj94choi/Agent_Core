@@ -81,6 +81,33 @@ class ChatContextTests(unittest.TestCase):
         with self.assertRaisesRegex(SourceError, "1,500 characters"):
             read_context(self.root, self.commit())
 
+    def test_chat_entry_survives_both_exports(self):
+        # Use public sources only. Prose elsewhere in the guide never reaches the host.
+        root = Path(__file__).resolve().parents[2]
+        for path in (GUIDE, SPECIFICATION):
+            self.write(path, (root / path).read_text(encoding="utf-8"))
+        revision = self.commit()
+        for mode in ("instructions", "snapshot"):
+            with self.subTest(mode=mode):
+                dest = self.root / (mode + ".txt")
+                self.assertEqual(main([mode, "--ref", revision, "--output", str(dest)],
+                                      root=self.root), 0)
+                text = dest.read_text(encoding="utf-8")
+                if mode == "snapshot":
+                    text = text.split("```text\n", 1)[1].split("\n```", 1)[0]
+                self.assertTrue(text.startswith("Before the first reply"))
+                intro, _, rest = text.partition("On every message")
+                review, _, finish = rest.partition("Before sending")
+                for phrase in ("each required source", "designated private context",
+                               "authorized reads", "one commit", "Disclose gaps"):
+                    self.assertIn(phrase, intro)
+                for phrase in ("FBK-040", "indirect complaints", "quotes", "verify", "blocker"):
+                    self.assertIn(phrase, review)
+                for phrase in ("actual first line", "required reads", "each report", "FBK-040"):
+                    self.assertIn(phrase, finish)
+                self.assertLessEqual(len(text.strip()), INSTRUCTION_LIMIT)
+                self.assertNotIn("excluded sentinel", text)
+
     def test_check_notices_committed_validator_deletion(self):
         (self.root / VALIDATOR).unlink()
         self.commit()
@@ -113,6 +140,9 @@ class ChatContextTests(unittest.TestCase):
         output, status = audit_python(self.root, baseline, candidate)
         self.assertEqual(status, 0)
         self.assertIn("Python files 2 -> 2", output)
+        self.assertIn("Python source-loss check", output)
+        self.assertIn('IDENTICAL_MOVE "app/old.py" -> "app/new.py"', output)
+        self.assertIn(self.git("rev-parse", f"{baseline}:app/old.py"), output)
 
     def test_audit_same_bytes_moved_to_text_still_counts_as_loss(self):
         self.write("working.pyw", "main()\n")
@@ -123,7 +153,8 @@ class ChatContextTests(unittest.TestCase):
         self.write("replacement.py", "main()\n")
         output, status = audit_python(self.root, baseline, self.commit())
         self.assertEqual(status, 1)
-        self.assertEqual(output.count("REMOVED"), 1)
+        self.assertIn('IDENTICAL_MOVE "second.py" -> "replacement.py"', output)
+        self.assertIn('REMOVED "working.pyw"', output)
 
     def test_edited_move_requires_explicit_exact_review(self):
         self.write("old.py", "from old_package import work\n" + "def process():\n    return work()\n" * 20)

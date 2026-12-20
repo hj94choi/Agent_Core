@@ -20,6 +20,14 @@ A shared design repository is optional, not a required runtime dependency. Copy 
 
 For Windows ICOs, choose appropriate multi-resolution frames, for example 16, 24, 32, 48 and 256 pixels. Verify transparency, centered and balanced symbols, edge quality and readability at taskbar scale. A larger canvas or occupied area does not automatically mean better visual recognition.
 
+## Family and interface icons
+
+When icons are useful, start from the approved family master and a neighboring product at actual size. Keep the shared silhouette, background, inset, contrast and optical weight. Give each product one distinctive central symbol tied to its purpose. Keep the main mark centered when a secondary detail is present. Retain the approved artwork and geometry when adapting it for a launcher, taskbar or favicon. Check the smallest target separately.
+
+For controls, reuse the same glyph for the same action. Choose a common grid, stroke weight, end caps, joins and corner treatment. Center the drawing inside an independently sized hit area. Keep the product badge for product identity. Use simple foreground symbols for actions and let the theme supply contrast. Avoid font-dependent symbol characters when a shared vector exists.
+
+Compare related products side by side on light and dark backgrounds. Check that each can be identified by shape alone. For icon-only controls verify an accessible name, keyboard focus and a discoverable explanation. Show a short visible label for an unfamiliar action or one with significant consequences. Retain the native control when it already conveys the action clearly.
+
 ## Build and verification
 
 Configure and check both executable and runtime window icons. Python packagers may need separate executable icon settings and packaged GUI resources; WPF uses distinct application and window icon settings. Verify Windows Explorer, running windows, taskbar, Alt+Tab and restart behavior. Distinguish icon cache/shortcut effects from actual asset or configuration defects.

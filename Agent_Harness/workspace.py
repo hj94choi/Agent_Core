@@ -1,0 +1,146 @@
+"""Local checks and explicit recovery copies for a trusted, quiescent checkout."""
+
+import hashlib
+import json
+import ntpath
+import os
+from pathlib import Path, PureWindowsPath
+import stat
+
+from .git_source import SourceError, git, git_bytes, is_git_id, resolve_commit
+from .verification import regular_files, shrunk
+
+
+def _root(root):
+    root = Path(root).resolve(strict=True)
+    if git(root, "rev-parse", "--show-toplevel").rstrip("\n") != root.as_posix():
+        raise SourceError("Select the Git working tree root.")
+    return root
+
+
+def _regular_path(root, name, *, create=False):
+    """Reject aliases, alternate streams, links and reparse points before descent."""
+    path = root
+    parts = name.split("/")
+    for part in parts:
+        reserved = ntpath.isreserved(part) if hasattr(ntpath, "isreserved") else PureWindowsPath(part).is_reserved()
+        if (part in {"", ".", ".."} or part.lower() == ".git" or part.endswith((" ", "."))
+                or any(x in part for x in ("\\", ":", "\0")) or reserved):
+            raise SourceError("Use a literal, portable working file path.")
+    for part in parts:
+        path = path / part
+        if create and path != root / name:
+            path.mkdir(mode=0o700, exist_ok=True)
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            return None
+        expected = stat.S_ISREG if path == root / name else stat.S_ISDIR
+        if not expected(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+            raise SourceError(f"Refusing linked or special path: {name!r}")
+    return path
+
+
+def audit_workspace(root):
+    """Include staged edits, staged additions and losses hidden by an unstaged copy."""
+    root = _root(root)
+    head = resolve_commit(root, "HEAD")
+    before = regular_files(root, head)
+    index = {}
+    for record in git(root, "ls-files", "--stage", "-v", "-z").split("\0"):
+        if not record:
+            continue
+        meta, path = record.split("\t", 1)
+        flag, mode, oid, stage = meta.split()
+        if flag != "H" or stage != "0" or not is_git_id(oid):
+            raise SourceError("Review hidden index flags or unresolved entries first.")
+        if mode in {"100644", "100755"}:
+            index[path] = oid
+    sizes = {oid: size for oid, size in before.values()}
+    missing = sorted(set(index.values()) - sizes.keys())
+    if missing:
+        reply = git_bytes(root, "cat-file", "--batch-check", stdin=("\n".join(missing) + "\n").encode())
+        lines = reply.splitlines()
+        if len(lines) != len(missing):
+            raise SourceError("Incomplete index inventory.")
+        for oid, line in zip(missing, lines):
+            fields = line.split()
+            if (len(fields) != 3 or fields[:2] != [oid.encode(), b"blob"]
+                    or not fields[2].isdigit() or len(fields[2]) > 20):
+                raise SourceError("Missing index blob.")
+            sizes[oid] = int(fields[2])
+    findings = []
+    for path in sorted(before.keys() | index.keys()):
+        base = before.get(path, (None, 0))[1]
+        staged = sizes.get(index.get(path), 0)
+        if path not in index:
+            findings.append(["INDEX_REMOVED", path])
+            continue
+        if shrunk(base, staged):
+            findings.append(["INDEX_SHRUNK", path])
+        actual = _regular_path(root, path)
+        if actual is None:
+            findings.append(["WORKTREE_REMOVED", path])
+        elif shrunk(max(base, staged), actual.stat().st_size):
+            findings.append(["WORKTREE_SHRUNK", path])
+    if resolve_commit(root, "HEAD") != head:
+        raise SourceError("HEAD changed during workspace review.")
+    return dict(check="working_files", head=head, status="REVIEW" if findings else "PASS",
+                findings=findings, tests="NOT_RUN", completion="NOT_RUN")
+
+
+def _digest(path):
+    value = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            value.update(block)
+    return value.hexdigest()
+
+
+def recovery_copy(root, folder, paths, *, restore=None, preview=False):
+    """Save selected bytes or recreate missing files. Never replace an existing path."""
+    if preview and restore is None:
+        raise SourceError("Preview requires the original recovery receipt.")
+    root = _root(root)
+    folder = folder.resolve()
+    if folder.is_relative_to(root) or root.is_relative_to(folder):
+        raise SourceError("Use a separate private backup directory outside the checkout.")
+    if not paths or len(set(p.casefold() for p in paths)) != len(paths):
+        raise SourceError("Select unique file paths.")
+    if restore is None:
+        # gitignore exclusions apply to untracked files. Explicitly select safe bytes only.
+        eligible = set(git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0"))
+        if not eligible.issuperset(paths):
+            raise SourceError("Unlisted or ignored working files cannot be copied.")
+        folder.mkdir(mode=0o700)
+    elif not folder.is_dir():
+        raise SourceError("Missing recovery directory.")
+    source, target = (root, folder) if restore is None else (folder, root)
+    inventory, missing = {}, []
+    for name in sorted(paths):
+        src = _regular_path(source, name)
+        if src is None:
+            raise SourceError(f"Missing source: {name!r}")
+        inventory[name] = _digest(src)
+        current = _regular_path(target, name)
+        if current is None:
+            missing.append(name)
+        elif restore is None or _digest(current) != inventory[name]:
+            raise SourceError(f"Refusing to overwrite: {name!r}")
+    digest = hashlib.sha256(json.dumps([str(root), inventory], sort_keys=True).encode()).hexdigest()
+    if restore is not None and digest != restore:
+        raise SourceError("Recovery files or selection differ from the original receipt.")
+    if preview:
+        return dict(check="recover", paths=sorted(paths), missing=missing, sha256=digest, status="PREVIEW")
+    for name in missing:
+        _regular_path(target, name, create=True)
+        dest = target / name
+        with (source / name).open("rb") as src, dest.open("xb") as out:
+            for block in iter(lambda: src.read(1024 * 1024), b""):
+                out.write(block)
+            out.flush()
+            os.fsync(out.fileno())
+        if _digest(dest) != inventory[name]:
+            raise SourceError("Copy changed during transfer. Preserve both sides for review.")
+    return dict(check="recover" if restore is not None else "protect", paths=sorted(paths),
+                copied=missing, sha256=digest, status="PASS")

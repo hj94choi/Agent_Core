@@ -1,6 +1,14 @@
-# Desktop UI and UX Standard
+# UI and UX Standard
 
 Design compact, readable, accessible applications around their actual tasks. The following patterns are technology-neutral reference designs; apply them selectively rather than copying one application's layout into another.
+
+## Compact actions across desktop and web
+
+Start with the most frequent task. Reuse the family's type roles, spacing, controls and [icon conventions](ICONS.md#family-and-interface-icons) in the product's own layout. Prefer one clearly identifiable next action per group. Let quieter actions share a baseline. Remove repeated headings, large empty rows and redundant instructions before reducing text or click areas. Put related controls together and leave a larger gap between groups. Keep exceptional options discoverable under a named disclosure.
+
+Use the shortest familiar verb that predicts the result. Add the object when nearby actions could be confused. For example, “Save” works beside one preset. Keep “Save copy” distinct from “Overwrite”. Give the same operation the same name in navigation, shortcuts, menus and help. Preserve the target, scope and consequence of consent, payment, recovery and deletion. Keep fuller explanations available to keyboard, touch and assistive technology users. A tooltip alone cannot carry an essential distinction.
+
+Check whether someone can identify the action, predict its effect and find the resulting state without opening help. Compare sibling views using the same data, including empty, busy, error and completed states. Test the longest translated labels at the narrowest supported width and at increased text size. Let groups reflow or stack before clipping text or shrinking hit targets.
 
 ## Workspace layout
 
@@ -53,6 +61,16 @@ A possible compact starting point (logical pixels; adjust to actual fonts, platf
 
 Use system fonts and suitable language fallbacks. Determine minimum size, scrolling and panel collapse from actual content, font metrics, DPI and available display area. Avoid excessive animation, borders, shadows and decoration. A theme is supported only when implemented and verified.
 
+### Readability and spacing in applications and on the web
+
+Name the task the user finds difficult, such as matching a value to its heading or distinguishing two groups at a glance. Compare the affected view with an accepted counterpart in the same product. If a view is missing, state which conclusions remain provisional.
+
+- **Preserve the visual baseline.** For a spacing correction, keep the font family and fallback, size, weight, line height, surface opacity and emphasis of each role. Change them for a demonstrated problem or requested redesign. Check the same roles in adjacent windows, panels and pages. For new surfaces, start with a small set of shared roles and test the actual fonts and scripts.
+- **Measure visible gaps.** Inspect text, icons, badges and controls on both axes. Include nested padding, alignment, transparent icon insets, line boxes and scrollbar space. Compare gaps within groups, between groups and at outer edges. Move spare room to crowded areas while protecting readable line lengths, stable numeric alignment, content growth, focus rings and hit targets.
+- **Check grouping.** Two 40-unit groups centered in adjacent 44-unit columns leave 4 units between them. If icons within each group are also 4 units apart, all the icons appear equally related. Widening each column to 52 units creates a 12-unit gap without resizing the icons. Derive actual targets from the content and reference.
+- **Preserve meaning.** Reuse accessible state cues. If color alone is insufficient, consider a compact shape with an accessible name. Keep unrelated fields free of duplicate labels. On translucent surfaces, check boundaries against bright, dark and busy backgrounds with fills and markers present. Inspect inherited opacity, clipping and scaling. Keep guides distinct from active regions.
+
+
 ## Custom title bars
 
 Use native window controls unless a custom header is explicitly chosen. Integrate a custom title bar with the outer window: no detached panel margin, border or rounded lower corners; follow the real outer shape at the upper corners. Put the app icon and title on the left and necessary window controls on the right. Keep pointer hover/press effects restrained, avoid persistent decorative mouse-focus borders, and retain visible keyboard focus. Preserve moving, resizing, minimizing, maximizing/restoring, closing and supported native Snap behavior. Do not silently substitute a native title bar for an approved custom-header requirement. Verify actual window controls, DPI, accessibility and appearance on supported Windows hosts separately from source or simulated GUI checks.
@@ -90,6 +108,8 @@ Use the dark tokens as the shared reference for applicable workspaces; approved 
 
 Use consistent names for equivalent actions, short predictive verbs, accessible focus and disabled-state reasons. Distinguish preview, execute, cancel and destructive actions. Preserve full paths through editing, copying, tooltips, resizing or appropriate scrolling. Support relevant keyboard and mouse operations, including selection, sorting, filtering, refresh and drag-and-drop.
 
+Distinguish default activation, keyboard focus, pointer hover/press, selected/checked state and actual feature visibility. An ordinary action or panel toggle must not appear selected merely because the window opens or pointer focus remains. Keep an intentional keyboard focus indicator and keyboard activation; do not suppress input accessibility. For show/hide controls use a stable label and anchor where practical, and bind checked/expanded appearance to the actual panel/window visibility, including failed opens, external close/hide and restoration.
+
 | Pattern | Appropriate use |
 | --- | --- |
 | Path input | Files or folders are primary inputs |
@@ -112,6 +132,20 @@ Store style resources within the owning package. Preserve technology-native reso
 
 ## Verification
 
+For readability changes, compare the same content and state before and after at typical and tight supported sizes. Include short and long localized values, relevant text scaling or zoom and any scrollbar or state transition that changes available space. Verify the reported gap, neighboring content and preserved style roles. For a recurring defect, add a focused check to the existing UI or browser tests that would fail on the old example. Check an actual distance alongside alignment. A symmetric layout can waste space on both sides. Distinguish model estimates, inspected renders and real-use acceptance.
+
 Compare before/after behavior on equivalent hosts: minimum/default/maximized window, high DPI, supported themes, long paths, empty/large lists, keyboard access, sorting/filtering, progress, cancellation, error and update/relaunch behavior. Repeat log opening/closing and state changes to verify base layout stability and retained log content. Check that background work does not block input or unexpectedly change data.
 
+For changed buttons and panel toggles verify initial/default focus, pointer click and leave, Tab/Shift+Tab, keyboard activation, deactivate/reactivate, repeated open/close, externally changed visibility, failure and supported themes; retain primary control geometry during log expansion. Reuse an accepted compatible reference implementation and affected regression evidence before introducing another solution.
+
 Follow [DEVELOPMENT.md](DEVELOPMENT.md) for risk-based verification and [BUILD.md](BUILD.md) for release gates. Document project-specific exceptions and mark unobserved real-host behavior UNVERIFIED. A static geometry check, screenshot or shared-standard reference does not establish runtime acceptance.
+
+## Responsive web design
+
+Start from the audience, primary action and real content. Apply the [readability and spacing checks](#readability-and-spacing-in-applications-and-on-the-web) at the relevant widths. Identify the reading order, visual hierarchy and action states before choosing layout, type, spacing and imagery. Borrow principles from references while preserving the product's identity. Avoid copying a desktop frame into a web page. Check the initial viewport with representative data, including long localized text.
+
+- Give the main action a clear label, visible focus and immediate feedback. Support keyboard, pointer and touch. Keep tab order meaningful, return focus after dialogs and provide text or shape alongside color. Avoid hover-only operations.
+- Reflow at content breakpoints. Inspect a narrow phone and a wide desktop, intermediate widths near transitions and increased text size. Check overflow, overlap, wrapping, fixed navigation and whether the on-screen keyboard hides the active field. Keep deliberate horizontal scrolling local to a table or canvas.
+- Exercise a real task through loading, empty, success, error and retry. Preserve entries and selection where appropriate. Disable duplicate submissions while an effect is unresolved. Check refresh, back navigation and reduced motion when relevant.
+- Size media for its rendered use, reserve dimensions and defer below-fold work. Prioritize visible content. Compare transferred bytes, requests, layout shifts and time to usable interaction on matched cold and warm loads. Check responsiveness under slow data and repeat actions.
+- Use the existing browser test route. At each width check the rendered view, primary interaction and tab path. A useful smoke assertion is `document.documentElement.scrollWidth <= document.documentElement.clientWidth`. Also inspect clipped descendants, focus visibility and hit targets. An overflow check alone cannot establish visual quality. Report actual browser and viewport coverage and any missing device evidence.

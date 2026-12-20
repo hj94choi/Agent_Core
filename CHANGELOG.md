@@ -9,6 +9,36 @@ Entries record integrated source changes and their evidence, not formal releases
 - Preserve the Runtime proposal's exact implementation and tests, including Actions-aware planning, evidence/context reuse, reviewed artifact delivery, Git checkout planning, interruption recovery and bound completion/effect settlement. Retain the separate project-scoped unfinished-task selection correction. No hosted dispatch, automatic chat interception or mandatory runtime dependency.
 - Reconcile the proposal with the current Agent Harness, Core CLI, Legacy Harness paths and integrated history. The reconciliation candidate is not operational acceptance, a release, or a waiver of original Windows, consumer and protected gates. Apply existing Core and relevant Runtime checks before promotion.
 
+### Check the first reply
+
+- Honor required sources and formatting before answering ordinary questions. Check scope for reads and writes separately.
+- Check every reported problem against its outcome before replying. Exercise both ChatGPT exports and document how to test fresh chats independently.
+
+### Respond to corrections
+
+- Start review when the user reports a problem. Check each reported outcome again before finishing, including any missed review step.
+- Add optional project-scoped prompt and stop handlers for local Codex and reuse the existing private observer. Host configuration remains separate.
+
+### Feedback from normal project work
+
+- Use ordinary milestones to identify recurring problems and compare remedies. Add optional local observations and a Korean desktop interface for working files, commit checks, backup and reviewed recovery.
+- Keep provisional unit successes unverified after abnormal process exit. Preserve failure attribution for a method named `test_case`.
+
+### Everyday work and project verification
+
+- Clarify ordinary answers, tool evidence, responsive design and delivery costs in the existing AOS rules.
+- Check loss across tracked regular files, inspect working files, protect explicitly selected bytes and reuse a reviewed test selection. Batch Git reads while checking execution inputs.
+- Add optional helpers for dedicated build stages and validated single-file package reuse. Adoption and end-to-end results stay project-specific.
+
+### Goal coordination and feedback
+
+- Add optional host-driven role review, measured revision and carry-forward of scoped regression checks. Support single-executor review and bind the unit portion of a plan to a fresh scoped audit. No provider, background learning service or new dependency is required.
+
+### Source verification and interaction guidance
+
+- Clarify identity-first repository reads, scoped context retrieval and recovery of partial reads in the ChatGPT entry point. Distinguish source freshness from actual claim verification and reuse a verified recovery link for handoff. No hosted enforcement or measured latency improvement is asserted.
+- Extend the existing UI standard with explicit action, focus and panel visibility states and targeted interaction checks. No framework, runtime or project dependency changes; actual application adoption requires its own relevant checks.
+
 ### Path and documentation migration
 
 - Normalize Core-owned directory names and the Specification validator/test filenames; update imports, commands, test discovery, workflow and current document links together. Retain historical source references at their exact commits. Document the current execution boundaries and maintenance entry point without introducing a new runtime.

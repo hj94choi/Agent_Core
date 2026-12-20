@@ -1,0 +1,246 @@
+"""Drive the real hook CLI in temporary projects without calling a model."""
+from contextlib import closing
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from Agent_Harness.feedback import record
+
+ROOT = Path(__file__).resolve().parents[2]
+CLI = ROOT / "Tools/core.py"
+
+
+class CorrectionIntake(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.store = Path(folder.name).resolve()
+        self.repo = self.store / "test project"
+        self.repo.mkdir()
+        self.git("init", "-qb", "main")
+        self.git("commit", "--allow-empty", "-qm", "fixture")
+
+    def git(self, *args):
+        subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+                        "-c", "commit.gpgsign=false", *args], check=True, cwd=self.repo)
+
+    def call(self, event, store=None, mode="feedback-hook"):
+        cmd = [sys.executable, "-I", "-B", CLI, mode, "--repo", self.repo,
+               "--observations", store or self.store]
+        proc = subprocess.run(cmd, cwd=self.repo, input=json.dumps(event).encode(), capture_output=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return json.loads(proc.stdout)
+
+    def send(self, prompt, **overrides):
+        event = dict(hook_event_name="UserPromptSubmit", session_id="private-session", turn_id="t1",
+                     cwd=str(self.repo), prompt=prompt)
+        return self.call({**event, **overrides})["hookSpecificOutput"]["additionalContext"]
+
+    def stop(self, answer, **overrides):
+        event = dict(hook_event_name="Stop", session_id="private-session", turn_id="t1",
+                     cwd=str(self.repo), last_assistant_message=answer, stop_hook_active=False)
+        return self.call({**event, **overrides})
+
+    def test_report_opens_before_any_tool_or_test(self):
+        context = self.send("왜 또 검증도 안 하고 완료라고 했어?")
+        self.assertIn("FBK-040", context)
+        self.assertIn("REVIEW", context)
+        topic, = record(self.repo, self.store)["topics"]
+        self.assertEqual((topic["category"], topic["origin"], topic["latest_observation"]),
+                         ("correction", "reported", "REVIEW"))
+
+    def test_indirect_reports_and_missing_step(self):
+        reports = ["다시 똑같은 문제가 생겼어", "절차를 누락한 거잖아", "벌써 세 번 말했잖아",
+                   "설치가 여전히 안 돼", "체크 결과가 틀렸어", "왜 또 허락을 요구해?",
+                   "You skipped the check again.", "You said it worked but it still fails.",
+                   "また同じ不具合が起きた"]
+        for i, line in enumerate(reports):
+            with self.subTest(i=i):
+                self.assertIn("REVIEW", self.send(line, turn_id=str(i)))
+        self.assertEqual(record(self.repo, self.store)["observations"], len(reports))
+
+    def test_question_quote_and_data_do_not_create_cases(self):
+        for line in ["왜 그 방식을 선택했어?", "반복문 사용법을 알려줘", "오류를 처리하는 코드 예시",
+                     "> You skipped the check again.", 'Translate "you skipped the check" into French.',
+                     "다음을 번역해 줘\n```\n왜 또 지침을 어겼어?\n```", "Thanks!"]:
+            self.assertIn("FBK-040", self.send(line))
+        self.assertEqual(self.stop("OK"), {})
+        self.assertEqual(list(self.store.glob("*.sqlite3")), [])
+
+    def test_replay_new_turn_and_source_change(self):
+        msg = "왜 또 지침을 어겼어?"
+        self.send(msg)
+        self.send(msg)
+        self.git("commit", "--allow-empty", "-qm", "after")
+        self.assertEqual(self.stop(None)["decision"], "block")
+        self.send(msg, turn_id="t2")
+        summary = record(self.repo, self.store)
+        self.assertEqual(summary["observations"], 2)
+        self.assertTrue(summary["topics"][0]["repeated"])
+        self.assertEqual(summary["topics"][0]["interventions"], 2)
+
+    def test_no_replay_no_merely_promised_fix(self):
+        self.send("You ignored my instructions again.")
+        self.assertEqual(self.stop("Sorry. I will check and fix this.")["decision"], "block")
+        self.assertEqual(self.stop("Done", turn_id="t2"), {})
+        self.assertEqual(self.stop("Done", session_id="other"), {})
+        retry = self.stop("Done", stop_hook_active=True)
+        self.assertNotIn("decision", retry)
+        self.assertIn("REVIEW", retry["systemMessage"])
+
+    def test_explanation_fix_and_explicit_blocker_never_prove_success(self):
+        self.send("왜 또 빠뜨렸어?")
+        for answer in ["원인은 예외 처리 누락입니다. 저장 경로를 수정했습니다. 회귀 검사 6개 통과.",
+                       "파일을 확인했습니다. 권한이 없어 원본 저장 검증은 미확인입니다.",
+                       "Cause was a missing default. Updated the parser. 3 tests passed."]:
+            self.assertEqual(self.stop(answer), {})
+        summary = record(self.repo, self.store)
+        self.assertEqual(summary["completion"], "NOT_RUN")
+        self.assertEqual(summary["topics"][0]["latest_observation"], "REVIEW")
+
+    def test_semantic_signal_does_not_require_trigger_words(self):
+        self.assertIn("REVIEW", self.send("That is the old one.", correction_report=True))
+        self.assertEqual(self.stop("Sorry")["decision"], "block")
+        self.assertNotIn("REVIEW", self.send("That is the old one.", turn_id="other",
+                                             correction_report="True"))
+
+    def test_explicit_stop_wins(self):
+        result = self.call(dict(hook_event_name="UserPromptSubmit", cwd=str(self.repo),
+                                session_id="private-session", turn_id="t1",
+                                prompt="틀렸어. 그만해.", correction_report=True))
+        self.assertEqual(result, {})
+        self.assertEqual(self.stop("Stopped."), {})
+
+    def test_one_corrected_item_cannot_clear_another(self):
+        for n, prompt in enumerate(["PNG와 JPEG를 또 누락했어.", "PNG가 빠졌어.\n\nJPEG도 빠졌어.",
+                                    "PNG와 JPEG를 추가하고 테스트해 줘."]):
+            turn = str(n)
+            self.assertIn("2 possible items", self.send(prompt, turn_id=turn))
+            partial = "원인은 필터 누락입니다. PNG를 수정했고 테스트를 통과했습니다."
+            self.assertIn("2 of 2", self.stop(partial, turn_id=turn)["reason"])
+            warning = self.stop(partial, turn_id=turn, stop_hook_active=True)
+            self.assertNotIn("decision", warning)
+            self.assertIn("SCOPE", warning["systemMessage"])
+            full = "원인은 필터 누락입니다. PNG와 JPEG를 수정했고 모두 테스트를 통과했습니다."
+            self.assertEqual(self.stop(full, turn_id=turn, stop_hook_active=True), {})
+
+    def test_resumes_only_unfinished_items_in_the_same_conversation(self):
+        self.send("1. Alpha를 고쳐줘.\n2. Beta를 고쳐줘.")
+        partial = "Alpha를 수정했고 테스트를 통과했습니다."
+        self.assertIn("2 of 2", self.stop(partial)["reason"])
+        self.assertNotIn("unresolved", self.send("continue", turn_id="u", session_id="other"))
+        self.assertNotIn("unresolved", self.send("일반 질문입니다.", turn_id="q"))
+        self.assertEqual(self.stop("일반 답변입니다.", turn_id="q"), {})
+        self.assertIn("1 earlier unresolved", self.send("이어서 남은 작업을 진행해.", turn_id="next"))
+        self.assertIn("1 of 1", self.stop(partial, turn_id="next")["reason"])
+        self.assertEqual(self.stop("Beta를 수정했고 테스트를 통과했습니다.", turn_id="next",
+                                   stop_hook_active=True), {})
+        self.assertNotIn("unresolved", self.send("continue", turn_id="later"))
+
+    def test_delegation_and_cancellation(self):
+        self.assertIn("REVIEW", self.send("내 의뢰를 전부 수행하지 않았는데 질문을 하고있어. 자율적으로 진행해."))
+        offer = "원인은 확인 누락이었습니다. 한 곳을 수정했고 검사에 통과했습니다. 나머지도 진행할까요?"
+        self.assertIn("handoff", self.stop(offer)["reason"])
+        self.assertNotIn("decision", self.stop(offer, stop_hook_active=True))
+        self.assertEqual(self.stop("권한이 없어서 원격 확인은 검증 불가입니다."), {})
+        self.assertIn("handoff", self.send("검증해 줘.", turn_id="two"))
+        self.assertIn("handoff", self.stop("나머지도 진행할까요?", turn_id="two")["reason"])
+        self.assertEqual(self.call(dict(hook_event_name="UserPromptSubmit", cwd=str(self.repo),
+                                        session_id="private-session", turn_id="three", prompt="작업 취소")), {})
+        self.assertNotIn("handoff", self.send("검증해 줘.", turn_id="four"))
+
+    def test_an_exclusion_does_not_hide_other_subjects(self):
+        prompt = "1. PNG를 수정해.\n2. JPEG를 수정해.\n3. GIF는 제외해."
+        self.assertIn("2 possible items", self.send(prompt))
+        self.assertIn("2 of 2", self.stop("PNG를 수정했고 테스트를 통과했습니다.")["reason"])
+        report = "PNG와 JPEG를 수정했고 모든 테스트가 통과했습니다."
+        self.assertEqual(self.stop(report, stop_hook_active=True), {})
+
+    def test_no_scope_for_explanations_or_quoted_data(self):
+        for prompt in ["PNG와 JPEG가 빠졌어. 설명만 해줘.", "‘PNG와 JPEG를 추가해’ 이걸 번역해 줘.",
+                       "왜 PNG와 JPEG를 추가해야 하나요?", "Just explain how to fix PNG and JPEG."]:
+            self.assertNotIn("possible items", self.send(prompt))
+            self.assertEqual(self.stop("설명입니다."), {})
+        self.assertEqual(list(self.store.glob("*.sqlite3")), [])
+
+    def test_before_and_after_rows_do_not_share_failures(self):
+        self.send("CSV와 TSV를 추가하고 테스트해 줘.")
+        answer = "CSV와 TSV를 활성화하고 저장 결과를 확인했습니다.\n- 수정 전: 이전 검사 실패."
+        self.assertEqual(self.stop(answer), {})
+        self.assertIn("2 of 2", self.stop(answer + "\n- 수정 후: TSV 검사 실패.")["reason"])
+
+    def test_no_raw_pending_subjects_or_duplicate_submit(self):
+        prompt = "QuartzExample와 IndigoExample를 수정해 줘. 자율적으로 진행해."
+        self.assertEqual(self.send(prompt), self.send(prompt))
+        db = self.store / "feedback-scope-v1.sqlite3"
+        with closing(sqlite3.connect(db)) as con:
+            self.assertEqual(con.execute("SELECT count(*) FROM turns").fetchone()[0], 1)
+        for value in ("quartzexample", "indigoexample", "private-session", str(self.repo)):
+            self.assertNotIn(value.lower().encode(), db.read_bytes().lower())
+
+    def test_only_exact_local_coverage_can_reconcile_a_resumed_table(self):
+        from Agent_Harness import feedback_scope
+        self.send("CSV와 TSV를 추가하고 테스트해 줘.")
+        self.assertIn("2 earlier unresolved", self.send("이어서 진행해.", turn_id="more"))
+        event = dict(session_id="private-session", turn_id="more", stop_hook_active=False,
+                     last_assistant_message="| CSV | 저장 확인 |\n| TSV | 저장 확인 |")
+        values = feedback_scope.resumed_items(self.store, self.repo, event)
+        self.assertTrue(values)
+        self.assertEqual(feedback_scope.finish(self.store, self.repo, event, {}, linked=(b"x", []))["decision"], "block")
+        partial = dict(event, last_assistant_message="CSV 저장 확인")
+        self.assertEqual(feedback_scope.finish(self.store, self.repo, partial, {}, linked=values)["decision"], "block")
+        self.assertEqual(feedback_scope.finish(self.store, self.repo, event, {}, linked=values), {})
+        self.assertNotIn("unresolved", self.send("이어서 진행해.", turn_id="later"))
+
+    def test_entry_points_trigger_and_reconcile_in_normal_chats(self):
+        spec = (ROOT / "Specification/SPECIFICATION.md").read_text(encoding="utf-8")
+        reply = spec.split("### RSP-010")[1].split("## 7.")[0]
+        finish = spec.split("### FIN-030")[1].split("## 15.")[0]
+        for section in (reply, finish, (ROOT / "AGENTS.md").read_text(encoding="utf-8"),
+                        (ROOT / "CHATGPT.md").read_text(encoding="utf-8").split("```text")[1].split("```")[0]):
+            self.assertIn("FBK-040", section)
+        self.assertIn("omission", spec.split("### FBK-040")[1])
+
+    def test_no_private_text_or_paths(self):
+        private = "never-log-this-phrase"
+        reply = self.send("You missed the check again. " + private, transcript_path=private)
+        output = json.dumps(self.stop(private))
+        db, = self.store.glob("*.sqlite3")
+        for secret in (private, "private-session", str(self.repo)):
+            self.assertNotIn(secret, reply + output)
+            self.assertNotIn(secret.encode(), db.read_bytes())
+        with closing(sqlite3.connect(db)) as con:
+            self.assertEqual(con.execute("SELECT count(*) FROM signals").fetchone()[0], 1)
+        self.assertEqual(subprocess.check_output(["git", "status", "--porcelain"], cwd=self.repo), b"")
+
+    def test_unsupported_or_invalid_input_is_visible_and_does_not_block_user(self):
+        for event in [{}, {"hook_event_name": "Stop", "cwd": str(self.repo)},
+                      {"hook_event_name": "UserPromptSubmit", "cwd": str(self.repo), "prompt": 123}]:
+            result = self.call(event)
+            self.assertNotIn("decision", result)
+            self.assertIn("UNVERIFIED", result["systemMessage"])
+        self.assertEqual(self.call(dict(hook_event_name="UserPromptSubmit", cwd=str(self.store),
+                                        session_id="s", turn_id="t", prompt="You missed a check.")), {})
+        self.assertFalse(list(self.store.glob("*.sqlite3")))
+
+    def test_unavailable_storage_still_routes_correction(self):
+        result = self.call(dict(hook_event_name="UserPromptSubmit", cwd=str(self.repo),
+                                session_id="s", turn_id="t", prompt="You missed a check."), store=self.repo)
+        self.assertIn("UNVERIFIED", result["systemMessage"])
+        self.assertIn("FBK-040", result["hookSpecificOutput"]["additionalContext"])
+        self.assertFalse(list(self.repo.glob("*.sqlite3")))
+
+    def test_generated_config_runs_without_network_or_user_files(self):
+        cfg = self.call({}, mode="feedback-hooks")
+        self.assertEqual(set(cfg), {"hooks"})
+        self.assertEqual(set(cfg["hooks"]), {"UserPromptSubmit", "Stop"})
+        for name, groups in cfg["hooks"].items():
+            command, = groups[0]["hooks"]
+            self.assertEqual(command["type"], "command")
+            self.assertIn(" -I -B ", command["command"])
+            self.assertIn("feedback-hook ", command["command"])
+        self.assertFalse((self.repo / ".codex").exists())

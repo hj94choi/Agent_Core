@@ -84,3 +84,29 @@ For an update-readiness or update-success claim, select checks from the actual i
 ## Build completion gate
 
 Verify the requested scope: relevant tests, actual execution, key UI behavior, preserved settings and icon display. Compilation alone is insufficient. Record limitations if actual Windows testing is unavailable.
+
+## Reduce clone, update and repeat build time
+
+Measure clone, fetch, dependency preparation, verification, packaging and first usable launch separately. Compare like-for-like cold and warm runs and check the same target and behavior. Prefer the existing project entry point.
+
+| Stage | Fast path | When to keep the full path |
+| --- | --- | --- |
+| Clone | For a disposable build checkout, transfer one branch without tags. Limit depth to one only for a tip-only build. | Normal development, tag-derived versions, merge bases, history checks, LFS and submodules need their actual inputs. |
+| Update | Resolve the target once from the verified source. If unchanged, validate local state. Otherwise fetch the specific branch once, verify the fetched commit and ancestry and advance a clean stage by fast-forward. | Dirty, detached, diverged, renamed, hidden or uncertain state requires reconciliation. Preserve work and the last runnable version. |
+| Build | Reuse a compatible environment and locked dependencies. Rebuild changed targets and their dependents. For an identical verified single-file package, validate the build key and artifact bytes. | Uncertain dependency closure, missing fingerprints, changed or corrupt output, signing and required fresh builds follow the original contract. |
+
+Optional Python example for an authorized project adapter with exclusive use of a trusted scratch checkout. Resolve the repository, origin, target and previous commit independently. Supply absolute local file URIs or trusted HTTPS origins without credentials. Keep outputs and caches elsewhere.
+
+```python
+from Agent_Harness.build import sync_stage, package_key, reusable_package
+
+# previous is None only for a new directory. A later call checks the known old revision.
+stage_result = sync_stage(stage, origin, branch, target, previous=previous, tip_only=True)
+key = package_key(stage, target, toolchain=compiler_and_sdk, dependencies=resolved_lock_digest,
+                  settings=build_recipe_and_flags, environment=platform_and_external_inputs)
+reuse = reusable_package(output, key, verified_key=accepted_key, verified_sha256=accepted_digest)
+```
+
+Use complete fingerprints including host architecture, interpreter, resources, environment and any external inputs. Read prior keys and artifact SHA-256 only from a trusted successful project record. Rebuild on a miss. Recheck the inputs after a build and verify the exact output before recording it. Reuse never grants execution, installation, release or a waiver of tests. A changed commit invalidates this conservative key. If the build reads history, untracked data, paths or other inputs that cannot be pinned, keep the normal build.
+
+The [helper](../Agent_Harness/build.py) targets trusted repositories and Git configuration. It may leave a partial stage or fetched references on failure. Inspect before retry. Never point it at an active installation or a user's development checkout. Projects retain their own update, rollback and acceptance routes.
