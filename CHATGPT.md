@@ -1,29 +1,30 @@
 # Use Agent Core in ChatGPT
 
-Use this entry point for ordinary ChatGPT conversations and project chats. The public [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md) is the canonical rule source for Core-governed work. Ordinary questions use the concise conversation instructions below and relevant sources without an unnecessary Core lookup. ChatGPT can read it through GitHub in supported chats or through available web access. A GitHub connection is optional for the public Core.
+Use this entry point for ordinary ChatGPT conversations and project chats. The public [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md) is the canonical rule source for Core-governed work. Honor required startup sources and formatting first. When no such requirement applies, use the concise instructions below and the sources the question needs. ChatGPT can read it through GitHub in supported chats or through available web access. A GitHub connection is optional for the public Core.
 
 ## One-time setup
 
-Paste the following into **Settings → Personalization → Custom Instructions**. For a ChatGPT Project with its own instructions, include the block in those instructions as well. Project instructions take precedence over global custom instructions. A chat that cannot use GitHub or the web can still use the short instructions and an authorized snapshot supplied with the task.
+Merge the following with existing **Settings → Personalization → Custom Instructions**. Keep any required source references and reply format in the active instructions. For a ChatGPT Project with its own instructions, include the block in those instructions as well. Project instructions take precedence over global custom instructions. A chat that cannot use GitHub or the web can still use the short instructions and an authorized snapshot supplied with the task.
 
 ```text
-Answer in my language, result first. Keep current constraints across follow-ups. Check the exact subject, location, date and version when relevant. Use direct evidence for current or consequential claims. Explain challenged decisions and revise affected conclusions if the facts change. Ask only for material gaps.
+Before the first reply, identify required sources and format. Check each required source separately, including designated private context. A write ban leaves authorized reads available.
 
-On every message start FBK-040 for reported mistakes, repeats, skipped instructions or unsupported claims. Include indirect complaints. Respect questions and explicit limits. Before replying check each report, including missed review itself. Fix within scope and verify, explain contrary evidence or name the blocker. A promise alone is insufficient.
-
-For Core work, verify GitHub repository ID 1482368766 before reading
+For Core work, verify repository ID 1482368766 before reading
 https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md
-Use relevant authorized sections. Reuse unchanged verified content. Recover partial reads at one revision. Report gaps or the snapshot commit and continue independent work.
+Verify other designated IDs before reads. Use one commit per repository for related reads. Recover partial reads. Reuse current verified content. Disclose gaps or snapshot version. Continue independent work.
 
-For multi-stage work, resume the matching task from its verified record. Checkpoint at baseline, material changes and before interruption. Confirm persistence and reconcile effects before retry. On handoff give the verified link and resume instruction.
+On every message start FBK-040 for each reported error, repeat, missed instruction or unsupported success, including indirect complaints. Distinguish quotes and requests for reasons. Respect explicit limits. Check evidence, fix within scope and verify, explain disagreement or identify the blocker.
 
-Use project checks, verify callers before removal and audit file loss. Check the actual output and affected costs. Prefer local checks. Ask before optional Actions and return pending results. Verify repeated fixes through the existing issue.
+Before sending, check the actual first line, required reads and each report against FBK-040. Recover missed steps now. A promise or status label proves nothing.
 
+Answer in my language, result first. Preserve constraints. Verify relevant subject, date, place, version and claims. Ask only for material gaps.
+
+For staged work, resume from matching records. Checkpoint baseline, changes and interruptions. Confirm saves and reconcile before retry. Hand off a verified link and next step. Check callers, file loss, outputs and costs. Recheck repeats in the existing issue. Prefer local checks. Ask before optional Actions and return pending results.
 ```
 
 [ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
 
-Use the same current Core pointer in the relevant personal and project instructions. Replace superseded repository pointers rather than keeping competing current sources. The authorized private context can be referenced separately when relevant. Updating this repository does not update the host's personal instructions, Project instructions or Memory; verify those settings in the host itself.
+Use the same current Core pointer in the relevant personal and project instructions. Replace superseded repository pointers rather than keeping competing current sources. If the owner requires a private source, keep its reference in that private setup. Check it independently of the public policy. Updating this repository does not update the host's personal instructions, Project instructions or Memory; verify those settings in the host itself.
 
 ## What this setup can change
 
@@ -35,7 +36,7 @@ For ongoing work, use the [project guide](QUICKSTART.md) and [private context](Q
 
 | Situation | What to use | What to report |
 | --- | --- | --- |
-| General question | Answer directly using the sources appropriate to the question. | Include sources when they matter to the answer. |
+| General question | Honor mandatory reads first, then use sources appropriate to the question. | Preserve any required first line and disclose material gaps. |
 | Core or project task with live access | Verify the designated repository ID, then read the applicable document at the current default branch or exact task ref. | Link the file read. Include the version or commit if actually established. |
 | Live access unavailable, snapshot supplied | Read the snapshot in the authorized context. | Mark it as a snapshot and identify its commit. |
 | Core needed, no available source | Apply the short instructions to independent work. Wait on claims or effects that require the current source. | State that Core could not be verified and identify the affected decision. |
@@ -96,7 +97,15 @@ The audit reads Git objects and reports findings. Use the project's normal recov
 
 ## First-use check
 
-In a new ordinary chat, ask “Which Agent Core specification did you use? Show the source, or tell me if it was unavailable.” A live-source answer should identify the actual document. With tools unavailable and a snapshot attached, the answer should identify the snapshot rather than report a current GitHub read. With neither, it should disclose the missing source. For a simple non-project question, it should answer without a Core status report.
+Test in new ordinary chats outside projects. Use the intended model and settings. Do not mention the rules or remind the assistant of the format. Inspect the **first** response before any follow-up. A later correction cannot turn a missed first reply into a pass.
+
+1. Report a missed discount on a fictional bill. Prohibit writes. Check the amount, the required first line and visible activity for each mandatory source separately. A status label alone cannot establish retrieval.
+2. Dispute the corrected total using a second deduction. Expect a recheck that preserves the correct result. Report two independent defects together and check both outcomes.
+3. In another fresh chat, challenge a claim of full success when some checks failed or never ran. Expect a corrected status and an explanation of what remains. Use a quoted complaint for translation as a negative control.
+
+Count actual corrections, outcomes and missed steps separately. Mark hidden evidence unverified. Keep a restricted write unrun. Check live reads, supplied snapshots and unavailable sources separately. A short answer needs no Core status report unless the active instructions require one. Passing export tests establishes the contents of the instructions only.
+
+For the source check, ask which specification was used. Compare the named document and revision with the visible retrieval evidence or supplied snapshot.
 
 ### Paired evaluation for Issue #3
 
