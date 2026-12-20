@@ -9,6 +9,7 @@ import sqlite3
 import sys
 import unicodedata
 
+from . import feedback_items, feedback_scope
 from .feedback import _key, _location, observation, record, reported
 from .git_source import SourceError, git, resolve_commit
 from .verification import _unique_fields
@@ -98,20 +99,33 @@ def handle(event, repo, store):
     cwd = Path(event["cwd"])
     if not cwd.is_absolute() or not cwd.resolve(strict=True).is_relative_to(repo):
         return {}
+    cwd = cwd.resolve(strict=True)
+    _location(repo, store)
     submit = event["hook_event_name"] == "UserPromptSubmit"
     proof = _key(["prompt-review", event["session_id"], event["turn_id"]])
     if submit:
         prompt = event.get("prompt")
         if type(prompt) is not str:
             raise ValueError
-        if re.search(r"(?:중단|그만|멈춰|stop|그만해|작업.{0,5}중단해|더\s*진행하지\s*마|답하지\s*마|\bstop (?:now|working)\b|do not continue)[.!。\s]*$",
-                     prompt, re.IGNORECASE):
+        clean = feedback_items.prose(prompt)
+        if feedback_scope.CANCEL.search(clean) or re.search(
+                r"(?:중단|그만|멈춰|stop|그만해|작업.{0,5}중단해|더\s*진행하지\s*마|답하지\s*마|\bstop (?:now|working)\b|do not continue)[.!。\s]*$",
+                prompt, re.IGNORECASE):
+            feedback_scope.submit(store, cwd, event, "cancel the task", [])
             return {}
+        if feedback_scope.LIMIT.search(clean) or feedback_items.LIMIT_SCOPE.search(clean):
+            return context(SCREEN)
         signals = cues(prompt)
+        if feedback_scope.REPORT.search(clean) or feedback_items.EXTRA_CUE.search(clean):
+            signals.append("follow-through")
         if event.get("correction_report") is True:
             signals.append("host-report")
+        targets = feedback_scope.named(clean, bool(signals))
+        hint = feedback_scope.submit(store, cwd, event, clean, targets)
+        if targets:
+            hint += f" Reconcile {len(targets)} possible items individually, including checks or concrete blockers."
         if not signals:
-            return context(SCREEN)
+            return context(SCREEN + hint)
         if not reported(repo, store, proof):
             if Path(git(repo, "rev-parse", "--show-toplevel").strip()).resolve() != repo:
                 raise SourceError("Select the project root.")
@@ -121,15 +135,15 @@ def handle(event, repo, store):
             record(repo, store, item)
             if not reported(repo, store, proof):
                 raise SourceError("Intake could not be verified.")
-        return context("REVIEW: possible correction flagged for this turn. " + SCREEN)
+        return context("REVIEW: possible correction flagged for this turn. " + SCREEN + hint)
     active, answer = event.get("stop_hook_active"), event.get("last_assistant_message")
     if type(active) is not bool or (answer is not None and type(answer) is not str):
         raise ValueError
-    if not reported(repo, store, proof) or addressed(answer):
-        return {}
-    if active:
-        return dict(systemMessage="FBK-040 REVIEW: response coverage uncertain. No further continuation.")
-    return dict(decision="block", reason=RECHECK)
+    result = {}
+    if reported(repo, store, proof) and not addressed(answer):
+        result = (dict(systemMessage="FBK-040 REVIEW: response coverage uncertain. No further continuation.")
+                  if active else dict(decision="block", reason=RECHECK))
+    return feedback_scope.finish(store, cwd, event, result)
 
 
 def configuration(root, repo, store):
