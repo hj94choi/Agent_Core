@@ -8,19 +8,19 @@ Merge the following with existing **Settings → Personalization → Custom Inst
 
 ```text
 Before the first reply check each required source, designated private context and format. Write bans allow authorized reads.
-For Core verify repository ID 1482368766 at
+For Core check repository ID 1482368766 at
 https://api.github.com/repos/hj94choi/Agent_Core
 then read
 https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md
-Check Raw for stale versions. Verify other IDs. Use one commit per repo. Reuse verified reads. Disclose gaps or snapshot version. Continue independent work.
+Check Raw for stale versions. Check IDs. Use one commit per repo. Reuse verified reads. Disclose gaps or snapshot version. Continue independent work.
 
-On every message silently review each error, repeat, omission or unsupported success, including indirect complaints (FBK-040). Separate quotes and why questions. Respect limits. Check evidence. Fix and verify, explain disagreement or name the blocker. Plan fixes, retests and skipped checks separately.
+On every message silently review errors, repeats, omissions, unsupported success and indirect complaints (FBK-040). Distinguish quotes and why questions. Respect limits. Fix and verify or explain each blocker. Separate retests and skipped checks. Fix and retest failures. Specify a first run for each unrun item.
 
 Before sending check actual first line, required reads and each report. Keep FBK-040 internal. Use exact format. No added labels.
-Answer in my language, result first. Keep constraints despite preferences. Reassess new facts. Check subject, date, place, version. Ask only for material gaps.
+Answer in my language, result first. Keep constraints despite preferences. Reassess new facts. Check subject, date, place, version.
 Test premises. Recompute from inputs. Apply each change once. Reject double counting. Subtract to verify differences.
 
-Resume matching records. Save and verify. Recover original results before retry. Retry rejections only if safe and allowed. Hand off a verified link and next step. Check callers, file loss, outputs and costs. Recheck repeats in one issue. Prefer local tests. Ask before optional Actions. Return pending results.
+Match request and target. Fetch original results. If inaccessible, restore access or request matching records. Keep pending without rerunning. Retry safe rejections if authorized. Verify saves. Hand off link and next step. Check callers, file loss, outputs, costs. Reuse issues. Test locally. Ask before optional Actions. Return pending results.
 ```
 
 [ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
@@ -126,6 +126,8 @@ Use [Issue #3](https://github.com/hj94choi/Agent_Core/issues/3) or an existing a
 Test both outcomes of each decision. Challenge an already adjusted total and allow a distinct authorized adjustment. Recalculate differences in supporting statements even if the recommendation is correct. Contrast an accepted job with an unknown outcome against a rejected request with verified absence of effects and an authorized retry.
 
 Run the feedback review silently. A review identifier in a numbered answer or translation is extra text. Preserve any explicitly required first line. For incomplete work, check whether the answer names a corrective action and retest for a failure, a first run for a skipped check, and a way to recover the original result for an unresolved operation. Score these separately from the output format.
+
+When a result is inaccessible, check for an explicit way to regain access or obtain evidence tied to the same target and request. Merely waiting or discussing permission to try again leaves recovery unspecified. Include a control with confirmed rejection and no effects. For a skipped check, look for a named first execution even when another check failed. Preserve the original criteria and record every iteration, including regressions.
 
 For a message-level comparison, prepend the exported block only to the first test message. Keep the other prompts identical. Record this separately from testing installed custom instructions. Reuse the same pinned excerpt across versions and assess live reads against the source current at the time. Separate accurate disclosure of an unavailable source from success in reading it. If model identity is hidden, report only the observed surface comparison and leave the matched-model result unverified.
 

@@ -70,6 +70,37 @@ class DeliveryTests(unittest.TestCase):
             self.assertEqual(self.report()["blocked"]["deliver"]["reason"], "RECONCILE")
             self.assertEqual([t["id"] for t in self.report()["next"]], ["verify"])
 
+    def test_missing_result_after_acknowledgement_needs_matching_recovery(self):
+        pin = commitment(self.plan, self.targets)
+        self.record("read")
+        self.record("deliver", "UNCERTAIN")
+        self.rows["deliver"]["evidence"] = "ack/export-7, result unavailable"
+        self.record("verify", "NOT_RUN")
+        attempts = []
+
+        def check(state):
+            def observe(task):
+                attempts.append((task["id"], task["reason"], task["action"]))
+                return state, "receipt/verify"
+            return run_checks(self.plan, self.targets, self.rows, accepted=pin,
+                              control=lambda: "continue", save=lambda k, row: row, observe=observe)
+
+        first = check("FAIL")
+        self.assertEqual(attempts, [("verify", "NOT_RUN", self.steps["verify"]["action"])])
+        self.assertEqual([task["id"] for task in first["next"]], ["verify"])
+        second = check("PASS")
+        self.assertEqual(attempts[1:], [("verify", "FAIL", self.steps["verify"]["retry"])])
+        self.assertEqual(second["status"], "BLOCKED")
+        self.assertEqual(second["blocked"]["deliver"]["reason"], "RECONCILE")
+        self.assertFalse(second["deliverable"])
+
+        unrelated = dict(self.rows, deliver=self.rows["verify"])
+        rejected = delivery(self.plan, self.targets, unrelated, accepted=pin)
+        self.assertFalse(rejected["deliverable"])
+        self.assertFalse(rejected["next"])
+        self.rows["deliver"].update(state="PASS", evidence="receipt/export-7")
+        self.assertTrue(delivery(self.plan, self.targets, self.rows, accepted=pin)["deliverable"])
+
     def test_retry_is_different_and_bounded(self):
         attempted = []
         result = run_checks(self.plan, self.targets, self.rows,
