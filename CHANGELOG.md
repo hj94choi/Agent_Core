@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Recover original outcomes and run skipped checks
+
+- Keep an acknowledged request pending when its result cannot be read. Restore access or obtain evidence for that exact request before considering a repeat. [Delivery guidance](QUICKSTART.md#reconcile-delivery) explains how to preserve that distinction during resumption.
+- Identify each skipped check and its first run separately from fixes and retests. Check the distinction in the [ordinary chat instructions](CHATGPT.md) and [delivery tests](Tools/Tests/test_delivery.py).
+
 ### Keep feedback checks out of formatted answers
 
 - Clarify that the feedback review runs silently. Separate failed checks from skipped checks and preserve the requested output format. Exercise both [ordinary chat exports](CHATGPT.md) for these instructions.

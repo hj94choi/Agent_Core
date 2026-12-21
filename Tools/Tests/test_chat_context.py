@@ -108,13 +108,19 @@ class ChatContextTests(unittest.TestCase):
                 for phrase in ("each required source", "designated private context",
                                "authorized reads", "one commit", "Disclose gaps"):
                     self.assertIn(phrase, intro)
-                for phrase in ("FBK-040", "indirect complaints", "quotes", "verify", "blocker",
-                               "silently review", "retests and skipped checks"):
-                    self.assertIn(phrase, review)
+                with self.subTest(section="review"):
+                    for phrase in ("FBK-040", "indirect complaints", "quotes", "verify", "blocker",
+                                   "silently review", "retests and skipped checks",
+                                   "retest failures", "first run for each unrun item"):
+                        self.assertIn(phrase, review)
                 self.assertNotIn("start FBK-040", review)
-                for phrase in ("actual first line", "required reads", "each report",
-                               "Keep FBK-040 internal", "No added labels"):
-                    self.assertIn(phrase, finish)
+                with self.subTest(section="finish"):
+                    for phrase in ("actual first line", "required reads", "each report",
+                                   "Keep FBK-040 internal", "No added labels",
+                                   "request and target", "original results", "restore access",
+                                   "request matching records", "pending without rerunning",
+                                   "safe rejections if authorized"):
+                        self.assertIn(phrase, finish)
                 self.assertLessEqual(len(text), INSTRUCTION_LIMIT)
 
     def test_check_notices_committed_validator_deletion(self):

@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.16.0
+**Version:** 0.17.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -87,9 +87,13 @@ Use the current environment first: determine the actual ability to read, edit, e
 
 Use the project's established checks and actual risk. Reuse applicable evidence when its source inputs, environment and acceptance scope remain valid; rerun only affected or required checks. Unknown impact broadens checks. Empty, skipped or unrun required tests are not PASS. Missing mandatory evidence blocks only the dependent integration/release or other effect; it does not block independent work. Do not waive explicit prior acceptance.
 
+Account for each required check separately. For a failure, identify the cause, correct it within scope and retest. For each check known to have been skipped, name it and run it for the first time when authorized and feasible. Otherwise state the missing condition and the specific first action it would enable. In an analysis-only answer, describe these actions without performing them. Missing evidence alone cannot tell you whether a check ran.
+
 ### AUT-050 — Investigate failures before retrying
 
-Match the target and request before resuming. For an acknowledged operation with an unknown outcome, recover its original result or verify its effects. While unresolved, hold the repeat and continue independent work. If non-acceptance and absence of effects are confirmed, correct the cause and proceed with an authorized retry. Stop dependent steps after failure.
+Match the target and request before resuming. A shared number or a similar task on another target cannot establish the outcome. Retrieve the original status and result for the acknowledged request. If the record is inaccessible, keep the outcome pending and take a concrete recovery step. Restore authorized access, obtain a matching receipt from the original source or verify effects uniquely attributable to this request. State which evidence is still needed when recovery is blocked.
+
+Preserve the acknowledgement across interruptions. While unresolved, hold the repeat and continue independent work. Permission to retry does not establish what happened. If non-acceptance and absence of effects are confirmed, correct the cause and proceed with an authorized retry. Stop dependent steps after failure.
 
 Protect existing user data and working versions. Isolate risky work where supported and keep a recovery point. Clean only confirmed task-owned, unneeded files with no active references or unresolved effects. Verify absence and retain originals needed to resume. Never assume a deleted package or different host still contains the candidate.
 
