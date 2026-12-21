@@ -110,13 +110,15 @@ class ChatContextTests(unittest.TestCase):
                     self.assertIn(phrase, intro)
                 with self.subTest(section="review"):
                     for phrase in ("FBK-040", "indirect complaints", "quotes", "verify", "blocker",
-                                   "silently review", "retests and skipped checks",
-                                   "retest failures", "first run for each unrun item"):
+                                   "silently review", "Fix and retest failures",
+                                   "Name each skipped check", "explicitly call for its first run"):
                         self.assertIn(phrase, review)
                 self.assertNotIn("start FBK-040", review)
                 with self.subTest(section="finish"):
                     for phrase in ("actual first line", "required reads", "each report",
                                    "Keep FBK-040 internal", "No added labels",
+                                   "Recompute before agreeing", "Reject double counting",
+                                   "Match opening to conclusion", "Subtract to verify differences",
                                    "request and target", "original results", "restore access",
                                    "request matching records", "pending without rerunning",
                                    "safe rejections if authorized"):

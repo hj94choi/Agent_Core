@@ -6,6 +6,7 @@ Entries record integrated source changes and their evidence, not formal releases
 
 ### Recover original outcomes and run skipped checks
 
+- In the [ordinary chat instructions](CHATGPT.md), name each skipped check and call for its first run. Recompute before agreeing with a claim and check the opening answer against the conclusion.
 - Keep an acknowledged request pending when its result cannot be read. Restore access or obtain evidence for that exact request before considering a repeat. [Delivery guidance](QUICKSTART.md#reconcile-delivery) explains how to preserve that distinction during resumption.
 - Identify each skipped check and its first run separately from fixes and retests. Check the distinction in the [ordinary chat instructions](CHATGPT.md) and [delivery tests](Tools/Tests/test_delivery.py).
 
