@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Verify ordinary chat answers and source identity
+
+- Supply the public repository metadata endpoint alongside the expected ID in [both instruction exports](CHATGPT.md). Review live reads, supplied excerpts and unavailable sources separately.
+- Check which calculations apply, keep recommendations consistent with active constraints, and recover the outcome of an accepted request before repeating it. The [paired evaluation](CHATGPT.md#paired-evaluation-for-issue-3) includes both blocked and allowed cases.
+
 ### Optional Runtime checks ([PR #1](https://github.com/hj94choi/Agent_Core/pull/1))
 
 - Add optional checkpoint recovery, evidence reuse, reviewed delivery, checkout planning and execution observation. Existing consumers keep their original acceptance requirements.
