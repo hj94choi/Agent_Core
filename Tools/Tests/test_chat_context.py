@@ -126,8 +126,10 @@ class ChatContextTests(unittest.TestCase):
                     self.assertIn("savings = reference price − new price", finish)
                     self.assertIn("Budget left = budget − cost", finish)
                 with self.subTest(section="checks"):
-                    self.assertIn("Failed → fix and retest by name", finish)
-                    self.assertIn("Skipped → “Run [name] for the first time.”", finish)
+                    self.assertIn("Fix and retest failures", finish)
+                    self.assertIn("For EACH skipped test explicitly say", finish)
+                    self.assertIn("Run [name] for the first time", finish)
+                    self.assertIn("even in one line", finish)
                 self.assertLessEqual(len(text), INSTRUCTION_LIMIT)
 
     def test_check_notices_committed_validator_deletion(self):
