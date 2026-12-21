@@ -216,8 +216,8 @@ def _observe(brief, change, plan, observed):
     return dict(candidate=candidate, failed=failed, unknown=unknown, metrics=scores)
 
 
-def orchestrate(request):
-    """Return only missing tasks from the first unfinished batch, or a review result."""
+def orchestrate(request, *, explain=False):
+    """Return the next batch or result. Optionally trace disagreements without changing task IDs."""
     _require(isinstance(request, dict) and "brief" in request
              and request.keys() <= {"brief", "watch", "replies", "learning"}, "Expected one goal request")
     brief, watch, replies = request["brief"], request.get("watch"), request.get("replies", {})
@@ -307,6 +307,11 @@ def orchestrate(request):
     reviews = batch("challenge", {PEER[r]: dict(target=r, proposal=proposals[r]) for r in ROLE_NAMES})
     if reviews is None:
         return finish()
+    if explain:
+        state["disputes"] = {
+            role: dict(proposal=proposals[role], reviewer=peer, review=reviews[peer], attempts=[])
+            for role, peer in PEER.items() if reviews[peer]["verdict"] != "agree"
+        }
     blockers = [r for r, v in reviews.items() if v["verdict"] == "block"]
     if blockers:
         state.update(status="HOLD", blockers=blockers)
@@ -334,6 +339,10 @@ def orchestrate(request):
             _require(all(candidate not in (r["base"], r["candidate"]) for r in memory["window"]),
                      "Replayed candidate in review history")
         plan = _unit_plan(brief, change, reviews, chain)
+        if explain:
+            for role, dispute in state["disputes"].items():
+                dispute["attempts"].append(dict(candidate=candidate, decision=change["decisions"][role],
+                                                evidence=None))
         verification = dict(change=change, unit_plan=plan)
         if learning:
             verification["check_first"] = first
@@ -341,6 +350,18 @@ def orchestrate(request):
         if observations is None:
             return finish()
         result = _observe(brief, change, plan, observations["design"])
+        if explain:
+            observed = observations["design"]
+            for role, dispute in state["disputes"].items():
+                evidence = {}
+                for key in sorted(k for k in contracts if owner(k) == role):
+                    if key in brief["metrics"]:
+                        evidence[key] = dict(ref=observed["metrics"][key]["ref"], score=result["metrics"].get(key))
+                    elif key in observed["checks"]:
+                        evidence[key] = observed["checks"][key]
+                    else:
+                        evidence[key] = dict(plan_sha256=plan["sha256"], status=observed["audit"]["outcomes"][key])
+                dispute["attempts"][-1]["evidence"] = evidence
         history.append(result)
         focus.update(result["failed"])
         if result["unknown"]:
@@ -376,8 +397,38 @@ def _next_tasks(result):
     return tasks
 
 
-def drive(request, dispatch, *, max_calls=None):
-    """Dispatch complete batches within this invocation's optional host call limit."""
+def _check_workers(review_workers):
+    _require(type(review_workers) is int and 1 <= review_workers <= len(ROLE_NAMES),
+             f"Expected 1 to {len(ROLE_NAMES)} review workers")
+
+
+def _width(result, tasks, review_workers, remaining):
+    if result["mode"] != "team" or result["stage"] not in ("propose", "challenge"):
+        return 1
+    return min(review_workers, len(tasks), remaining if remaining is not None else review_workers)
+
+
+def _dispatch(dispatch, stage, tasks, width):
+    if width == 1:
+        return dispatch(stage, tasks)
+    from concurrent.futures import ThreadPoolExecutor
+
+    def review(group):
+        ids = {t["id"] for t in group}
+        replies = dispatch(stage, deepcopy(group))
+        _require(isinstance(replies, dict) and replies.keys() <= ids, "Unexpected role response")
+        return replies
+
+    # Keep role groups disjoint. Join the whole batch even on failure before returning control.
+    groups = [tasks[i::width] for i in range(width)]
+    with ThreadPoolExecutor(max_workers=width) as pool:
+        answers = {key: value for part in pool.map(review, groups) for key, value in part.items()}
+    return {t["id"]: answers[t["id"]] for t in tasks if t["id"] in answers}
+
+
+def drive(request, dispatch, *, max_calls=None, review_workers=1):
+    """Opt in only with a thread-safe, authorized read-only team review callback."""
+    _check_workers(review_workers)
     _require(max_calls is None or type(max_calls) is int and max_calls >= 0,
              "Expected a nonnegative integer call budget")
     calls = 0
@@ -387,8 +438,8 @@ def drive(request, dispatch, *, max_calls=None):
             result["calls_used"] = calls
         return result
 
+    result = orchestrate(request)
     while True:
-        result = orchestrate(request)
         if result["status"] != "NEEDS_INPUT":
             return report(result)
         if calls == max_calls:
@@ -396,16 +447,22 @@ def drive(request, dispatch, *, max_calls=None):
             return report(result)
         tasks = _next_tasks(result)
         pending = {t["id"] for t in tasks}
-        calls += 1
-        answers = dispatch(result["stage"], tasks)
+        width = _width(result, tasks, review_workers, None if max_calls is None else max_calls - calls)
+        calls += width
+        answers = _dispatch(dispatch, result["stage"], tasks, width)
         _require(isinstance(answers, dict) and answers.keys() <= pending, "Unexpected task response")
+        if width > 1:
+            result = orchestrate(dict(request, replies={**request.get("replies", {}), **answers}))
         request.setdefault("replies", {}).update(answers)
+        if width == 1:
+            result = orchestrate(request)
         if answers.keys() != pending:
-            return report(orchestrate(request))
+            return report(result)
 
 
-def drive_saved(initial, dispatch, *, read, save, start_calls=None, resolution=None):
-    """Run against a trusted per-task store with atomic compare-and-swap and readback."""
+def drive_saved(initial, dispatch, *, read, save, start_calls=None, resolution=None, review_workers=1):
+    """As drive, reserving all callbacks before dispatch through a trusted atomic store."""
+    _check_workers(review_workers)
     _require(isinstance(initial, dict) and "replies" not in initial, "Supply the original input without replies")
     initial = deepcopy(initial)
     state = deepcopy(read())
@@ -454,10 +511,11 @@ def drive_saved(initial, dispatch, *, read, save, start_calls=None, resolution=N
             if result["calls_left"] == 0:
                 result["pause"] = "CALL_LIMIT"
                 return result
-            reserved = dict(state, used=state["used"] + 1, pending=ids)
+            width = _width(result, tasks, review_workers, result["calls_left"])
+            reserved = dict(state, used=state["used"] + width, pending=ids)
             persist(state, reserved)
             state = reserved
-            answers = dispatch(result["stage"], deepcopy(tasks))
+            answers = _dispatch(dispatch, result["stage"], deepcopy(tasks), width)
         _require(isinstance(answers, dict) and answers.keys() <= set(ids), "Unexpected task response")
         settled = dict(state, pending=None, replies={**state["replies"], **deepcopy(answers)})
         orchestrate(dict(initial, replies=settled["replies"]))

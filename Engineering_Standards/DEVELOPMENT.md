@@ -10,6 +10,31 @@
 
 Follow [REPOSITORY_GOVERNANCE.md](REPOSITORY_GOVERNANCE.md) for work intake, prioritization, follow-up and significant design decisions. A small change can be recorded in an existing PR or commit; a separate Issue or ADR is not mandatory.
 
+## Ownership from request to delivery
+
+Keep one delivery lead accountable for the request through acceptance. Choose the responsibilities the work needs. One person can cover a small task. Treat these teams as a way to assign work, with no standing staff, extra approvals or automatic calls. Independent review requires a separate qualified reviewer when specified.
+
+| Division | Team | Roles | Decision or evidence |
+| --- | --- | --- | --- |
+| Strategy | Value | Business lead, needs analyst | Who benefits, alternatives and reasons to stop |
+| Strategy | Resources | Resource lead, skills assessor | Capacity, relevant experience and limits |
+| Product | Acceptance design | Product lead, experience designer, measurement specialist | User path, baseline and observable success |
+| Product | Planning | Delivery lead, scheduler | Dependencies, first action and fallback for each owner |
+| Engineering | Implementation | Technical lead, developer, performance engineer | Simplest viable change, cost and recovery |
+| Engineering | Operations | Progress coordinator, recovery specialist | Actual starts, effects and safe restart point |
+| Assurance | Validation | Test lead, user journey tester | Counterexamples and results for each condition |
+| Assurance | Change audit | Authority reviewer, integration reviewer | Scope, exact candidate and permitted effects |
+| Improvement | Intake | Requirements analyst, technical writer | Original intent, assumptions and decisions needed |
+| Improvement | Learning | Cause analyst, evaluation lead | Recurrence, intervention and rework on comparable tasks |
+
+1. **Set the target.** The owner sets the intended outcome and constraints. The product lead describes what the user does and what should happen. For each required condition, identify the baseline, threshold, environment, test, evidence and reviewer in the existing task record. Preserve explicit requirements and accepted behavior. Label unsupported thresholds as proposals. Test a plausible false success before the delivery lead confirms the plan within scope.
+2. **Challenge consequential choices.** Compare alternatives, including keeping the current behavior, against the same criteria. Independent reviewers form their recommendations before seeing each other's conclusions. Give the strongest objection and what would change the decision. Check disputed facts with the smallest discriminating test. Respect preferences, correct false premises with evidence and revisit the recommendation when evidence changes. A vote cannot waive a failed requirement.
+3. **Keep the request active.** Answer side questions and return to unfinished work. Honor a change of direction, pause or cancellation immediately. At each report or result, check remaining conditions against work already running. Start the next eligible action and confirm it started. In [optional orchestration](../QUICKSTART.md#coordinate-a-substantial-change), route internal `NEEDS_INPUT` tasks to their assignees. Respect holds and call limits. When a decision genuinely belongs to the owner, describe the evidence, options, proposed steps, success check and fallback.
+4. **Return failures to the right team.** A failed check goes to implementation for diagnosis. A passing test that misses the user's goal goes to validation to reproduce the missed path. Recheck affected conditions on the corrected candidate. Reconcile uncertain effects before retrying. Continue unrelated eligible work. If none remains, identify each unmet condition, dependency and first safe action on resumption.
+5. **Close against the original request.** Validation judges each condition, audit confirms permitted scope and the lead checks actual delivery. A `REVIEWED` result alone cannot close the request. Keep missing, failed, blocked and unrun requirements open. For example, a faster refresh that loses keyboard focus still needs repair even when every row appears.
+
+For comparable work, record how often a report with eligible work remaining led to an observed next start. Include the denominator. No opportunities means unmeasured. Compare completion, elapsed time, idle time with work available, resource use, errors, rework and user interventions. Count a necessary restart message once even when it also corrects a mistake. Separate new requests and mandatory approvals. Label incomplete counts as lower bounds and simulations separately from actual use.
+
 ## Editing
 
 - For new or changed UI, consult [UI_STANDARD.md](UI_STANDARD.md) while preserving the project's distinct functionality and layout.
@@ -80,7 +105,7 @@ Check the current AOS, this standard and relevant project guidance; select only 
 
 - Give agents a clear goal and allowed files. Keep AGENTS.md a short entry point linking technology, exceptions and test commands to project documentation rather than duplicating long rules.
 - Where practical, edit and verify in a separate Git worktree or an authorized isolated local workspace, then review the diff. Distinguish privilege required by the operation from the actual console and child-process token. No elevation required does not mean elevation is prohibited; an already elevated session is eligible only when the operation is authorized and demonstrably safe there. Scope eligible work to reviewed paths, task-owned files, synthetic data and identified processes; verify relevant ownership, ACLs and effects without altering existing protections. Worktrees, directory boundaries and file ACLs do not lower process privilege or establish process or GUI isolation. Do not substitute them for a required non-elevated token or host-specific acceptance. Check compatibility, permissions and resource cost of supported VM/sandbox/separate sessions before UI automation alongside user activity.
-- Limit parallelism to independent reading and checks. Avoid concurrent edits to the same files or simultaneous full builds that create conflicts, CPU or memory pressure. Do not expand access to unrelated projects, personal files or accounts.
+- Overlap independent research, proposals and checks within available authority and capacity. Keep a single writer per target. Prepare counterexamples during implementation and start each check when its inputs are ready. Revalidate provisional findings against the final candidate. Avoid competing builds. Distinguish concurrent tool calls from independent reviewers and verify overlap from actual starts and finishes. Keep the simpler approach when coordination costs exceed the benefit. Do not expand access to unrelated projects, personal files or accounts.
 - Retain logs, screenshots and profiles in the working environment where possible. Share concise diffs, check results, timings, log locations and decisions in conversation. Hand off long tasks with exact commits, unresolved work and known-good baseline.
 
 - Before a task that can affect host state, identify only the relevant processes, files, settings and user data that the task may change. Compare their affected state after success, failure or interruption; reconcile outstanding effects on resume. Protect existing user data, working versions and valid caches; follow [DIRECTORY.md](DIRECTORY.md#temporary-work-and-cleanup) for temporary files. Recover unintended changes only within verified authority and without overwriting concurrent user changes. Report remaining or unverified effects and recovery needs in the existing task record when necessary; no full-PC inventory, persistent state registry or monitoring service is required.
