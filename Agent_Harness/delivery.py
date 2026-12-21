@@ -40,7 +40,13 @@ def _inspect(row):
              "Expected a bound result with evidence or a concrete reason")
 
 
-def delivery(plan, targets, receipts, *, control="continue"):
+def commitment(plan, targets):
+    """Pin the reviewed intake outside the channel that supplies results."""
+    _validate(plan, targets)
+    return _digest(["delivery-v1", plan, targets])
+
+
+def delivery(plan, targets, receipts, *, control="continue", accepted=None):
     """Return eligible work from a trusted plan and latest receipt per step.
 
     A binding covers the plan, step, target and direct prerequisite receipts.
@@ -49,6 +55,9 @@ def delivery(plan, targets, receipts, *, control="continue"):
     """
     order = _validate(plan, targets)
     _require(control in ("continue", "pause", "stop"), "Invalid control")
+    pinned = commitment(plan, targets)
+    if accepted is not None:
+        _require(accepted == pinned, "Reconcile the original plan and targets before continuing")
     _require(isinstance(receipts, dict) and receipts.keys() <= plan["steps"].keys(),
              "Unexpected delivery receipt")
     for row in receipts.values():
@@ -110,11 +119,13 @@ def delivery(plan, targets, receipts, *, control="continue"):
     else:
         status = "BLOCKED"
     return dict(status=status, goal=plan["goal"], owner=plan["owner"], plan_id=identity,
+                commitment=pinned, bound=accepted is not None,
+                deliverable=status == "COMPLETE" and accepted is not None,
                 passed=passed, required=len(order), next=chosen, running=running,
                 blocked=blocked, waiting=waiting, evidence="HOST_SUPPLIED")
 
 
-def run_checks(plan, targets, receipts, *, observe, save, control, report=None):
+def run_checks(plan, targets, receipts, *, observe, save, control, report=None, accepted=None):
     """Run ready *read-only* checks once per call, even after progress reports.
 
     The caller provides trusted code for one observation and durable receipt
@@ -122,8 +133,11 @@ def run_checks(plan, targets, receipts, *, observe, save, control, report=None):
     Unexpected callback errors propagate. Blocked work needs a host decision.
     """
     attempted = set()
+    original = commitment(plan, targets) if accepted is None else accepted
     while True:
-        result = delivery(plan, targets, receipts, control=control())
+        signal = control()
+        _require(commitment(plan, targets) == original, "Reconcile the original plan and targets")
+        result = delivery(plan, targets, receipts, control=signal, accepted=accepted)
         checks = [t for t in result["next"] if t["kind"] == "read" and t["id"] not in attempted]
         if not checks:
             return result
@@ -132,9 +146,16 @@ def run_checks(plan, targets, receipts, *, observe, save, control, report=None):
         if report is not None:
             report(deepcopy(result))
         signal = control()
+        _require(commitment(plan, targets) == original, "Intake changed during progress")
         if signal != "continue":
-            return delivery(plan, targets, receipts, control=signal)
+            return delivery(plan, targets, receipts, control=signal, accepted=accepted)
+        current = delivery(plan, targets, receipts, accepted=accepted)
+        if task not in current["next"]:
+            continue
         state, evidence = observe(deepcopy(task))
+        _require(commitment(plan, targets) == original, "Intake changed during observation")
+        _require(task in delivery(plan, targets, receipts, accepted=accepted)["next"],
+                 "Receipt changed during observation")
         row = dict(binding=task["binding"], state=state, evidence=evidence)
         _inspect(row)
         _require(save(key, deepcopy(row)) == row, "Receipt readback mismatch")

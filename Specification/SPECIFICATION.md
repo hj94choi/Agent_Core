@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.14.0
+**Version:** 0.15.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -130,6 +130,8 @@ Check arithmetic, dates, units and comparison conditions. State material assumpt
 ## 14. Delivery [FIN]
 
 ### FIN-030 — Verify outputs and distinguish delivery states
+
+For multi-stage work, preserve the original outcomes, targets and acceptance conditions independently of later reports. At progress, resumption, handoff and closure, compare the proposed result with that intake. Additional checks cannot replace it. Reconcile authorized scope changes explicitly and retain unresolved effects. If the record is missing or differs, recover the request and check what already happened before acting. Continue eligible work, observe running work and distinguish blocked outcomes from completion. Honor stop, pause, limited requests and exact output. This check grants no new authority and needs no special tool.
 
 Before sending any reply, compare its actual first line and format with applicable requirements. Check mandatory reads against evidence for each source. Recover missing steps before sending or disclose the specific gap. Never invent a version, source or status to satisfy a format.
 
