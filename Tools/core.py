@@ -17,7 +17,7 @@ from Agent_Harness.verification import (audit_files, baseline_outcomes, baseline
                                         verify_core, verify_project_unittest)
 
 
-def coordinate(mode="orchestrate"):
+def coordinate(mode="orchestrate", *, accepted=None):
     from Agent_Harness.orchestration import orchestrate
     try:
         data = sys.stdin.buffer.read(1_048_577)
@@ -28,7 +28,9 @@ def coordinate(mode="orchestrate"):
             from Agent_Harness.delivery import delivery
             if not isinstance(request, dict) or set(request) != {"plan", "targets", "receipts", "control"}:
                 raise ValueError("Expected plan, targets, receipts and control")
-            result = delivery(**request)
+            result = delivery(**request, accepted=accepted)
+            if result["status"] == "COMPLETE" and not result["deliverable"]:
+                result["status"] = "UNBOUND"
         else:
             result = orchestrate(request)
     except (SourceError, ValueError, RecursionError, OverflowError, OSError) as error:
@@ -85,8 +87,10 @@ def review_evidence(args, kind, findings, started):
 
 def main(argv=None, *, root=ROOT):
     argv = sys.argv[1:] if argv is None else list(argv)
-    if argv == ["delivery"]:
-        return coordinate("delivery")
+    if argv and argv[0] == "delivery":
+        parser = argparse.ArgumentParser(prog="core.py delivery", allow_abbrev=False)
+        parser.add_argument("--accepted", help="Commitment saved at intake, independent of receipts")
+        return coordinate("delivery", accepted=parser.parse_args(argv[1:]).accepted)
     if argv and argv[0] in ("protect", "recover"):
         return local_copy(argv)
     if argv and argv[0] in ("feedback-hook", "feedback-hooks"):

@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from Agent_Harness.delivery import delivery, run_checks
+from Agent_Harness.delivery import commitment, delivery, run_checks
 
 
 class DeliveryTests(unittest.TestCase):
@@ -126,10 +126,51 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.report()
 
+    def test_substitute_plan_cannot_close_even_with_matching_receipts(self):
+        pin = commitment(self.plan, self.targets)
+        del self.steps["deliver"]
+        for key in ("verify", "read"):
+            self.record(key)
+        self.assertEqual(self.report()["status"], "COMPLETE")
+        self.assertFalse(self.report()["deliverable"])
+        with self.assertRaisesRegex(ValueError, "original"):
+            delivery(self.plan, self.targets, self.rows, accepted=pin)
+
+    def test_rebound_revision_and_changed_terms(self):
+        pin = commitment(self.plan, self.targets)
+        self.targets["two"] = "c" * 40
+        for key in ("read", "deliver", "verify"):
+            self.record(key)
+        with self.assertRaises(ValueError):
+            delivery(self.plan, self.targets, self.rows, accepted=pin)
+        self.targets["two"] = "b" * 40
+        self.steps["verify"]["accept"] = "different condition"
+        with self.assertRaises(ValueError):
+            delivery(self.plan, self.targets, self.rows, accepted=pin)
+
+    def test_bound_controls_and_completion(self):
+        pin = commitment(self.plan, self.targets)
+        for key in ("verify", "read", "deliver"):
+            self.record(key)
+        for signal in ("pause", "stop", "continue"):
+            result = delivery(self.plan, self.targets, self.rows, control=signal, accepted=pin)
+            self.assertEqual(result["deliverable"], signal == "continue")
+            self.assertTrue(result["bound"])
+
+    def test_progress_cannot_shrink_work_or_repeat_a_settled_read(self):
+        with self.assertRaisesRegex(ValueError, "progress"):
+            run_checks(self.plan, self.targets, self.rows, report=lambda r: self.steps.pop("deliver"),
+                       control=lambda: "continue", save=self.fail, observe=self.fail)
+        out = run_checks(self.plan, self.targets, self.rows,
+                         report=lambda r: self.record(r["next"][0]["id"]),
+                         control=lambda: "continue", save=self.fail, observe=self.fail)
+        self.assertFalse(out["deliverable"])
+        self.assertEqual(len(out["passed"]), 2)
+
     def test_cli(self):
-        def call(data):
+        def call(data, *args):
             cli = Path(__file__).resolve().parents[1] / "core.py"
-            proc = subprocess.run([sys.executable, "-B", cli, "delivery"], input=data.encode(),
+            proc = subprocess.run([sys.executable, "-B", cli, "delivery", *args], input=data.encode(),
                                   capture_output=True, timeout=20)
             return proc.returncode, json.loads(proc.stdout)["status"]
         def request():
@@ -138,4 +179,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(call('{"plan":{}, "plan":{}}'), (2, "INVALID"))
         for key in ("read", "verify", "deliver"):
             self.record(key)
-        self.assertEqual(call(request()), (0, "COMPLETE"))
+        self.assertEqual(call(request()), (1, "UNBOUND"))
+        pin = commitment(self.plan, self.targets)
+        self.assertEqual(call(request(), "--accepted", pin), (0, "COMPLETE"))
+        self.assertEqual(call(request(), "--accepted", "0" * 64), (2, "INVALID"))

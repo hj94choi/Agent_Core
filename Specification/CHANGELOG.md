@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.15.0 | FIN-030 binds closure to the original intake across reports, scope changes and handoffs. No IDs added or retired. |
 | 0.14.0 | Tie each requested outcome to acceptance and delivery evidence. Challenge premises, follow progress with eligible work, and preserve explicit stops. AUT-080 updated. No IDs added or retired. |
 | 0.13.1 | Check designated sources and reply format from the first turn. Reconcile each reported issue with its own evidence before sending. No IDs added or retired. |
 | 0.13.0 | Start correction review on the first report, check omissions before responding and verify each affected outcome. All current and retired IDs retained. |
