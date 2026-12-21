@@ -17,18 +17,26 @@ from Agent_Harness.verification import (audit_files, baseline_outcomes, baseline
                                         verify_core, verify_project_unittest)
 
 
-def coordinate():
+def coordinate(mode="orchestrate"):
     from Agent_Harness.orchestration import orchestrate
     try:
         data = sys.stdin.buffer.read(1_048_577)
         if len(data) > 1_048_576:
             raise ValueError("Goal request exceeds 1 MiB")
         request = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
-        result = orchestrate(request)
+        if mode == "delivery":
+            from Agent_Harness.delivery import delivery
+            if not isinstance(request, dict) or set(request) != {"plan", "targets", "receipts", "control"}:
+                raise ValueError("Expected plan, targets, receipts and control")
+            result = delivery(**request)
+        else:
+            result = orchestrate(request)
     except (SourceError, ValueError, RecursionError, OverflowError, OSError) as error:
         print(json.dumps(dict(status="INVALID", reason=str(error))))
         return 2
     print(json.dumps(result))
+    if mode == "delivery":
+        return int(result["status"] != "COMPLETE")
     return int(result["status"] == "HOLD")
 
 
@@ -77,6 +85,8 @@ def review_evidence(args, kind, findings, started):
 
 def main(argv=None, *, root=ROOT):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if argv == ["delivery"]:
+        return coordinate("delivery")
     if argv and argv[0] in ("protect", "recover"):
         return local_copy(argv)
     if argv and argv[0] in ("feedback-hook", "feedback-hooks"):
@@ -94,7 +104,7 @@ def main(argv=None, *, root=ROOT):
             print(json.dumps(dict(status="UNVERIFIED", reason=type(error).__name__)))
             return 2
         return 0
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Use feedback --help to review local observations.")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Use delivery with JSON on stdin to reconcile goals. Use feedback --help to review local observations.")
     parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare", "paths", "orchestrate", "protect", "recover"))
     parser.add_argument("--ref", help="Local ref (default: HEAD); explicit fallback for prepare --live")
     parser.add_argument("--live", action="store_true", help="Read the current public GitHub main for prepare")

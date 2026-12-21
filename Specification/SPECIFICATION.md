@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.13.1
+**Version:** 0.14.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -88,6 +88,10 @@ Use the project's established checks and actual risk. Reuse applicable evidence 
 Diagnose failure and reconcile uncertain effects before retrying; stop dependent steps after failure. Protect existing user data and working versions. Isolate risky work where supported and keep a recovery point. Clean only confirmed task-owned, unneeded files with no active references or unresolved effects; verify absence and retain originals needed to resume. Never assume a deleted package or different host still contains the candidate.
 
 ### AUT-080 — Coordinate work against the product goal
+
+Keep one accountable owner from intake to delivery. Convert each requested outcome into a user action, observable result, acceptance condition and evidence source. Include preservation and delivery requirements. Challenge consequential assumptions with a counterexample or competing explanation. Distinguish a preference from a factual claim. Reopen a decision when evidence changes. A side question leaves the objective in effect unless the Owner changes it.
+
+At each result or progress report, reconcile every outstanding condition with the accepted scope. Observe work already in flight. Start the next eligible action while the session is active. Give independent work a separate owner when parallel execution is authorized and useful. Serialize writes to the same target. A failed check goes back for diagnosis and affected retests. Continue unaffected work. On explicit pause or stop, halt new work and preserve recovery. Report a dependency only for the actions it actually blocks. Neither an intermediate review nor a progress message establishes delivery.
 
 For substantial changes, translate the goal into observable checks. Identify behavior to keep and behavior that must stay absent. Consider current function, foreseeable needs, performance and design. Start with one executor and the relevant perspectives. Bring in authorized help for a concrete gap, sharing constraints and challenging proposals. Keep small tasks lightweight.
 

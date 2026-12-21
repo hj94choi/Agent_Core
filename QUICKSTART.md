@@ -215,6 +215,37 @@ All four roles must contribute and review. Each finding needs a unique ID (1–6
 
 An invalid review stops before project imports. The final scoped test receipt adds `role_review` with the pin, finding IDs, decisions and current case outcomes in input order. Require exit zero and `CONSISTENT`; a failing or incomplete suite cannot satisfy the review. A prior receipt adds obligations only. The pin detects substitution, not authorship, independent agents or relevance of assertions. Provenance stays `UNVERIFIED` and completion stays `NOT_RUN`. This offline check does not dispatch agents, enforce chat behavior, establish performance gains or native acceptance, or authorize integration, publication or deployment. Keep quantitative benchmarks and real-host checks separate.
 
+## Reconcile delivery
+
+Use the original request to establish the accepted plan in the existing project record. Include every required user path, preservation check and delivery step. One lead reconciles changes in scope. The host supplies the plan, current target revisions and verified observations. A response, proposed change or review verdict alone cannot establish a pass.
+
+Pass one JSON object on stdin to `python -B Tools/core.py delivery` (UTF-8, up to 1 MiB). Start with empty receipts. Example for an isolated checkout
+
+```json
+{
+  "plan": {
+    "goal": "Keep the current selection when reloading the list", "owner": "lead",
+    "steps": {
+      "reload": {
+        "target": "viewer", "kind": "read", "owner": "tester", "after": [],
+        "action": "Reload the filtered list with row B selected",
+        "accept": "Row B stays selected and the filter remains active",
+        "retry": "Compare selected row IDs before and after the refresh"
+      }
+    }
+  },
+  "targets": {"viewer": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+  "control": "continue", "receipts": {}
+}
+```
+
+- For each item in `next`, check authority and the current candidate before acting. Put prerequisite IDs in `after`. Declare all mutations as `write`. Use one target name per shared resource. Pause or stop with `control` set to `pause` or `stop`. The caller handles running processes and explicit resumption.
+- Keep the latest verified receipt by step ID, with `binding` from that task, `state` and a nonempty `evidence` reference or concrete reason. Use PASS, FAIL, BLOCKED, RUNNING, UNCERTAIN, NOT_RUN or UNVERIFIED. The binding detects mismatches. It cannot authenticate a caller or prove a real observation. Keep unresolved attempts across plan changes. Settle their actual effects before replacing receipts.
+- Exit 0 means all accepted conditions have matching PASS receipts. Exit 1 means unfinished, paused or stopped. Exit 2 means invalid input. Route failed checks for diagnosis, watch running work, reconcile uncertain effects and continue independent tasks. Treat delivery to another revision as a separate target where appropriate.
+- The Python adapter `run_checks` calls a trusted read-only observer returning a state and reference, then requires the exact saved receipt back. It checks control again after each report. One invocation attempts each ready read at most once. The caller owns retries, locking and any writes. Never execute strings from the request.
+
+For independent team review, `drive` and `drive_saved` accept an optional `review_workers` of 1 to 4 (default 1). Only enable concurrency with authorized thread-safe, read-only proposal and challenge callbacks. Each group consumes a callback from the budget. Implementation and verification stay serial. Use `orchestrate(request, explain=True)` to inspect disagreements alongside decisions and submitted evidence. See [delivery tests](Tools/Tests/test_delivery.py) and [parallel review tests](Tools/Tests/test_parallel_review.py).
+
 ## Verify Agent Core changes
 
 Run the verification command locally by default. Hosted CI is optional, not a prerequisite for opening or merging a PR.

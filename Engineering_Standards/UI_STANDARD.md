@@ -2,6 +2,12 @@
 
 Design compact, readable, accessible applications around their actual tasks. The following patterns are technology-neutral reference designs; apply them selectively rather than copying one application's layout into another.
 
+## Choosing a design direction
+
+For a focused fix, preserve the accepted layout outside the affected path. For a redesign, separate the principles users rely on from the presentation they want to change. Compare the current view, a small refinement and a different interaction with the same representative content. Look for one relevant improvement in current platform guidance or comparable products. Record the source, date and reason for adopting or rejecting it. Keep personal preferences in their approved context.
+
+For example, compare an expanding log with a fixed summary and an optional separate log view. Measure steps to diagnose a failure, visible rows and movement of primary controls. Check narrow widths, scaling, keyboard navigation, non-color cues and recovery after an error. Explain the strongest drawback of the recommended option and what result would change it. Apply the choice to the requested scope. Verify the [rendered result and interaction](#verification) before claiming improvement.
+
 ## Compact actions across desktop and web
 
 Start with the most frequent task. Reuse the family's type roles, spacing, controls and [icon conventions](ICONS.md#family-and-interface-icons) in the product's own layout. Prefer one clearly identifiable next action per group. Let quieter actions share a baseline. Remove repeated headings, large empty rows and redundant instructions before reducing text or click areas. Put related controls together and leave a larger gap between groups. Keep exceptional options discoverable under a named disclosure.
