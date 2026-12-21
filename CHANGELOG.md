@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Keep feedback checks out of formatted answers
+
+- Clarify that the feedback review runs silently. Separate failed checks from skipped checks and preserve the requested output format. Exercise both [ordinary chat exports](CHATGPT.md) for these instructions.
+
 ### Verify ordinary chat answers and source identity
 
 - Supply the public repository metadata endpoint alongside the expected ID in [both instruction exports](CHATGPT.md). Review live reads, supplied excerpts and unavailable sources separately.

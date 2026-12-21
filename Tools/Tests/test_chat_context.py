@@ -108,9 +108,12 @@ class ChatContextTests(unittest.TestCase):
                 for phrase in ("each required source", "designated private context",
                                "authorized reads", "one commit", "Disclose gaps"):
                     self.assertIn(phrase, intro)
-                for phrase in ("FBK-040", "indirect complaints", "quotes", "verify", "blocker"):
+                for phrase in ("FBK-040", "indirect complaints", "quotes", "verify", "blocker",
+                               "silently review", "retests and skipped checks"):
                     self.assertIn(phrase, review)
-                for phrase in ("actual first line", "required reads", "each report", "FBK-040"):
+                self.assertNotIn("start FBK-040", review)
+                for phrase in ("actual first line", "required reads", "each report",
+                               "Keep FBK-040 internal", "No added labels"):
                     self.assertIn(phrase, finish)
                 self.assertLessEqual(len(text), INSTRUCTION_LIMIT)
 

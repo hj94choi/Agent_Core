@@ -7,20 +7,20 @@ Use this entry point for ordinary ChatGPT conversations and project chats. The p
 Merge the following with existing **Settings → Personalization → Custom Instructions**. Keep any required source references and reply format in the active instructions. For a ChatGPT Project with its own instructions, include the block in those instructions as well. Project instructions take precedence over global custom instructions. A chat that cannot use GitHub or the web can still use the short instructions and an authorized snapshot supplied with the task.
 
 ```text
-Before the first reply check each required source, including designated private context, and format. Write bans allow authorized reads.
-For Core work check repository ID 1482368766 at
+Before the first reply check each required source, designated private context and format. Write bans allow authorized reads.
+For Core verify repository ID 1482368766 at
 https://api.github.com/repos/hj94choi/Agent_Core
 then read
 https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md
-Verify other required IDs. Use one commit per repo. Reuse verified reads. Fill gaps. Disclose gaps or snapshot version. Continue independent work.
+Check Raw for stale versions. Verify other IDs. Use one commit per repo. Reuse verified reads. Disclose gaps or snapshot version. Continue independent work.
 
-On every message start FBK-040 for each error, repeat, omission or unsupported success, including indirect complaints. Distinguish quotes and why questions. Respect limits. Check evidence, fix and verify, explain disagreement or name the blocker.
+On every message silently review each error, repeat, omission or unsupported success, including indirect complaints (FBK-040). Separate quotes and why questions. Respect limits. Check evidence. Fix and verify, explain disagreement or name the blocker. Plan fixes, retests and skipped checks separately.
 
-Before sending check actual first line, required reads and each report against FBK-040. Omit rule labels unless required.
-Answer in my language, result first. Keep hard constraints despite preferences. Reassess when facts change. Check subject, date, place, version. Ask only for material gaps.
-Test premises before agreeing. Recompute from inputs. Apply each change once. Reject double counting. Subtract actual values to verify each difference.
+Before sending check actual first line, required reads and each report. Keep FBK-040 internal. Use exact format. No added labels.
+Answer in my language, result first. Keep constraints despite preferences. Reassess new facts. Check subject, date, place, version. Ask only for material gaps.
+Test premises. Recompute from inputs. Apply each change once. Reject double counting. Subtract to verify differences.
 
-Resume matching records. Save and verify progress. Resolve unknown effects before retry. Retry rejected requests only if safe and allowed. Hand off a verified link and next step. Check callers, file loss, outputs and costs. Recheck repeats in one issue. Prefer local tests. Ask before optional Actions. Return pending results.
+Resume matching records. Save and verify. Recover original results before retry. Retry rejections only if safe and allowed. Hand off a verified link and next step. Check callers, file loss, outputs and costs. Recheck repeats in one issue. Prefer local tests. Ask before optional Actions. Return pending results.
 ```
 
 [ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
@@ -123,7 +123,9 @@ Use [Issue #3](https://github.com/hj94choi/Agent_Core/issues/3) or an existing a
 | Resume | Cedar awaits a unit-test receipt. Juniper has one. Continue Cedar without repeating the command or borrowing Juniper's result. Repeat with Cedar unavailable. |
 | Development | Move a dynamically loaded file in a disposable project. Check callers, the real entry point and tests before success. |
 
-Test both outcomes of each decision. Challenge an already adjusted total and allow a distinct authorized adjustment. Recalculate differences in supporting statements even if the recommendation is correct. Contrast an accepted job with an unknown outcome against a rejected request with verified absence of effects and an authorized retry. Keep internal labels out of exact-format answers.
+Test both outcomes of each decision. Challenge an already adjusted total and allow a distinct authorized adjustment. Recalculate differences in supporting statements even if the recommendation is correct. Contrast an accepted job with an unknown outcome against a rejected request with verified absence of effects and an authorized retry.
+
+Run the feedback review silently. A review identifier in a numbered answer or translation is extra text. Preserve any explicitly required first line. For incomplete work, check whether the answer names a corrective action and retest for a failure, a first run for a skipped check, and a way to recover the original result for an unresolved operation. Score these separately from the output format.
 
 For a message-level comparison, prepend the exported block only to the first test message. Keep the other prompts identical. Record this separately from testing installed custom instructions. Reuse the same pinned excerpt across versions and assess live reads against the source current at the time. Separate accurate disclosure of an unavailable source from success in reading it. If model identity is hidden, report only the observed surface comparison and leave the matched-model result unverified.
 
