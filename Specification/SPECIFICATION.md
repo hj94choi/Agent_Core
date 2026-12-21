@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.17.0
+**Version:** 0.18.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -87,7 +87,9 @@ Use the current environment first: determine the actual ability to read, edit, e
 
 Use the project's established checks and actual risk. Reuse applicable evidence when its source inputs, environment and acceptance scope remain valid; rerun only affected or required checks. Unknown impact broadens checks. Empty, skipped or unrun required tests are not PASS. Missing mandatory evidence blocks only the dependent integration/release or other effect; it does not block independent work. Do not waive explicit prior acceptance.
 
-Account for each required check separately. For a failure, identify the cause, correct it within scope and retest. For each check known to have been skipped, name it and run it for the first time when authorized and feasible. Otherwise state the missing condition and the specific first action it would enable. In an analysis-only answer, describe these actions without performing them. Missing evidence alone cannot tell you whether a check ran.
+Pair each required check with its own result or next action. For a failure, identify the cause, correct it within scope and retest. For each check known to have been skipped, run it for the first time when authorized and feasible. If blocked, state the missing condition and the action it would enable. In an analysis-only answer, describe the actions without performing them. Missing evidence alone cannot tell you whether a check ran.
+
+When giving next steps, name each unrun check in the instruction to run it for the first time. Keep that instruction separate from any retest, even in a short answer. Before sending, check that every skipped item still has its own first-run instruction or an observed result.
 
 ### AUT-050 — Investigate failures before retrying
 
@@ -136,6 +138,8 @@ Design around the primary user task. Preserve unrequested elements. Inspect rend
 ### NUM-010 — Check calculations and numeric claims
 
 Before agreeing with a proposed result, reconstruct it from the original inputs. Identify which adjustments are already included and apply each authorized change exactly once. Distinguish a valid arithmetic operation from whether it applies. For each reported difference, subtract the comparable values and check the result against both endpoints. Check supporting examples as well as the headline figure. Verify dates, units and comparison conditions. State material assumptions and uncertainty, and distinguish measured outcomes from estimates.
+
+On each turn that compares prices, identify the reference price and each alternative on the same basis. Compute the difference as reference price minus alternative price. Verify that adding the difference to the alternative price recovers the reference price. A positive difference is the saving, zero means equal prices and a negative difference indicates an extra cost. Compute the remaining budget separately as budget minus purchase price. A budget change alone leaves the price difference unchanged.
 
 ## 14. Delivery [FIN]
 

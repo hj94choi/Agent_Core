@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Check price comparisons and first runs
+
+- In [AOS 0.18.0](Specification/SPECIFICATION.md), check the difference between two prices by adding it back to the alternative price. Compute the remaining budget separately on each turn.
+- Pair each known skipped check with a named first run. Keep the action distinct from repairing and retesting a failure and recovering an unknown outcome. Check both [ordinary chat exports](CHATGPT.md) and compare responses in fresh conversations.
+
 ### Recover original outcomes and run skipped checks
 
 - In the [ordinary chat instructions](CHATGPT.md), name each skipped check and call for its first run. Recompute before agreeing with a claim and check the opening answer against the conclusion.
