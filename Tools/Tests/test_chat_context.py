@@ -110,19 +110,25 @@ class ChatContextTests(unittest.TestCase):
                     self.assertIn(phrase, intro)
                 with self.subTest(section="review"):
                     for phrase in ("FBK-040", "indirect complaints", "quotes", "verify", "blocker",
-                                   "silently review", "Fix and retest failures",
-                                   "Name each skipped check", "explicitly call for its first run"):
+                                   "silently review", "Respect limits"):
                         self.assertIn(phrase, review)
                 self.assertNotIn("start FBK-040", review)
                 with self.subTest(section="finish"):
                     for phrase in ("actual first line", "required reads", "each report",
                                    "Keep FBK-040 internal", "No added labels",
                                    "Recompute before agreeing", "Reject double counting",
-                                   "Match opening to conclusion", "Subtract to verify differences",
+                                   "Match opening to conclusion",
                                    "request and target", "original results", "restore access",
                                    "request matching records", "pending without rerunning",
                                    "safe rejections if authorized"):
                         self.assertIn(phrase, finish)
+                with self.subTest(section="prices"):
+                    self.assertIn("savings = reference price − new price", finish)
+                    self.assertIn("Budget left = budget − cost", finish)
+                with self.subTest(section="checks"):
+                    self.assertIn("Fix and retest failures", finish)
+                    self.assertIn("Run each skipped test for the first time", finish)
+                    self.assertIn("한 줄이어도 미실행마다 ‘항목명 최초 실행’ 명시", finish)
                 self.assertLessEqual(len(text), INSTRUCTION_LIMIT)
 
     def test_check_notices_committed_validator_deletion(self):

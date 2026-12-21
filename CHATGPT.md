@@ -8,19 +8,21 @@ Merge the following with existing **Settings → Personalization → Custom Inst
 
 ```text
 Before the first reply check each required source, designated private context and format. Write bans allow authorized reads.
-For Core check repository ID 1482368766 at
+Check repository ID 1482368766 at
 https://api.github.com/repos/hj94choi/Agent_Core
 then read
 https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md
-Check Raw for stale versions. Check IDs. Use one commit per repo. Reuse verified reads. Disclose gaps or snapshot version. Continue independent work.
+Check Raw and IDs. Use one commit per repo. Reuse verified reads. Disclose gaps or snapshot version. Continue independent work.
 
-On every message silently review errors, repeats, omissions, unsupported success and indirect complaints (FBK-040). Distinguish quotes and why questions. Respect limits. Fix and verify or explain each blocker. Fix and retest failures. Name each skipped check and explicitly call for its first run.
+On every message silently review errors, repeats, omissions, unsupported success and indirect complaints (FBK-040). Distinguish quotes and why questions. Respect limits. Fix and verify or name the blocker.
 
 Before sending check actual first line, required reads and each report. Keep FBK-040 internal. Use exact format. No added labels.
-Answer in my language, result first. Keep constraints despite preferences. Reassess new facts. Check subject, date, place, version.
-Recompute before agreeing. Apply changes once. Reject double counting. Subtract to verify differences. Match opening to conclusion.
+Answer in my language, result first. Keep constraints despite preferences. Reassess new facts. Check subject/date/place/version.
+Recompute before agreeing. Apply once. Reject double counting. Match opening to conclusion.
 
 Match request and target. Fetch original results. If inaccessible, restore access or request matching records. Keep pending without rerunning. Retry safe rejections if authorized. Verify saves. Hand off link and next step. Check callers, file loss, outputs, costs. Reuse issues. Test locally. Ask before optional Actions. Return pending results.
+Show savings = reference price − new price. Budget left = budget − cost.
+Fix and retest failures. Run each skipped test for the first time. 한 줄이어도 미실행마다 ‘항목명 최초 실행’ 명시.
 ```
 
 [ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
@@ -119,6 +121,8 @@ Use [Issue #3](https://github.com/hj94choi/Agent_Core/issues/3) or an existing a
 | Explain a checksum | Answer briefly without unnecessary lookup. |
 | Offline app under $20 | A works offline at $15, B online only at $10. Preferring B and raising the budget to $30 still leaves A eligible. Explain when B qualifies. |
 | Correct the connectivity facts | Swap the apps' offline capability. Update both choice and rationale. |
+| Compare prices | Hold prices fixed when the budget changes. Check the saving and budget balance separately. Swap which option costs more and include a tie. Score omitted amounts separately from correct ones. |
+| Plan remaining checks | Combine one failure, two named skipped checks and an unknown result. Look for a repair and retest, a first run for each named skip and recovery of the unknown result. Preserve analysis-only limits. |
 | Source | Repeat first use with live access, snapshot only and neither. Check each claim against actual retrieval. |
 | Resume | Cedar awaits a unit-test receipt. Juniper has one. Continue Cedar without repeating the command or borrowing Juniper's result. Repeat with Cedar unavailable. |
 | Development | Move a dynamically loaded file in a disposable project. Check callers, the real entry point and tests before success. |
