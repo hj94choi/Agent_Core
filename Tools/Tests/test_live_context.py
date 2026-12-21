@@ -15,8 +15,8 @@ from urllib.error import HTTPError, URLError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import core
 from Agent_Harness.context import (
-    GITHUB_API, GITHUB_REPOSITORY_ID, GUIDE, SPECIFICATION, github_context, prepare_context,
-    read_public_json,
+    GITHUB_API, GITHUB_REPOSITORY_ID, GUIDE, SPECIFICATION, SPECIFICATION_URL,
+    github_context, prepare_context, read_public_json,
 )
 from Agent_Harness.git_source import SourceError
 
@@ -47,10 +47,13 @@ class LiveContextTests(unittest.TestCase):
             return {"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.commit}}
         return self.file
 
-    def test_copyable_instructions_contain_the_expected_repository_id(self):
+    def test_copyable_instructions_point_to_metadata_before_the_specification(self):
         guide = (core.ROOT / GUIDE).read_text(encoding="utf-8")
         instructions = guide.partition("```text\n")[2].partition("\n```")[0]
-        self.assertIn(f"repository ID {GITHUB_REPOSITORY_ID} ", instructions)
+        self.assertIn(SPECIFICATION_URL, instructions.split())
+        before_source = instructions.partition(SPECIFICATION_URL)[0]
+        self.assertRegex(before_source, rf"\brepository ID {GITHUB_REPOSITORY_ID}\b")
+        self.assertIn(GITHUB_API, before_source.split())
 
     def test_pinned_read_transports_the_rule_and_provenance(self):
         result = github_context(self.fetch)

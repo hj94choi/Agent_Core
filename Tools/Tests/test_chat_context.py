@@ -84,17 +84,24 @@ class ChatContextTests(unittest.TestCase):
     def test_chat_entry_survives_both_exports(self):
         # Use public sources only. Prose elsewhere in the guide never reaches the host.
         root = Path(__file__).resolve().parents[2]
-        for path in (GUIDE, SPECIFICATION):
-            self.write(path, (root / path).read_text(encoding="utf-8"))
+        guide = (root / GUIDE).read_text(encoding="utf-8")
+        expected = guide.partition("```text\n")[2].partition("\n```")[0]
+        self.write(GUIDE, guide + "\nGuide-only sentinel.\n")
+        self.write(SPECIFICATION, (root / SPECIFICATION).read_text(encoding="utf-8"))
         revision = self.commit()
         for mode in ("instructions", "snapshot"):
             with self.subTest(mode=mode):
                 dest = self.root / (mode + ".txt")
                 self.assertEqual(main([mode, "--ref", revision, "--output", str(dest)],
                                       root=self.root), 0)
-                text = dest.read_text(encoding="utf-8")
+                payload = dest.read_text(encoding="utf-8")
+                self.assertNotIn("excluded sentinel", payload)
+                self.assertNotIn("Guide-only sentinel.", payload)
                 if mode == "snapshot":
-                    text = text.split("```text\n", 1)[1].split("\n```", 1)[0]
+                    text = payload.partition("```text\n")[2].partition("\n```")[0]
+                else:
+                    text = payload.removesuffix("\n")
+                self.assertEqual(text, expected)
                 self.assertTrue(text.startswith("Before the first reply"))
                 intro, _, rest = text.partition("On every message")
                 review, _, finish = rest.partition("Before sending")
@@ -105,8 +112,7 @@ class ChatContextTests(unittest.TestCase):
                     self.assertIn(phrase, review)
                 for phrase in ("actual first line", "required reads", "each report", "FBK-040"):
                     self.assertIn(phrase, finish)
-                self.assertLessEqual(len(text.strip()), INSTRUCTION_LIMIT)
-                self.assertNotIn("excluded sentinel", text)
+                self.assertLessEqual(len(text), INSTRUCTION_LIMIT)
 
     def test_check_notices_committed_validator_deletion(self):
         (self.root / VALIDATOR).unlink()
