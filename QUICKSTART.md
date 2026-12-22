@@ -349,6 +349,22 @@ print(comparison["efficiency_delta_pp"], comparison["improved"])
 
 The helper checks whether aggregate parallel time fell, serial time held or improved, aggregate efficiency rose and a strict majority of pairs improved in efficiency. The host checks that input cases and verified outcomes match. The decision does not measure statistical confidence, start a worker or authorize a wider scope.
 
+### Optional placement inside disposable workers
+
+When simultaneous commands take longer than the same commands run alone, first check queue balance and coordination costs. If the host supports isolated workers, test sharing one eligible logical processor per physical core. Compare this with the unchanged scheduler on the same workload. Retain the default unless fresh paired trials support placement. Recheck after a host or workload change.
+
+The host supplies trusted `current()` and `apply(pool)` callbacks for the current disposable process, plus disjoint lists of eligible logical processor IDs grouped by physical core in preference order. Exclude reserved cores. Use the same ordered topology and initial eligibility on each worker. A worker can run its existing assigned reads inside this scope.
+
+```python
+from Agent_Harness.worker_pool import shared_worker_pool
+
+def run_placed(groups, workers, current, apply, run_reserved_reads):
+    with shared_worker_pool(groups, workers=workers, current=current, apply=apply):
+        return run_reserved_reads()
+```
+
+Keep the controller, shared applications and single-worker path unchanged. Verify the effective placement of child workloads on the target platform. Include setup, readback, restoration and result collection in the timings. On a callback error, stop and reconcile the worker and any receipts before considering another attempt. Placement does not authorize a process, change a task owner or waive checks.
+
 ## Fast checks
 
 For repeated invocations, `delivery` and `orchestrate` load the shared input checks without initializing the source verifier. Run `python -B -m unittest Tools.Tests.test_command_startup` from a committed checkout to check command isolation, duplicate fields and the full local context paths. For a separate import diagnostic use `python -B -X importtime Tools/core.py delivery` with a known request on standard input. Keep diagnostics out of timed trials.
@@ -356,7 +372,7 @@ For repeated invocations, `delivery` and `orchestrate` load the shared input che
 For a quick local check of assignment, delivery, parallel review, session ordering and recovery, run from the repository root.
 
 ```sh
-python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start Tools.Tests.test_command_startup Tools.Tests.test_read_windows Tools.Tests.test_command_routing Tools.Tests.test_read_scaling
+python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start Tools.Tests.test_command_startup Tools.Tests.test_read_windows Tools.Tests.test_command_routing Tools.Tests.test_read_scaling Tools.Tests.test_worker_pool
 ```
 
 This focused run omits the Specification suite, remaining tool tests, tracked input checks and Runtime. Run [full verification](#verify-agent-core-changes) for code changes and [Runtime checks](Runtime/README.md#verify-the-runtime) separately when affected. On Python 3.12 or newer, profile slow tool tests with `python -B -m unittest discover -s Tools/Tests --durations 10`. Investigate if the focused set exceeds one minute or a full tool run exceeds four minutes twice on a comparable host. Compare test names, skips, failures and host load before attributing a slowdown.
