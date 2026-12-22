@@ -4,6 +4,12 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Check parallel efficiency against the matching serial path
+
+- AOS 0.24.0 requires comparable batch sizes and independent confirmation of scaling improvements. Hosts can compare paired timings with `compare_read_scaling` before adopting a change.
+- Bare `delivery` and `orchestrate` calls skip option parser setup. Other invocations keep the existing parser and all commands still validate their requests.
+- A host can test a shared processor pool inside disposable workers. The optional helper checks placement and restoration through host callbacks. Default process placement is unchanged.
+
 ### Reduce repeated command startup work
 
 - Hosts can balance up to four independent rounds in a single read window before pinning owners. Required dependencies and intermediate reviews keep their original barriers.

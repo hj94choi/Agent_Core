@@ -220,6 +220,42 @@ def choose_read_schedule(costs_by_count, *, workers, start_offsets_ms, rounds=1,
     return best
 
 
+def compare_read_scaling(baseline, candidate, *, workers):
+    """Compare matched (serial_us, parallel_us) blocks using each version's serial total.
+
+    Require faster parallel work, no serial slowdown, higher aggregate efficiency
+    and a strict majority of paired efficiency wins.
+    """
+    _require(type(workers) is int and 2 <= workers <= 4, "Supply two to four workers")
+    _require(isinstance(baseline, dict) and isinstance(candidate, dict) and len(baseline) >= 2
+             and baseline.keys() == candidate.keys() and all(map(_text, baseline)),
+             "Supply at least two matching block IDs")
+
+    def totals(blocks):
+        serial = parallel = 0
+        for pair in blocks.values():
+            _require(isinstance(pair, (list, tuple)) and len(pair) == 2
+                     and all(type(t) is int and t > 0 for t in pair),
+                     "Supply positive integer serial and parallel microseconds per block")
+            serial += pair[0]
+            parallel += pair[1]
+        return serial, parallel
+
+    base_s, base_p = totals(baseline)
+    new_s, new_p = totals(candidate)
+    # Retain integer precision for close calls, even when the displayed ratios tie.
+    delta = new_s * base_p - base_s * new_p
+    wins = sum(candidate[key][0] * parallel > serial * candidate[key][1]
+               for key, (serial, parallel) in baseline.items())
+    return dict(base_efficiency=base_s / (workers * base_p),
+                candidate_efficiency=new_s / (workers * new_p),
+                efficiency_delta_pp=100 * delta / (workers * base_p * new_p),
+                serial_saving_pct=100 * (base_s - new_s) / base_s,
+                parallel_saving_pct=100 * (base_p - new_p) / base_p,
+                paired_efficiency_wins=wins,
+                improved=delta > 0 and new_p < base_p and new_s <= base_s and 2 * wins > len(baseline))
+
+
 def run_checks(plan, targets, receipts, *, observe, save, control, report=None, accepted=None,
                worker=None):
     """Run ready *read-only* checks once per call, even after progress reports.
