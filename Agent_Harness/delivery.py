@@ -53,6 +53,10 @@ def delivery(plan, targets, receipts, *, control="continue", accepted=None):
     Rechecking evidence invalidates dependent results but not unrelated targets.
     Never repeat a stale write or an uncertain, blocked or running attempt.
     """
+    return _plan(plan, targets, receipts, control, accepted)
+
+
+def _plan(plan, targets, receipts, control, accepted, *, allow_write=None):
     order = _validate(plan, targets)
     _require(control in ("continue", "pause", "stop"), "Invalid control")
     pinned = commitment(plan, targets)
@@ -103,7 +107,9 @@ def delivery(plan, targets, receipts, *, control="continue", accepted=None):
     chosen = []
     for task in sorted(ready, key=lambda item: item["kind"] == "write"):
         target = task["target"]
-        if target in busy or (task["kind"] == "write" and target in active):
+        if task["kind"] == "write" and allow_write is not None and not allow_write(task):
+            waiting[task["id"]] = ["write outside current session scope"]
+        elif target in busy or (task["kind"] == "write" and target in active):
             waiting[task["id"]] = ["target in use or unsettled"]
         else:
             chosen.append(task)
@@ -152,7 +158,9 @@ def run_checks(plan, targets, receipts, *, observe, save, control, report=None, 
         current = delivery(plan, targets, receipts, accepted=accepted)
         if task not in current["next"]:
             continue
-        state, evidence = observe(deepcopy(task))
+        reply = observe(deepcopy(task))
+        _require(isinstance(reply, (list, tuple)) and len(reply) == 2, "Invalid observation shape")
+        state, evidence = reply
         _require(commitment(plan, targets) == original, "Intake changed during observation")
         _require(task in delivery(plan, targets, receipts, accepted=accepted)["next"],
                  "Receipt changed during observation")
@@ -161,3 +169,121 @@ def run_checks(plan, targets, receipts, *, observe, save, control, report=None, 
         _require(save(key, deepcopy(row)) == row, "Receipt readback mismatch")
         receipts[key] = row
         attempted.add(key)
+
+
+def session_batch(plan, targets, receipts, *, accepted, capacity, control="continue",
+                  writes=(), attempted=()):
+    """Select the next independent assignments for a trusted native session host."""
+    _require(accepted is not None and type(capacity) is int and 0 <= capacity <= 4,
+             "Pin the intake and supply zero to four available session slots")
+    _require(commitment(plan, targets) == accepted, "Reconcile the original plan and targets")
+    _require(isinstance(receipts, dict), "Expected session receipts")
+    steps = plan["steps"]
+    _require(isinstance(writes, (list, tuple, set, frozenset)) and
+             all(_text(k) and k in steps and steps[k]["kind"] == "write" for k in writes),
+             "Authorize isolated write steps by exact ID")
+    _require(receipts.keys() <= steps.keys(), "Unexpected session receipt")
+    for row in receipts.values():
+        _inspect(row)
+    busy = {key for key, row in receipts.items() if row["state"] in ("RUNNING", "UNCERTAIN")}
+    owners = {steps[key]["owner"] for key in busy}
+    result = _plan(plan, targets, receipts, control, accepted, allow_write=lambda task:
+                   task["id"] in writes and task["owner"] not in owners and task["id"] not in attempted)
+    batch = []
+    for task in result["next"]:
+        if len(batch) + len(busy) >= capacity:
+            break
+        if task["owner"] in owners or task["id"] in attempted:
+            continue
+        batch.append(task)
+        owners.add(task["owner"])
+    return batch
+
+
+def run_sessions(plan, targets, *, accepted, capacity, read, save, control, dispatch,
+                 writes=(), max_calls=None):
+    """Run independent sessions through a trusted host, refilling slots as they finish.
+
+    The host owns authorization, isolated targets, worker lifecycle and evidence
+    verification. Only the lead compares and swaps the complete receipt store.
+    No shell or model is invoked by this adapter. A reservation survives a crash.
+    """
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+
+    _require(max_calls is None or type(max_calls) is int and max_calls >= 0,
+             "Expected a nonnegative session call limit")
+    rows = deepcopy(read())
+    attempted, active = set(), {}
+    stopped = None
+    _require(isinstance(writes, (list, tuple, set, frozenset)), "Supply approved write IDs")
+    grants = tuple(writes)
+
+    def check():
+        _require(commitment(plan, targets) == accepted and read() == rows,
+                 "Reconcile changed intake or session receipts before continuing")
+        _require(tuple(writes) == grants, "Reconcile changed write grants")
+
+    def persist(new):
+        nonlocal rows
+        check()
+        _require(save(deepcopy(rows), deepcopy(new)) is True and read() == new,
+                 "Session reservation conflict or readback mismatch")
+        rows = new
+
+    def signal():
+        nonlocal stopped
+        if stopped is None:
+            value = control()
+            _require(value in ("continue", "pause", "stop"), "Invalid session control")
+            if value != "continue":
+                stopped = value
+        return stopped or "continue"
+
+    def settle(future, task):
+        try:
+            reply = future.result()
+            _require(isinstance(reply, (list, tuple)) and len(reply) == 2, "Invalid response shape")
+            state, evidence = reply
+            _require(state in ("PASS", "FAIL", "BLOCKED", "UNCERTAIN", "UNVERIFIED")
+                     and _text(evidence), "Invalid session result")
+        except Exception:
+            # Do not copy private exception text or infer that a launch failed.
+            state, evidence = "UNCERTAIN", "Reconcile the reserved session and its effects"
+        row = dict(binding=task["binding"], state=state, evidence=evidence)
+        persist({**rows, task["id"]: row})
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        interruption = None
+        while True:
+            if interruption is not None and not active:
+                raise interruption
+            status = signal()
+            check()
+            batch = session_batch(plan, targets, rows, accepted=accepted, capacity=capacity,
+                                  control=status, writes=grants, attempted=attempted)
+            if (batch and (max_calls is None or len(attempted) < max_calls)
+                    and not any(job.done() for job in active)):
+                task = batch[0]
+                key = task["id"]
+                previous = rows
+                reserved = dict(binding=task["binding"], state="RUNNING",
+                                evidence="Reserved for " + task["owner"] + ". Verify start before retry.")
+                persist({**rows, key: reserved})
+                if signal() != "continue":
+                    persist(previous)
+                    continue
+                check()
+                active[pool.submit(dispatch, deepcopy(task))] = task
+                attempted.add(key)
+            elif active:
+                done, _ = wait(active, return_when=FIRST_COMPLETED)
+                for future in done:
+                    try:
+                        settle(future, active.pop(future))
+                    except (KeyboardInterrupt, SystemExit) as exc:
+                        # Keep the interrupted reservation. Collect unaffected siblings.
+                        stopped, interruption = "stop", exc
+            else:
+                result = delivery(plan, targets, rows, control=status, accepted=accepted)
+                result["calls_used"] = len(attempted)
+                return result

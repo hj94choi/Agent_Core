@@ -4,6 +4,12 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Coordinate parallel worker sessions
+
+- AOS 0.19.0 directs capable hosts to assign independent work to actual sessions. The delivery planner can select assignments with a pinned intake. The Python adapter reserves work before dispatch, refills slots and retains uncertain attempts for reconciliation.
+- Add a first-use example, component decisions, contributor and security guidance, and a focused test path. Keep existing ordinary chat instructions and required verification.
+- Retain the test process handle across simulated interruption and check its natural exit without changing Runtime recovery behavior.
+
 ### Align compact controls across views
 
 - Clarify [compact actions](Engineering_Standards/UI_STANDARD.md#compact-actions-across-desktop-and-web), equal sizing for related buttons and the distinction between a selected row and the target of an action. Add checks for duplicate footer content and keyboard focus after pointer selection.

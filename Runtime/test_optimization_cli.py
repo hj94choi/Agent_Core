@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from . import checkpoint as cp, command_guard as cg, test_optimization as fixtures
 
 
@@ -86,22 +87,25 @@ class PlanCLITests(unittest.TestCase):
                         raise KeyboardInterrupt()
                 with (state/(mode+'.log')).open('xb') as log:
                     args=dict(store=store,project_id='fixture',task_id=mode,attempt_id='attempt-'+mode,expected_generation=s['generation'],dispatch_id='dispatch-'+mode,now=now,log=log,progress=progress)
-                    out=cg.run_python(root,prepared,pin,obs,cp.digest(obs),**args)
+                    # Retain the real fixture handle across the simulated interruption.
+                    children=[]
+                    popen=cg.subprocess.Popen
+                    def launch(*argv,**kwargs):
+                        child=popen(*argv,**kwargs)
+                        self.addCleanup(child.wait,timeout=5)
+                        children.append(child)
+                        return child
+                    with patch.object(cg.subprocess,'Popen',launch):
+                        out=cg.run_python(root,prepared,pin,obs,cp.digest(obs),**args)
+                    child,=children
+                    self.assertEqual(child.pid,out['pid'])
                     if mode=='failure':
                         self.assertEqual((out['status'],out['exit_code'],out['stage']),('FAIL',7,'CHILD_EXITED'))
                     elif mode=='terminal-interrupt':
                         self.assertEqual((out['status'],out['exit_code'],out['child_state']),('UNVERIFIED',7,'EXITED'))
                     else:
                         self.assertEqual((out['status'],out['exit_code'],out['child_state']),('UNVERIFIED',None,'UNKNOWN'))
-                        # Owned fixture naturally exits; observe it without force.
-                        import time
-                        deadline=time.monotonic()+5
-                        while True:
-                            try: pid,code=os.waitpid(out['pid'],os.WNOHANG)
-                            except ChildProcessError: break
-                            if pid: break
-                            self.assertLess(time.monotonic(),deadline)
-                            time.sleep(.05)
+                        self.assertEqual(child.wait(timeout=5),7)
                     current=store.load();self.assertEqual(cp.get_task(current,'fixture',mode)['attempt']['state'],'UNKNOWN')
                     args['expected_generation']=current['generation'];args['dispatch_id']='replay-'+mode
                     self.assertEqual(cg.run_python(root,prepared,pin,obs,cp.digest(obs),**args)['status'],'BLOCKED')

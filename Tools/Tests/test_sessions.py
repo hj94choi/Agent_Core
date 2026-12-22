@@ -1,0 +1,259 @@
+"""Exercise host session handoff with real overlap, conflicts and recovery."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import unittest
+
+from Agent_Harness.delivery import commitment, run_checks, run_sessions, session_batch
+
+
+class SessionTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = dict(goal="Check two views", owner="lead", steps={})
+        self.targets = {}
+        self.rows = {}
+        self.calls = []
+        self.add("a")
+        self.add("b")
+
+    def add(self, key, *, target=None, owner=None, after=(), kind="read"):
+        target = target or key
+        self.targets[target] = "a" * 40
+        self.plan["steps"][key] = dict(target=target, owner=owner or key, kind=kind,
+                                        after=list(after), accept="verified", action="check", retry="diagnose")
+
+    def save(self, old, new):
+        if self.rows != old:
+            return False
+        self.rows = deepcopy(new)
+        return True
+
+    def observe(self, task):
+        self.calls.append(task["id"])
+        return "PASS", "checked " + task["id"]
+
+    def drive(self, **changes):
+        options = dict(accepted=commitment(self.plan, self.targets), capacity=2, read=lambda: self.rows,
+                       save=self.save, control=lambda: "continue", dispatch=self.observe)
+        return run_sessions(self.plan, self.targets, **{**options, **changes})
+
+    def batch(self, **changes):
+        options = dict(accepted=commitment(self.plan, self.targets), capacity=2)
+        tasks = session_batch(self.plan, self.targets, self.rows, **{**options, **changes})
+        return [t["id"] for t in tasks]
+
+    def test_overlap_then_refill_before_slow_sibling_exits(self):
+        self.add("c", after=["a"])
+        pair = threading.Barrier(2)
+        ready = threading.Event()
+
+        def dispatch(task):
+            key = task["id"]
+            self.assertEqual(self.rows[key]["state"], "RUNNING")
+            if key in ("a", "b"):
+                pair.wait(timeout=10)
+            if key == "b":
+                self.assertTrue(ready.wait(10))
+            if key == "c":
+                self.assertEqual(self.rows["a"]["state"], "PASS")
+                self.assertEqual(self.rows["b"]["state"], "RUNNING")
+                ready.set()
+            return self.observe(task)
+
+        result = self.drive(dispatch=dispatch)
+        self.assertTrue(result["deliverable"])
+        self.assertCountEqual(self.calls, ["a", "b", "c"])
+        self.assertEqual(self.drive()["calls_used"], 0)
+
+    def test_shared_owner_or_target_and_explicit_write_scope(self):
+        self.add("c", owner="a")
+        self.add("d", target="a", kind="write")
+        self.add("e", kind="write")
+        self.assertEqual(self.batch(capacity=4), ["a", "b"])
+        self.assertEqual(self.batch(capacity=4, writes=["d", "e"]), ["a", "b", "e"])
+        self.assertEqual(self.drive()["calls_used"], 3)
+        self.assertNotIn("d", self.calls)
+        self.assertEqual(self.batch(writes=["d", "e"]), ["d", "e"])
+        self.assertTrue(self.drive(writes=["d", "e"])["deliverable"])
+
+    def test_equal_target_reads_can_overlap_but_never_with_writer(self):
+        self.add("b", target="a")
+        self.add("write", target="a", kind="write")
+        self.assertEqual(self.batch(writes=["write"]), ["a", "b"])
+        self.assertEqual(self.drive(max_calls=1)["calls_used"], 1)
+        self.assertEqual(self.batch(writes=["write"]), ["b"])
+        self.assertTrue(self.drive(writes=["write"])["deliverable"])
+
+    def test_unapproved_writer_does_not_reserve_available_resource(self):
+        self.add("a", kind="write")
+        self.add("b", target="a", kind="write")
+        self.assertEqual(self.batch(writes=["b"]), ["b"])
+        self.assertFalse(self.drive(writes=["b"])["deliverable"])
+        self.assertEqual(self.calls, ["b"])
+        self.assertEqual(self.batch(writes=["a", "b"]), ["a"])
+
+    def test_stop_after_reservation_releases_only_unlaunched_task(self):
+        for stop in ("stop", "pause"):
+            result = self.drive(control=lambda: stop if self.rows else "continue")
+            self.assertEqual(result["status"], stop.upper())
+            self.assertEqual((self.rows, self.calls), ({}, []))
+
+    def test_pause_during_work_collects_result_without_new_start(self):
+        result = self.drive(capacity=1, control=lambda: "pause" if self.calls else "continue")
+        self.assertEqual(result["status"], "PAUSE")
+        self.assertEqual(self.rows["a"]["state"], "PASS")
+        self.assertEqual(self.calls, ["a"])
+        self.assertTrue(self.drive()["deliverable"])
+        self.assertEqual(self.calls, ["a", "b"])
+
+    def test_failed_or_missing_handle_never_replays_an_effect(self):
+        self.add("a", kind="write")
+        self.add("c", owner="a")
+        self.add("d", target="a", kind="write")
+
+        def dispatch(task):
+            if task["id"] == "a":
+                raise RuntimeError("private failure")
+            return self.observe(task)
+
+        self.assertEqual(self.drive(writes=["a"], dispatch=dispatch, max_calls=1)["calls_used"], 1)
+        result = self.drive(writes=["a", "d"], dispatch=dispatch)
+        self.assertEqual(self.rows["a"]["state"], "UNCERTAIN")
+        self.assertNotIn("private failure", str(result))
+        self.assertEqual(self.batch(writes=["a", "d"]), [])
+        self.assertFalse(result["deliverable"])
+        self.assertNotIn("d", self.calls)
+        self.assertEqual(self.drive(writes=["a", "d"])["calls_used"], 0)
+
+    def test_interruption_after_launch_keeps_reservation(self):
+        def interrupted(task):
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.drive(capacity=1, dispatch=interrupted)
+        self.assertEqual(self.batch(capacity=1), [])
+        self.assertEqual(self.batch(), ["b"])
+        self.assertEqual(self.drive()["status"], "OBSERVE")
+        self.assertEqual(self.calls, ["b"])
+
+    def test_interruption_drains_sibling_and_prevents_refill(self):
+        barrier = threading.Barrier(2)
+        self.add("c", after=["a"])
+
+        def dispatch(task):
+            barrier.wait(timeout=10)
+            if task["id"] == "a":
+                raise KeyboardInterrupt
+            return self.observe(task)
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.drive(dispatch=dispatch)
+        self.assertEqual(self.rows["a"]["state"], "RUNNING")
+        self.assertEqual(self.rows["b"]["state"], "PASS")
+        self.assertEqual(self.calls, ["b"])
+
+    def test_response_mapping_cannot_supply_a_false_pass(self):
+        result = self.drive(dispatch=lambda task: {"PASS": False, "evidence": ""})
+        self.assertFalse(result["deliverable"])
+        self.assertEqual({r["state"] for r in self.rows.values()}, {"UNCERTAIN"})
+        with self.assertRaises(ValueError):
+            run_checks(self.plan, self.targets, {}, control=lambda: "continue",
+                       observe=lambda task: {"PASS": False, "evidence": ""}, save=lambda k, r: r)
+
+    def test_worker_cannot_expand_write_grants(self):
+        self.add("b", kind="write")
+        grants = []
+
+        def dispatch(task):
+            grants.append("b")
+            return self.observe(task)
+
+        with self.assertRaises(ValueError):
+            self.drive(capacity=1, dispatch=dispatch, writes=grants)
+        self.assertEqual(self.calls, ["a"])
+
+    def test_recheck_write_grant_after_reservation(self):
+        self.add("a", kind="write")
+        self.add("b", kind="write")
+        grants = ["a"]
+
+        def control():
+            if self.rows:
+                grants.clear()
+            return "continue"
+
+        with self.assertRaises(ValueError):
+            self.drive(control=control, writes=grants)
+        self.assertEqual(self.calls, [])
+
+    def test_blocked_prerequisite_and_other_work(self):
+        self.add("c", after=["a"])
+        result = self.drive(dispatch=lambda t: ("BLOCKED", "need access") if t["id"] == "a"
+                            else self.observe(t))
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(self.calls, ["b"])
+        self.assertEqual(result["waiting"]["c"], ["a"])
+
+    def test_changed_target_during_session(self):
+        def change(task):
+            self.targets["b"] = "f" * 40
+            return self.observe(task)
+
+        with self.assertRaises(ValueError):
+            self.drive(dispatch=change, capacity=1)
+        self.assertEqual(self.rows["a"]["state"], "RUNNING")
+        self.assertEqual(self.batch(), ["b"])
+
+    def test_reject_lost_compare_and_swap_or_readback(self):
+        for ack in (True, False):
+            with self.assertRaises(ValueError):
+                self.drive(save=lambda old, new: ack)
+        self.assertEqual(self.calls, [])
+
+    def test_malformed_report_is_uncertain_and_does_not_starve_sibling(self):
+        result = self.drive(dispatch=lambda t: ("PASS", "") if t["id"] == "a"
+                            else self.observe(t))
+        self.assertEqual(result["blocked"]["a"]["reason"], "RECONCILE")
+        self.assertEqual(self.calls, ["b"])
+        self.assertEqual(self.drive()["calls_used"], 0)
+
+    def test_failure_retried_once_only_on_another_invocation(self):
+        result = self.drive(dispatch=lambda t: ("FAIL", "diagnose"))
+        self.assertEqual(result["calls_used"], 2)
+        self.assertEqual([t["action"] for t in result["next"]], ["diagnose", "diagnose"])
+        self.assertTrue(self.drive()["deliverable"])
+
+    def test_limits_and_intake(self):
+        for change in (dict(capacity=-1), dict(capacity=True), dict(capacity=5), dict(accepted=None),
+                       dict(accepted="f" * 64), dict(writes="a"), dict(writes=["a"]),
+                       dict(max_calls=True), dict(max_calls=-1)):
+            with self.assertRaises(ValueError):
+                self.drive(**change)
+        self.assertEqual(self.drive(capacity=0)["calls_used"], 0)
+        self.assertEqual(self.drive(max_calls=0)["calls_used"], 0)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.drive(max_calls=1)["calls_used"], 1)
+        self.assertEqual(self.calls, ["a"])
+
+    def test_planning_cli_requires_pin_and_does_not_execute(self):
+        self.add("b", kind="write")
+        request = dict(plan=self.plan, targets=self.targets, receipts={}, control="continue")
+        pin = commitment(self.plan, self.targets)
+
+        def call(*args):
+            p = subprocess.run([sys.executable, "-B", "Tools/core.py", "delivery", *args],
+                               cwd=Path(__file__).resolve().parents[2], input=json.dumps(request),
+                               capture_output=True, text=True, timeout=30)
+            return p.returncode, json.loads(p.stdout)
+
+        self.assertEqual(call("--sessions", "2")[0], 2)
+        self.assertEqual(call("--write-id", "b")[0], 2)
+        self.assertNotIn("sessions", call("--accepted", pin)[1])
+        code, out = call("--accepted", pin, "--sessions", "2", "--write-id", "b")
+        self.assertEqual(code, 1)
+        self.assertEqual([t["id"] for t in out["sessions"]], ["a", "b"])
+        self.assertFalse(out["deliverable"])
+        self.assertEqual(out["running"], {})

@@ -10,7 +10,7 @@
 
 ## Start in an AI host
 
-Point the host to the current rules or a verified copy and the actual project entry point. Provide the goal, exclusions and observable result. Check what the host really loaded. Start with one executor and native checks. No coordinator, new state file or additional model call is required.
+Point the host to the current rules or a verified copy and the actual project entry point. Provide the goal, exclusions and observable result. Check what the host really loaded. Keep simple tasks local. Use [parallel sessions](#parallel-sessions) when useful independent work and authorized workers are available.
 
 For substantial work, update the existing authorized task record with scope, revision, effects, open checks and recovery point. Verify persistence. Resume only the same task after reconciling current source and effects. Keep optional tools optional. A missing mandatory check blocks its dependent action.
 
@@ -248,6 +248,54 @@ Pass one JSON object on stdin to `python -B Tools/core.py delivery` (UTF-8, up t
 - The Python adapter `run_checks` calls a trusted read-only observer returning a state and reference, then requires the exact saved receipt back. It checks control again after each report. One invocation attempts each ready read at most once. The caller owns retries, locking and any writes. Never execute strings from the request.
 
 For independent team review, `drive` and `drive_saved` accept an optional `review_workers` of 1 to 4 (default 1). Only enable concurrency with authorized thread-safe, read-only proposal and challenge callbacks. Each group consumes a callback from the budget. Implementation and verification stay serial. Use `orchestrate(request, explain=True)` to inspect disagreements alongside decisions and submitted evidence. See [delivery tests](Tools/Tests/test_delivery.py) and [parallel review tests](Tools/Tests/test_parallel_review.py).
+
+## Parallel sessions
+
+One lead owns the request. On a host such as Codex with native worker tools, use those tools directly for independent tasks. Reuse eligible sessions before opening new ones. Check available slots, budget, data boundaries and active work. If the host cannot delegate, continue the eligible work in one session.
+
+For example, give one worker a test fix in an isolated copy and another a documentation change. The lead checks the affected cases on the original revision. Collect the first result as soon as it arrives, verify it and assign any newly eligible work. Integrate both results into one candidate before final checks and publication. Workers return source identity, changes, observed results and gaps. Keep one owner for a shared checkout change, account action or send.
+
+### Plan with a native host
+
+With the [delivery input](#reconcile-delivery) above, a host can select tasks for two total worker slots using its previously saved intake commitment.
+
+```sh
+python -B Tools/core.py delivery --accepted DIGEST --sessions 2
+```
+
+- `sessions` lists assignments for this decision. The original `next` field reflects planning before worker grants. If two writes compete, only an authorized write can take a session slot. Put required ordering in `after`. Use a single scheduling path. The CLI only plans. A host must reserve each step before dispatch, record the actual session identifier and verify the returned evidence. Never execute plan text as commands.
+- Supply 0 to 4 total slots, including existing running and uncertain attempts. Use distinct owners for independent sessions. Use the same target ID for all aliases of a shared resource. Multiple reads can share a stable target. Writes require exclusive access. Add `--write-id STEP_ID` for each separately authorized isolated write to consider. This flag grants no permission.
+- Check pause, stop, permissions and the pinned revision at dispatch. Reconcile existing work before retrying. Record new observations and plan again as results arrive. Stop scheduling on pause or stop and use the host's controls for live workers. Never count a reservation as a confirmed start.
+
+### Run with a trusted Python host
+
+The [delivery adapter](Agent_Harness/delivery.py) can drive thread-safe host callbacks. Use a trusted store dedicated to the pinned task. Keep the original commitment separately. This example assumes a host that supplies those callbacks.
+
+```python
+from Agent_Harness.delivery import run_sessions
+
+result = run_sessions(
+    plan, targets, accepted=original_commitment, capacity=2,
+    read=read_receipts, save=compare_and_swap, control=current_control,
+    dispatch=run_and_verify, max_calls=remaining_calls,
+)
+```
+
+The lead reads the complete receipt map with `read()`. Only at initial intake is it empty. `save(old, new)` must atomically compare the complete current map with `old`, replace it with `new` on a match and return True on success. The adapter checks readback and reserves each step as RUNNING before submitting it. `control()` returns `continue`, `pause` or `stop`. The adapter drains submitted callbacks. The host owns live cancellation, authorization, actual process limits and recovery from a lost store.
+
+`dispatch(task)` starts or resumes the authorized worker, checks the original result, then returns a state and nonempty evidence reference. Acceptable states are PASS, BLOCKED, FAIL, UNCERTAIN and UNVERIFIED. Resolve lost or ambiguous attempts before dispatching again. Errors or malformed returns leave an uncertain receipt. A stale or conflicting store stops scheduling. Inspect the original worker records before resolving any outstanding reservations.
+
+The default covers read steps. Pass `writes` as a list of explicitly authorized isolated step IDs only when the host enforces separate targets. Workers never update the lead's receipt map. Each step gets at most one attempt per invocation. Subtract `calls_used` from the host's remaining allowance across invocations and account for interrupted starts. The host must enforce real usage limits independently. This adapter does not install a service, start a model by itself or change the existing team review adapter.
+
+## Fast checks
+
+For a quick local check of assignment, delivery, parallel review and session recovery, run from the repository root.
+
+```sh
+python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions
+```
+
+This focused run omits the Specification suite, remaining tool tests, tracked input checks and Runtime. Run [full verification](#verify-agent-core-changes) for code changes and [Runtime checks](Runtime/README.md#verify-the-runtime) separately when affected. On Python 3.12 or newer, profile slow tool tests with `python -B -m unittest discover -s Tools/Tests --durations 10`. Investigate if the focused set exceeds one minute or a full tool run exceeds four minutes twice on a comparable host. Compare test names, skips, failures and host load before attributing a slowdown.
 
 ## Verify Agent Core changes
 

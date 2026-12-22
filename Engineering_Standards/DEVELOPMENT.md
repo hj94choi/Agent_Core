@@ -33,6 +33,12 @@ Keep one delivery lead accountable for the request through acceptance. Choose th
 4. **Return failures to the right team.** A failed check goes to implementation for diagnosis. A passing test that misses the user's goal goes to validation to reproduce the missed path. Recheck affected conditions on the corrected candidate. Reconcile uncertain effects before retrying. Continue unrelated eligible work. If none remains, identify each unmet condition, dependency and first safe action on resumption.
 5. **Close against the original request.** Validation judges each condition, audit confirms permitted scope and the lead checks actual delivery. A `REVIEWED` result alone cannot close the request. Keep missing, failed, blocked and unrun requirements open. For example, a faster refresh that loses keyboard focus still needs repair even when every row appears.
 
+### Assign independent work
+
+At intake and whenever a result arrives, look for work that can proceed without the same mutable files, user session, scarce device or external effect. If overlapping it is useful, use [parallel sessions](../QUICKSTART.md#parallel-sessions) within available authority. On a host with native worker tools, such as Codex, launch or reuse actual workers and keep the lead available for integration. A team chart alone assigns no work.
+
+Give each worker a narrow input, allowed paths, base revision, limits, expected output and check. Only the lead allocates more workers unless that responsibility is explicitly delegated. Share the minimum authorized material. Account for live workers across resumes. Keep shared edits, account actions and publication with a single owner. If a worker cannot start, confirm its state before taking over. On a stop or pause, stop assigning, signal active workers through supported controls and preserve unresolved effects.
+
 For comparable work, record how often a report with eligible work remaining led to an observed next start. Include the denominator. No opportunities means unmeasured. Compare completion, elapsed time, idle time with work available, resource use, errors, rework and user interventions. Count a necessary restart message once even when it also corrects a mistake. Separate new requests and mandatory approvals. Label incomplete counts as lower bounds and simulations separately from actual use.
 
 ## Editing
