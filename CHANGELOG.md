@@ -6,6 +6,8 @@ Entries record integrated source changes and their evidence, not formal releases
 
 ### Reduce repeated command startup work
 
+- Hosts can balance up to four independent rounds in a single read window before pinning owners. Required dependencies and intermediate reviews keep their original barriers.
+
 - AOS 0.23.0 separates variation, worker imbalance and repeated setup. The delivery and orchestration commands share validation functions and avoid importing the source verifier and test runner for each request. Validation, result formats and isolated command execution are preserved.
 
 ### Start independent checks during worker dispatch

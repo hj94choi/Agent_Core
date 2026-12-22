@@ -328,6 +328,12 @@ Supply measured times for the same IDs at each prefix of the available worker li
 
 Check each proposed queue against scope and budget. Pin distinct round IDs and owners before launch. Start the local queue without delaying dispatch. If the host cannot coordinate concurrently, keep the lead free. Each authorized worker uses `run_checks` with a trusted `save(step_id, row)` callback that returns the persisted row. Reconcile every worker and verify the full round before releasing the next. Queue order follows plan insertion order. Use explicit dependencies for mandatory order. No schedule launches a worker or changes a grant.
 
+### Independent rounds without a shared barrier
+
+When checks across rounds are independent and no intermediate sign-off is required, the host may plan one bounded window before intake. For example, call `read_window({"scan": 8, "links": 5}, workers=["lead", "peer"], rounds=2)` from `Agent_Harness.delivery`. The lead takes the longer queue first and the peer takes it in the second round. The function plans one to four rounds and never dispatches work.
+
+Authorize all reads in advance. Pin each round with a distinct ID, owners and targets. Reserve each worker once, check stop and source validity between reads and verify each receipt before continuing locally. Keep uncertain work on hold. Reconcile all results before any dependent action. Retain the ordinary round barrier for dependencies, changing inputs, writes, required independent reviews or hosts that cannot honor these controls.
+
 ## Fast checks
 
 For repeated invocations, `delivery` and `orchestrate` load the shared input checks without initializing the source verifier. Run `python -B -m unittest Tools.Tests.test_command_startup` from a committed checkout to check command isolation, duplicate fields and the full local context paths. For a separate import diagnostic use `python -B -X importtime Tools/core.py delivery` with a known request on standard input. Keep diagnostics out of timed trials.
@@ -335,7 +341,7 @@ For repeated invocations, `delivery` and `orchestrate` load the shared input che
 For a quick local check of assignment, delivery, parallel review, session ordering and recovery, run from the repository root.
 
 ```sh
-python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start
+python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start Tools.Tests.test_command_startup Tools.Tests.test_read_windows
 ```
 
 This focused run omits the Specification suite, remaining tool tests, tracked input checks and Runtime. Run [full verification](#verify-agent-core-changes) for code changes and [Runtime checks](Runtime/README.md#verify-the-runtime) separately when affected. On Python 3.12 or newer, profile slow tool tests with `python -B -m unittest discover -s Tools/Tests --durations 10`. Investigate if the focused set exceeds one minute or a full tool run exceeds four minutes twice on a comparable host. Compare test names, skips, failures and host load before attributing a slowdown.
