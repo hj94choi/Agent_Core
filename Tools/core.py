@@ -9,16 +9,11 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
+from Agent_Harness.contracts import _unique_fields
 from Agent_Harness.git_source import SourceError, check_change_scope, resolve_commit
-from Agent_Harness.verification import (audit_files, baseline_outcomes, baseline_receipt, checked_outcomes,
-                                        check_context, check_checkout_paths,
-                                        compare_outcomes, read_role_review, _unique_fields,
-                                        verify_core, verify_project_unittest)
 
 
 def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=(), durations=()):
-    from Agent_Harness.orchestration import orchestrate
     try:
         data = sys.stdin.buffer.read(1_048_577)
         if len(data) > 1_048_576:
@@ -43,6 +38,7 @@ def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()
             if result["status"] == "COMPLETE" and not result["deliverable"]:
                 result["status"] = "UNBOUND"
         else:
+            from Agent_Harness.orchestration import orchestrate
             result = orchestrate(request)
     except (SourceError, ValueError, RecursionError, OverflowError, OSError) as error:
         print(json.dumps(dict(status="INVALID", reason=str(error))))
@@ -154,6 +150,16 @@ def main(argv=None, *, root=ROOT):
         parser.error("--observations needs project verification or a scoped project test run")
     if args.mode in ("protect", "recover"):
         parser.error("Put protect or recover before the options")
+    if args.mode == "orchestrate":
+        if argv != ["orchestrate"]:
+            parser.error("orchestrate reads a JSON request from stdin and takes no options")
+        return coordinate()
+
+    from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
+    from Agent_Harness.verification import (audit_files, baseline_outcomes, baseline_receipt, checked_outcomes,
+                                            check_context, check_checkout_paths, compare_outcomes,
+                                            read_role_review, verify_core, verify_project_unittest)
+
     previous = None
     if args.mode == "verify" and args.repo:
         try:
@@ -182,10 +188,6 @@ def main(argv=None, *, root=ROOT):
         except (OSError, SourceError) as error:
             print(f"Agent Core: {error}", file=sys.stderr)
             return 2
-    if args.mode == "orchestrate":
-        if argv != ["orchestrate"]:
-            parser.error("orchestrate reads a JSON request from stdin and takes no options")
-        return coordinate()
     if args.role_review or args.role_review_sha256:
         if len(args.role_review) != 1 or len(args.role_review_sha256) != 1 or not args.require_test:
             parser.error("Supply one --role-review and --role-review-sha256 with explicit --require-test IDs")

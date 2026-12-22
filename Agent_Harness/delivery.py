@@ -6,7 +6,7 @@ from work receipts. No input is executable. A report never changes task state.
 from copy import deepcopy
 from graphlib import TopologicalSorter, CycleError
 
-from .orchestration import _digest, _fields, _require, _text, _source
+from .contracts import _digest, _fields, _require, _text, _source
 
 
 def _validate(plan, targets):
@@ -158,6 +158,27 @@ def read_queues(duration_ms, *, workers, start_gap_ms=0, start_offsets_ms=None):
         queues.setdefault(owner, []).append(key)
         available[owner] += duration_ms[key]
     return queues
+
+
+def read_window(duration_ms, *, workers, rounds):
+    """Plan up to four independent rounds before pinning owners or launching work.
+
+    Keep each queue intact. Assign larger queues to less loaded active workers
+    in later rounds, breaking ties in the caller's worker order. The host must
+    authorize each round and bind its results separately.
+    """
+    _require(type(rounds) is int and 1 <= rounds <= 4, "Supply one to four independent rounds")
+    first = read_queues(duration_ms, workers=workers)
+    costs = {owner: sum(duration_ms[key] for key in queue) for owner, queue in first.items()}
+    totals = costs.copy()
+    largest = sorted(first, key=costs.get, reverse=True)
+    window = [first]
+    for _ in range(1, rounds):
+        assignment = dict(zip(sorted(totals, key=totals.get), largest, strict=True))
+        window.append({owner: first[assignment[owner]].copy() for owner in first})
+        for owner, source in assignment.items():
+            totals[owner] += costs[source]
+    return window
 
 
 def choose_read_schedule(costs_by_count, *, workers, start_offsets_ms, rounds=1,
