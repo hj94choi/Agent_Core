@@ -17,7 +17,7 @@ from Agent_Harness.verification import (audit_files, baseline_outcomes, baseline
                                         verify_core, verify_project_unittest)
 
 
-def coordinate(mode="orchestrate", *, accepted=None):
+def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()):
     from Agent_Harness.orchestration import orchestrate
     try:
         data = sys.stdin.buffer.read(1_048_577)
@@ -25,10 +25,15 @@ def coordinate(mode="orchestrate", *, accepted=None):
             raise ValueError("Goal request exceeds 1 MiB")
         request = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
         if mode == "delivery":
-            from Agent_Harness.delivery import delivery
+            from Agent_Harness.delivery import delivery, session_batch
             if not isinstance(request, dict) or set(request) != {"plan", "targets", "receipts", "control"}:
                 raise ValueError("Expected plan, targets, receipts and control")
             result = delivery(**request, accepted=accepted)
+            if sessions is not None:
+                result["sessions"] = session_batch(**request, accepted=accepted,
+                                                   capacity=sessions, writes=write_ids)
+            elif write_ids:
+                raise ValueError("Supply --sessions with --write-id")
             if result["status"] == "COMPLETE" and not result["deliverable"]:
                 result["status"] = "UNBOUND"
         else:
@@ -90,7 +95,12 @@ def main(argv=None, *, root=ROOT):
     if argv and argv[0] == "delivery":
         parser = argparse.ArgumentParser(prog="core.py delivery", allow_abbrev=False)
         parser.add_argument("--accepted", help="Commitment saved at intake, independent of receipts")
-        return coordinate("delivery", accepted=parser.parse_args(argv[1:]).accepted)
+        parser.add_argument("--sessions", type=int, help="Plan assignments for 0 to 4 total host slots")
+        parser.add_argument("--write-id", action="append", default=[],
+                            help="Include this independently authorized isolated step in the plan")
+        options = parser.parse_args(argv[1:])
+        return coordinate("delivery", accepted=options.accepted,
+                          sessions=options.sessions, write_ids=options.write_id)
     if argv and argv[0] in ("protect", "recover"):
         return local_copy(argv)
     if argv and argv[0] in ("feedback-hook", "feedback-hooks"):

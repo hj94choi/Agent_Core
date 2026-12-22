@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.18.0
+**Version:** 0.19.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -105,7 +105,9 @@ Keep one accountable owner from intake to delivery. Convert each requested outco
 
 At each result or progress report, reconcile every outstanding condition with the accepted scope. Observe work already in flight. Start the next eligible action while the session is active. Give independent work a separate owner when parallel execution is authorized and useful. Serialize writes to the same target. A failed check goes back for diagnosis and affected retests. Continue unaffected work. On explicit pause or stop, halt new work and preserve recovery. Report a dependency only for the actions it actually blocks. Neither an intermediate review nor a progress message establishes delivery.
 
-For substantial changes, translate the goal into observable checks. Identify behavior to keep and behavior that must stay absent. Consider current function, foreseeable needs, performance and design. Start with one executor and the relevant perspectives. Bring in authorized help for a concrete gap, sharing constraints and challenging proposals. Keep small tasks lightweight.
+For substantial changes, translate the goal into observable checks. Identify behavior to keep and behavior that must stay absent. Consider current function, foreseeable needs, performance and design. Keep small or dependent tasks with one executor.
+
+When independent work can usefully overlap, use available authorized worker sessions by default. Assign distinct scopes, inputs, acceptance checks and exclusive write targets. Start the workers, confirm actual starts and continue other work. Respect session capacity, cost and data boundaries. If sessions are unavailable, proceed locally. Before assigning more work, reconcile active sessions and uncertain effects. Collect results as slots open and verify them against the original targets. A role name or planned assignment alone proves no execution.
 
 One integrator resolves disagreements against scope and evidence. Defer speculative features with a trigger. Apply useful improvements to the deliverable and test that exact candidate. Optimize the actual output against representative workloads, including repeat use. Compare time, resource use and quality at the affected stage. For clone, update and build, avoid redundant transfer and work only when source, inputs, artifacts and required checks remain valid. For UI changes exercise actual user paths including focus transitions. Diagnose missed targets with the relevant role, bound revisions and repeat affected checks. Preserve unmet requirements and existing approvals.
 
