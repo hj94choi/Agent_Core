@@ -330,6 +330,8 @@ Check each proposed queue against scope and budget. Pin distinct round IDs and o
 
 ## Fast checks
 
+For repeated invocations, `delivery` and `orchestrate` load the shared input checks without initializing the source verifier. Run `python -B -m unittest Tools.Tests.test_command_startup` from a committed checkout to check command isolation, duplicate fields and the full local context paths. For a separate import diagnostic use `python -B -X importtime Tools/core.py delivery` with a known request on standard input. Keep diagnostics out of timed trials.
+
 For a quick local check of assignment, delivery, parallel review, session ordering and recovery, run from the repository root.
 
 ```sh

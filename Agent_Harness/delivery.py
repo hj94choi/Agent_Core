@@ -6,7 +6,7 @@ from work receipts. No input is executable. A report never changes task state.
 from copy import deepcopy
 from graphlib import TopologicalSorter, CycleError
 
-from .orchestration import _digest, _fields, _require, _text, _source
+from .contracts import _digest, _fields, _require, _text, _source
 
 
 def _validate(plan, targets):

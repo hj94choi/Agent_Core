@@ -2,13 +2,12 @@
 import hashlib
 import json
 import math
-import re
 from collections import Counter
 from copy import deepcopy
 from operator import gt, lt
-from statistics import median
 
-from .verification import ROLE_NAMES, _names, checked_outcomes
+from .contracts import (ROLE_NAMES, _bytes, _digest, _fields, _names, _require,
+                        _source, _text, checked_outcomes)
 
 
 PROMPTS = {
@@ -20,36 +19,13 @@ PROMPTS = {
 PEER = dict(zip(ROLE_NAMES, ROLE_NAMES[1:] + ROLE_NAMES[:1]))
 
 
-def _require(ok, reason):
-    if not ok:
-        raise ValueError(reason)
-
-
-def _fields(obj, names):
-    _require(isinstance(obj, dict) and obj.keys() == set(names), "Unexpected or missing fields")
-
-
-def _text(value):
-    return isinstance(value, str) and value.strip() == value and bool(value)
-
-
-def _source(value):
-    return _text(value) and re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", value) is not None
-
-
-def _bytes(value):
-    return json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":")).encode("ascii")
-
-
-def _digest(value):
-    return hashlib.sha256(_bytes(value)).hexdigest()
-
-
 def _number(value):
     return type(value) in (int, float) and 0 <= value <= 1e300 and math.isfinite(value)
 
 
 def _samples(values):
+    from statistics import median
+
     _require(isinstance(values, list) and len(values) >= 3 and all(map(_number, values)),
              "Need at least three finite nonnegative samples")
     return median(values)

@@ -2,7 +2,6 @@
 
 import os
 import re
-import subprocess
 
 
 class SourceError(RuntimeError):
@@ -14,6 +13,8 @@ def is_git_id(value):
 
 
 def git_bytes(root, *args, stdin=None):
+    import subprocess
+
     try:
         result = subprocess.run(
             ["git", "--no-replace-objects", "-C", str(root), *args],
