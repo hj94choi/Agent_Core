@@ -291,12 +291,28 @@ The lead reads the complete receipt map with `read()`. Only at initial intake is
 
 The default covers read steps. Pass `writes` as a list of explicitly authorized isolated step IDs only when the host enforces separate targets. Workers never update the lead's receipt map. Each step gets at most one attempt per invocation. Subtract `calls_used` from the host's remaining allowance across invocations and account for interrupted starts. The host must enforce real usage limits independently. This adapter does not install a service, start a model by itself or change the existing team review adapter.
 
+### Repeated independent reads
+
+If dispatch takes a material share of elapsed time, send each available worker a bounded queue. Before pinning a new plan, use comparable measurements in milliseconds. Allow for the observed delay between successive starts.
+
+```python
+from Agent_Harness.delivery import read_queues
+
+queues = read_queues({"inspect": 900, "reload": 750, "links": 250},
+                     workers=["primary", "second"], start_gap_ms=100)
+# primary checks inspect, second checks reload then links
+```
+
+Review the proposed owners and preserve each queue's order in the plan. Omit unused workers. Pin the independent read plan with `commitment`. Never rebalance an accepted plan in place. Keep dependencies, writes and required ordering on the standard path.
+
+Reserve each queue once in the host. Give each worker a separate receipt snapshot and exclusive storage for its own results. Call `run_checks` with `worker` set to the pinned owner, `accepted` set to the pin and the usual trusted callbacks. It checks control between reads and runs only that owner's fresh, unstarted steps. A running or uncertain item holds its owner's queue. The host must stop new starts on pause or changed input, reconcile interrupted reservations and verify individual results before merging by step ID. Check the complete plan with `delivery`. A worker's partial view cannot certify other workers.
+
 ## Fast checks
 
 For a quick local check of assignment, delivery, parallel review, session ordering and recovery, run from the repository root.
 
 ```sh
-python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order
+python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues
 ```
 
 This focused run omits the Specification suite, remaining tool tests, tracked input checks and Runtime. Run [full verification](#verify-agent-core-changes) for code changes and [Runtime checks](Runtime/README.md#verify-the-runtime) separately when affected. On Python 3.12 or newer, profile slow tool tests with `python -B -m unittest discover -s Tools/Tests --durations 10`. Investigate if the focused set exceeds one minute or a full tool run exceeds four minutes twice on a comparable host. Compare test names, skips, failures and host load before attributing a slowdown.

@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Balance repeated checks across sessions
+
+- AOS 0.21.0 carries existing approvals through progress within the same scope. Hosts can balance independent reads before intake and send each worker one bounded queue. The optional worker filter checks the pinned owner and preserves per-item controls and evidence. Existing callers keep their behavior.
+
 ### Start longer independent checks early
 
 - AOS 0.20.0 accounts for assignment and startup time in parallel work. Hosts can supply measured durations to the session planner, Python adapter and CLI. Ordering is stable for ties and unchanged without estimates. Grants, pins and receipt formats stay the same.
