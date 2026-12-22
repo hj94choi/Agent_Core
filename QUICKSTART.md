@@ -251,7 +251,7 @@ For independent team review, `drive` and `drive_saved` accept an optional `revie
 
 ## Parallel sessions
 
-One lead owns the request. On a host such as Codex with native worker tools, use those tools directly for independent tasks. Reuse eligible sessions before opening new ones. Check available slots, budget, data boundaries and active work. If the host cannot delegate, continue the eligible work in one session.
+One lead owns the request. In Codex, check worker availability, active tasks, budget and data boundaries. Reuse authorized idle workers. Start long independent reads early when comparable runs show how long they take. Send each worker a short assignment without waiting for the first result. Keep work with the lead if workers are unavailable or coordination would cost more than the overlap saves.
 
 For example, give one worker a test fix in an isolated copy and another a documentation change. The lead checks the affected cases on the original revision. Collect the first result as soon as it arrives, verify it and assign any newly eligible work. Integrate both results into one candidate before final checks and publication. Workers return source identity, changes, observed results and gaps. Keep one owner for a shared checkout change, account action or send.
 
@@ -262,6 +262,10 @@ With the [delivery input](#reconcile-delivery) above, a host can select tasks fo
 ```sh
 python -B Tools/core.py delivery --accepted DIGEST --sessions 2
 ```
+
+To prioritize reads, add `--duration-ms STEP MS` to the command above once per estimated read. Use exact step IDs and positive integer milliseconds from comparable runs. If `reload` and `inspect` are ready for different workers, `--duration-ms reload 400 --duration-ms inspect 1600` puts `inspect` first. In Python, pass `duration_ms={"reload": 400, "inspect": 1600}` to `session_batch` or `run_sessions`. Keep estimates in the host, separate from the pinned plan and receipts.
+
+The planner excludes busy owners and attempted steps, then takes the first eligible task per free owner. With at least two total slots, it sorts estimated reads longest first among their own positions before filling available slots. Ties preserve the original order. Writes and reads without estimates stay in place. Omitting estimates or using one slot preserves the default order. Estimates grant no permissions and authorize no added cost.
 
 - `sessions` lists assignments for this decision. The original `next` field reflects planning before worker grants. If two writes compete, only an authorized write can take a session slot. Put required ordering in `after`. Use a single scheduling path. The CLI only plans. A host must reserve each step before dispatch, record the actual session identifier and verify the returned evidence. Never execute plan text as commands.
 - Supply 0 to 4 total slots, including existing running and uncertain attempts. Use distinct owners for independent sessions. Use the same target ID for all aliases of a shared resource. Multiple reads can share a stable target. Writes require exclusive access. Add `--write-id STEP_ID` for each separately authorized isolated write to consider. This flag grants no permission.
@@ -289,10 +293,10 @@ The default covers read steps. Pass `writes` as a list of explicitly authorized 
 
 ## Fast checks
 
-For a quick local check of assignment, delivery, parallel review and session recovery, run from the repository root.
+For a quick local check of assignment, delivery, parallel review, session ordering and recovery, run from the repository root.
 
 ```sh
-python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions
+python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order
 ```
 
 This focused run omits the Specification suite, remaining tool tests, tracked input checks and Runtime. Run [full verification](#verify-agent-core-changes) for code changes and [Runtime checks](Runtime/README.md#verify-the-runtime) separately when affected. On Python 3.12 or newer, profile slow tool tests with `python -B -m unittest discover -s Tools/Tests --durations 10`. Investigate if the focused set exceeds one minute or a full tool run exceeds four minutes twice on a comparable host. Compare test names, skips, failures and host load before attributing a slowdown.

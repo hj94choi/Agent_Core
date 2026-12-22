@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.20.0 | AUT-080 accounts for dispatch and startup time, starts longer independent checks early and compares verified work including overhead. No IDs added or retired. |
 | 0.19.0 | AUT-080 makes actual authorized worker sessions the default for useful independent work. One lead checks starts, exclusive ownership and returned evidence. No IDs added or retired. |
 | 0.18.0 | NUM-010 checks each price difference against both prices and separates savings from the remaining budget. AUT-040 pairs each unrun check with an explicit first-run instruction. No IDs added or retired. |
 | 0.17.0 | AUT-040 gives skipped checks a first run distinct from failure diagnosis and retesting. AUT-050 requires recovery of target-specific evidence when the original result is inaccessible. No IDs added or retired. |

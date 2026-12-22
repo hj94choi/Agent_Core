@@ -172,13 +172,22 @@ def run_checks(plan, targets, receipts, *, observe, save, control, report=None, 
 
 
 def session_batch(plan, targets, receipts, *, accepted, capacity, control="continue",
-                  writes=(), attempted=()):
-    """Select the next independent assignments for a trusted native session host."""
+                  writes=(), attempted=(), duration_ms=None):
+    """Select independent assignments, starting longer measured reads first.
+
+    Host estimates affect dispatch order only. They cannot change the accepted
+    plan, make a task eligible or serve as evidence that work has started.
+    """
     _require(accepted is not None and type(capacity) is int and 0 <= capacity <= 4,
              "Pin the intake and supply zero to four available session slots")
     _require(commitment(plan, targets) == accepted, "Reconcile the original plan and targets")
     _require(isinstance(receipts, dict), "Expected session receipts")
     steps = plan["steps"]
+    estimates = {} if duration_ms is None else duration_ms
+    _require(isinstance(estimates, dict) and all(
+        _text(key) and key in steps and steps[key]["kind"] == "read"
+        and type(value) is int and value > 0 for key, value in estimates.items()
+    ), "Supply positive integer milliseconds for exact read step IDs")
     _require(isinstance(writes, (list, tuple, set, frozenset)) and
              all(_text(k) and k in steps and steps[k]["kind"] == "write" for k in writes),
              "Authorize isolated write steps by exact ID")
@@ -189,19 +198,28 @@ def session_batch(plan, targets, receipts, *, accepted, capacity, control="conti
     owners = {steps[key]["owner"] for key in busy}
     result = _plan(plan, targets, receipts, control, accepted, allow_write=lambda task:
                    task["id"] in writes and task["owner"] not in owners and task["id"] not in attempted)
+    free = capacity - len(busy)
+    if free <= 0:
+        return []
     batch = []
     for task in result["next"]:
-        if len(batch) + len(busy) >= capacity:
-            break
         if task["owner"] in owners or task["id"] in attempted:
             continue
         batch.append(task)
         owners.add(task["owner"])
-    return batch
+        if len(batch) == free and (not estimates or capacity == 1):
+            return batch
+    # Preserve the first task per owner, unknown positions and write order.
+    # Rank before truncating so a long read beyond the window can start now.
+    positions = [i for i, task in enumerate(batch) if task["id"] in estimates]
+    ranked = sorted((batch[i] for i in positions), key=lambda t: estimates[t["id"]], reverse=True)
+    for index, task in zip(positions, ranked):
+        batch[index] = task
+    return batch[:free]
 
 
 def run_sessions(plan, targets, *, accepted, capacity, read, save, control, dispatch,
-                 writes=(), max_calls=None):
+                 writes=(), max_calls=None, duration_ms=None):
     """Run independent sessions through a trusted host, refilling slots as they finish.
 
     The host owns authorization, isolated targets, worker lifecycle and evidence
@@ -212,6 +230,7 @@ def run_sessions(plan, targets, *, accepted, capacity, read, save, control, disp
 
     _require(max_calls is None or type(max_calls) is int and max_calls >= 0,
              "Expected a nonnegative session call limit")
+    estimates = deepcopy(duration_ms)
     rows = deepcopy(read())
     attempted, active = set(), {}
     stopped = None
@@ -260,7 +279,8 @@ def run_sessions(plan, targets, *, accepted, capacity, read, save, control, disp
             status = signal()
             check()
             batch = session_batch(plan, targets, rows, accepted=accepted, capacity=capacity,
-                                  control=status, writes=grants, attempted=attempted)
+                                  control=status, writes=grants, attempted=attempted,
+                                  duration_ms=estimates)
             if (batch and (max_calls is None or len(attempted) < max_calls)
                     and not any(job.done() for job in active)):
                 task = batch[0]

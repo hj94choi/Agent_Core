@@ -35,9 +35,11 @@ Keep one delivery lead accountable for the request through acceptance. Choose th
 
 ### Assign independent work
 
-At intake and whenever a result arrives, look for work that can proceed without the same mutable files, user session, scarce device or external effect. If overlapping it is useful, use [parallel sessions](../QUICKSTART.md#parallel-sessions) within available authority. On a host with native worker tools, such as Codex, launch or reuse actual workers and keep the lead available for integration. A team chart alone assigns no work.
+At intake and whenever a result arrives, look for work that can proceed without the same mutable files, user session, scarce device or external effect. Use [parallel sessions](../QUICKSTART.md#parallel-sessions) when useful and authorized. In Codex, reuse eligible idle workers and use comparable prior execution times to start long independent reads early. Send separate assignments back to back, confirm actual starts and keep the lead available for integration. If workers are unavailable or coordination would erase the gain, keep the eligible work with the lead.
 
 Give each worker a narrow input, allowed paths, base revision, limits, expected output and check. Only the lead allocates more workers unless that responsibility is explicitly delegated. Share the minimum authorized material. Account for live workers across resumes. Keep shared edits, account actions and publication with a single owner. If a worker cannot start, confirm its state before taking over. On a stop or pause, stop assigning, signal active workers through supported controls and preserve unresolved effects.
+
+When evaluating a speedup, compare the same workload and checks on the same revision and host with a serial run. Time both from release of the work through the last verified result. Record each worker's launch delay and actual start and finish, then check overlap, errors and rework. Include coordination time in the comparison. Report any difference in coverage or conditions.
 
 For comparable work, record how often a report with eligible work remaining led to an observed next start. Include the denominator. No opportunities means unmeasured. Compare completion, elapsed time, idle time with work available, resource use, errors, rework and user interventions. Count a necessary restart message once even when it also corrects a mistake. Separate new requests and mandatory approvals. Label incomplete counts as lower bounds and simulations separately from actual use.
 

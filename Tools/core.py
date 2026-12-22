@@ -17,7 +17,7 @@ from Agent_Harness.verification import (audit_files, baseline_outcomes, baseline
                                         verify_core, verify_project_unittest)
 
 
-def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()):
+def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=(), durations=()):
     from Agent_Harness.orchestration import orchestrate
     try:
         data = sys.stdin.buffer.read(1_048_577)
@@ -30,10 +30,16 @@ def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()
                 raise ValueError("Expected plan, targets, receipts and control")
             result = delivery(**request, accepted=accepted)
             if sessions is not None:
+                estimates = {}
+                for key, value in durations:
+                    if key in estimates or not value.isascii() or not value.isdecimal():
+                        raise ValueError("Supply each read step once with integer milliseconds")
+                    estimates[key] = int(value)
                 result["sessions"] = session_batch(**request, accepted=accepted,
-                                                   capacity=sessions, writes=write_ids)
-            elif write_ids:
-                raise ValueError("Supply --sessions with --write-id")
+                                                   capacity=sessions, writes=write_ids,
+                                                   duration_ms=estimates)
+            elif write_ids or durations:
+                raise ValueError("Supply --sessions with --write-id or --duration-ms")
             if result["status"] == "COMPLETE" and not result["deliverable"]:
                 result["status"] = "UNBOUND"
         else:
@@ -96,11 +102,13 @@ def main(argv=None, *, root=ROOT):
         parser = argparse.ArgumentParser(prog="core.py delivery", allow_abbrev=False)
         parser.add_argument("--accepted", help="Commitment saved at intake, independent of receipts")
         parser.add_argument("--sessions", type=int, help="Plan assignments for 0 to 4 total host slots")
+        parser.add_argument("--duration-ms", action="append", nargs=2, default=[],
+                            metavar=("STEP", "MS"), help="Estimated duration of an independent read")
         parser.add_argument("--write-id", action="append", default=[],
                             help="Include this independently authorized isolated step in the plan")
         options = parser.parse_args(argv[1:])
         return coordinate("delivery", accepted=options.accepted,
-                          sessions=options.sessions, write_ids=options.write_id)
+                          sessions=options.sessions, write_ids=options.write_id, durations=options.duration_ms)
     if argv and argv[0] in ("protect", "recover"):
         return local_copy(argv)
     if argv and argv[0] in ("feedback-hook", "feedback-hooks"):
