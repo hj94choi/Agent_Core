@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Align compact controls across views
+
+- Clarify [compact actions](Engineering_Standards/UI_STANDARD.md#compact-actions-across-desktop-and-web), equal sizing for related buttons and the distinction between a selected row and the target of an action. Add checks for duplicate footer content and keyboard focus after pointer selection.
+
 ### Check price comparisons and first runs
 
 - In [AOS 0.18.0](Specification/SPECIFICATION.md), check the difference between two prices by adding it back to the alternative price. Compute the remaining budget separately on each turn.

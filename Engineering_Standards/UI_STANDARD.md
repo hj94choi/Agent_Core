@@ -14,6 +14,10 @@ Start with the most frequent task. Reuse the family's type roles, spacing, contr
 
 Use the shortest familiar verb that predicts the result. Add the object when nearby actions could be confused. For example, “Save” works beside one preset. Keep “Save copy” distinct from “Overwrite”. Give the same operation the same name in navigation, shortcuts, menus and help. Preserve the target, scope and consequence of consent, payment, recovery and deletion. Keep fuller explanations available to keyboard, touch and assistive technology users. A tooltip alone cannot carry an essential distinction.
 
+For the same command in comparable toolbars, reuse its glyph, label treatment, relative order and hit area. A familiar symbol can stand alone when its meaning and target are clear. Supply an accessible name, keyboard access and a discoverable explanation with the shortcut when available. Keep visible words for ambiguous or consequential choices. A compact toolbar and a platform menu may use different presentations while retaining the same command name and meaning.
+
+Size peer controls together. Center icons inside equal targets. For a pair such as Cancel and Save, use short text, a shared height and a common width that fits the longer label. Emphasize the primary action with the established visual treatment. Omit a decorative check mark that would widen only one button. Grow or reflow the group for translation and text scaling. Follow platform conventions and the product's input needs when choosing dimensions.
+
 Check whether someone can identify the action, predict its effect and find the resulting state without opening help. Compare sibling views using the same data, including empty, busy, error and completed states. Test the longest translated labels at the narrowest supported width and at increased text size. Let groups reflow or stack before clipping text or shrinking hit targets.
 
 ## Workspace layout
@@ -43,6 +47,7 @@ Single-purpose utilities, dialogs, data-intensive analysis and realtime overlays
 ## Stable layout and task state
 
 - Use a single full-width footer for multi-function workspaces. Show actual status, selection count, relevant verification, progress and log control, without duplicating dashboard values.
+- Keep individual entries and warnings in the list when they are already visible there. Use the footer for useful totals, settings or status that the list cannot convey. If an action affects a different item from the selection, identify its actual target at the action and in any relevant history. Make the information available without hovering. Avoid an unlabeled second copy of a row.
 - Reserve space for changing status and progress so primary controls do not move. Hide irrelevant idle progress where appropriate.
 - Put expandable logs below the base workspace as a sibling panel. Opening and closing logs must not move or resize the base sidebar, content, footer or primary buttons.
 - In maximized windows or when screen space is insufficient, use an equivalent non-modal log view without losing data or compressing the base layout. Do not persist temporary automatic expansion as the user's preferred base size.
@@ -126,6 +131,8 @@ Distinguish default activation, keyboard focus, pointer hover/press, selected/ch
 | Progress and logs | Long work and failure diagnosis |
 | Overlay | Continuous realtime information |
 
+Prefer a restrained fill and a second cue such as weight or a state symbol for selected rows and checked controls. Expose the state to assistive technology. Avoid a persistent outline after a pointer click. Keep keyboard focus clearly visible and distinct from selection, including when the focused control is already selected. Retain native indicators where needed for accessibility or high contrast.
+
 Assess window controls, resizing, tray, autostart, shortcuts and context menus against actual user tasks. Use opt-in autostart. Restore windows within available monitor bounds after DPI or display changes; notifications must not steal focus unnecessarily. Preserve paths, settings, shortcuts and data during redesign.
 
 ## Responsiveness and compatibility
@@ -141,6 +148,8 @@ Store style resources within the owning package. Preserve technology-native reso
 For readability changes, compare the same content and state before and after at typical and tight supported sizes. Include short and long localized values, relevant text scaling or zoom and any scrollbar or state transition that changes available space. Verify the reported gap, neighboring content and preserved style roles. For a recurring defect, add a focused check to the existing UI or browser tests that would fail on the old example. Check an actual distance alongside alignment. A symmetric layout can waste space on both sides. Distinguish model estimates, inspected renders and real-use acceptance.
 
 Compare before/after behavior on equivalent hosts: minimum/default/maximized window, high DPI, supported themes, long paths, empty/large lists, keyboard access, sorting/filtering, progress, cancellation, error and update/relaunch behavior. Repeat log opening/closing and state changes to verify base layout stability and retained log content. Check that background work does not block input or unexpectedly change data.
+
+Compare equivalent actions side by side across views. Check names, glyphs, order, target sizes and the bounds of paired buttons. With a different row selected and the last edited row filtered out, verify the affected item can still be identified. Check that the footer cannot be mistaken for another selection or warning. Inspect pointer selection followed by keyboard navigation in each supported theme.
 
 For changed buttons and panel toggles verify initial/default focus, pointer click and leave, Tab/Shift+Tab, keyboard activation, deactivate/reactivate, repeated open/close, externally changed visibility, failure and supported themes; retain primary control geometry during log expansion. Reuse an accepted compatible reference implementation and affected regression evidence before introducing another solution.
 
