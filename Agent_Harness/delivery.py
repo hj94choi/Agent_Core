@@ -131,20 +131,63 @@ def _plan(plan, targets, receipts, control, accepted, *, allow_write=None):
                 blocked=blocked, waiting=waiting, evidence="HOST_SUPPLIED")
 
 
-def run_checks(plan, targets, receipts, *, observe, save, control, report=None, accepted=None):
+def read_queues(duration_ms, *, workers, start_gap_ms=0):
+    """Balance independent reads before pinning their owners. Never launch work.
+
+    Use observed per-read durations and the delay between successive starts.
+    An empty queue costs no session. Ties favor the earlier worker.
+    """
+    _require(isinstance(workers, (list, tuple)) and 1 <= len(workers) <= 4
+             and all(map(_text, workers)) and len(set(workers)) == len(workers),
+             "Supply one to four distinct available workers")
+    _require(isinstance(duration_ms, dict) and duration_ms and all(
+        _text(key) and type(ms) is int and ms > 0 for key, ms in duration_ms.items()
+    ), "Supply positive integer milliseconds for independent reads")
+    _require(type(start_gap_ms) is int and start_gap_ms >= 0, "Invalid start gap")
+    available = {worker: i * start_gap_ms for i, worker in enumerate(workers)}
+    queues = {}
+    for key in sorted(duration_ms, key=duration_ms.get, reverse=True):
+        owner = min(available, key=available.get)
+        queues.setdefault(owner, []).append(key)
+        available[owner] += duration_ms[key]
+    return queues
+
+
+def run_checks(plan, targets, receipts, *, observe, save, control, report=None, accepted=None,
+               worker=None):
     """Run ready *read-only* checks once per call, even after progress reports.
 
     The caller provides trusted code for one observation and durable receipt
     storage. No writes, dispatch of input text, polling or automatic retries.
+    For a pinned independent read plan, a worker may drain only its own queue.
+    The host reserves that queue and merges receipts by step under one integrator.
     Unexpected callback errors propagate. Blocked work needs a host decision.
     """
     attempted = set()
     original = commitment(plan, targets) if accepted is None else accepted
+    if worker is not None:
+        _require(accepted is not None and commitment(plan, targets) == accepted and _text(worker),
+                 "Pin the worker assignment first")
+        steps = plan["steps"]
+        owned = {key for key, step in steps.items() if step["owner"] == worker}
+        _require(owned and all(step["kind"] == "read" and not step["after"]
+                               for step in steps.values()), "Expected assigned independent reads")
+
+    def busy():
+        return worker is not None and any(
+            key in receipts and receipts[key]["state"] in ("RUNNING", "UNCERTAIN")
+            for key in owned
+        )
+
     while True:
         signal = control()
         _require(commitment(plan, targets) == original, "Reconcile the original plan and targets")
         result = delivery(plan, targets, receipts, control=signal, accepted=accepted)
         checks = [t for t in result["next"] if t["kind"] == "read" and t["id"] not in attempted]
+        if busy():
+            return result
+        if worker is not None:
+            checks = [t for t in checks if t["id"] in owned and t["reason"] == "NOT_RUN"]
         if not checks:
             return result
         task = checks[0]
@@ -156,6 +199,8 @@ def run_checks(plan, targets, receipts, *, observe, save, control, report=None, 
         if signal != "continue":
             return delivery(plan, targets, receipts, control=signal, accepted=accepted)
         current = delivery(plan, targets, receipts, accepted=accepted)
+        if busy():
+            return current
         if task not in current["next"]:
             continue
         reply = observe(deepcopy(task))

@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.21.0 | AUT-010 carries scoped approval across progress and worker changes. AUT-080 balances bounded read queues and compares counts including dispatch and collection. No IDs added or retired. |
 | 0.20.0 | AUT-080 accounts for dispatch and startup time, starts longer independent checks early and compares verified work including overhead. No IDs added or retired. |
 | 0.19.0 | AUT-080 makes actual authorized worker sessions the default for useful independent work. One lead checks starts, exclusive ownership and returned evidence. No IDs added or retired. |
 | 0.18.0 | NUM-010 checks each price difference against both prices and separates savings from the remaining budget. AUT-040 pairs each unrun check with an explicit first-run instruction. No IDs added or retired. |
