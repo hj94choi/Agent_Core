@@ -307,12 +307,33 @@ Review the proposed owners and preserve each queue's order in the plan. Omit unu
 
 Reserve each queue once in the host. Give each worker a separate receipt snapshot and exclusive storage for its own results. Call `run_checks` with `worker` set to the pinned owner, `accepted` set to the pin and the usual trusted callbacks. It checks control between reads and runs only that owner's fresh, unstarted steps. A running or uncertain item holds its owner's queue. The host must stop new starts on pause or changed input, reconcile interrupted reservations and verify individual results before merging by step ID. Check the complete plan with `delivery`. A worker's partial view cannot certify other workers.
 
+### Start work while other sessions join
+
+When the lead can run an independent check without blocking coordination, include it as the first worker. Measure delays from that worker's start. For irregular starts use `start_offsets_ms={"lead": 0, "peer": 250}` in `read_queues` instead of a uniform gap. Do not assign the lead a required independent review of its own work.
+
+With comparable observations at each available count, compare full batches before pinning owners. Here two reads take slightly longer when run together. The first round pays for dispatch and subsequent rounds reuse both workers.
+
+```python
+from Agent_Harness.delivery import choose_read_schedule
+
+choice = choose_read_schedule(
+    {1: {"inspect": 900, "reload": 750}, 2: {"inspect": 990, "reload": 820}},
+    workers=["lead", "peer"], start_offsets_ms={"lead": 0, "peer": 250},
+    rounds=3, min_saving_ms=100,
+)
+# Two workers. First round 1070 ms, then 990 ms twice, for 3050 ms.
+```
+
+Supply measured times for the same IDs at each prefix of the available worker list. Each larger group must beat the currently selected group by more than the margin. The planner still considers three workers if two offer too little gain. It skips groups with unused workers in the first round and returns `count`, `estimated_ms`, `first` and `repeat`. Use `repeat` only for already authorized rounds whose workers remain available. Fall back to the established planner when measurements are missing.
+
+Check each proposed queue against scope and budget. Pin distinct round IDs and owners before launch. Start the local queue without delaying dispatch. If the host cannot coordinate concurrently, keep the lead free. Each authorized worker uses `run_checks` with a trusted `save(step_id, row)` callback that returns the persisted row. Reconcile every worker and verify the full round before releasing the next. Queue order follows plan insertion order. Use explicit dependencies for mandatory order. No schedule launches a worker or changes a grant.
+
 ## Fast checks
 
 For a quick local check of assignment, delivery, parallel review, session ordering and recovery, run from the repository root.
 
 ```sh
-python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues
+python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start
 ```
 
 This focused run omits the Specification suite, remaining tool tests, tracked input checks and Runtime. Run [full verification](#verify-agent-core-changes) for code changes and [Runtime checks](Runtime/README.md#verify-the-runtime) separately when affected. On Python 3.12 or newer, profile slow tool tests with `python -B -m unittest discover -s Tools/Tests --durations 10`. Investigate if the focused set exceeds one minute or a full tool run exceeds four minutes twice on a comparable host. Compare test names, skips, failures and host load before attributing a slowdown.
