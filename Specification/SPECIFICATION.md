@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.23.0
+**Version:** 0.24.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -120,6 +120,8 @@ When repeated handoffs dominate, group bounded independent reads by worker befor
 Start an eligible read on the ready lead while other workers join if the host can still dispatch, observe and stop promptly. Count the lead as a worker when it executes checks. Use observed start delays and per-item times at each worker count to plan the first round separately from repeat rounds. Preserve independent review and all ownership constraints. Measure from before the first launch through verified collection. Check for slower individual tasks and late arrivals before adding workers.
 
 For repeated work, separate launch delay, time doing the work, imbalance and verification overhead. Check paired differences and variation before diagnosing a regression. Reduce repeated setup on the measured path while preserving required validation and isolation. Compare elapsed time and efficiency against a matching single-worker baseline for each version. For sustained trials bound the run, verify progress and count overlapping work once.
+
+Keep the workload and batch sizes equal across worker counts. Check both execution orders. Reject apparent scaling gains from slowing the serial path. Confirm the selected change on fresh pairs.
 
 One integrator resolves disagreements against scope and evidence. Defer speculative features with a trigger. Apply useful improvements to the deliverable and test that exact candidate. Optimize the actual output against representative workloads, including repeat use. Compare time, resource use and quality at the affected stage. For clone, update and build, avoid redundant transfer and work only when source, inputs, artifacts and required checks remain valid. For UI changes exercise actual user paths including focus transitions. Diagnose missed targets with the relevant role, bound revisions and repeat affected checks. Preserve unmet requirements and existing approvals.
 

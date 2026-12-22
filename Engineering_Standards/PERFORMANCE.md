@@ -31,6 +31,10 @@ Select the techniques that fit the affected paths and measured bottleneck.
 
 ## Minimal comparison record
 
+For a fixed workload and worker count, divide serial elapsed time by the worker count times parallel elapsed time. Use each revision's own serial measurements. Compare the same cases, round depth, host, launch policy and verification boundaries. Alternate which version runs first. Rotate workers and retain slow samples. Record the serial and parallel times, efficiency change in percentage points and the number of paired wins. If the serial path sped up more, report that loss in relative efficiency even when throughput rose.
+
+Break down parallel time into average work per worker, the busiest worker's excess over that average and the remaining coordination time. Compare the sum of work durations with serial work to locate concurrency costs. Check a competing explanation before attributing those costs to hardware. Keep exploratory results separate from the fresh comparisons used to accept a change.
+
 For repeated commands, compare the same cases in both orders. Keep the worker count, process isolation, input IDs and acceptance checks fixed within each pair. Record the distribution of paired differences. Distinguish startup, active work, slowest-worker delay and collection. A small change in a rounded mean can hide mixed outcomes. Use diagnostic runs to locate repeated setup costs and time the uninstrumented workload separately. Test both the lightweight path and the commands that still need the deferred dependencies.
 
 For an endurance check, cap the work and elapsed time, honor stop signals, verify results at each boundary and retain partial or uncertain attempts. Report observed active time as the union of execution intervals. Separate waiting, coordination, system permissions and human interventions. A long-running process alone does not demonstrate autonomous decisions.

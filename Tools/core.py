@@ -1,13 +1,22 @@
 """Command-line entry point for Agent Core."""
 
-import argparse
 import json
-from pathlib import Path
 import sys
 import time
 
 
-ROOT = Path(__file__).resolve().parents[1]
+def _plain_request(argv):
+    return len(argv) == 1 and argv[0] in ("delivery", "orchestrate")
+
+
+# A bare JSON command needs the import directory but no filesystem options.
+# Keep the Path-valued ROOT for library callers and all other commands.
+if __name__ == "__main__" and _plain_request(sys.argv[1:]):
+    from os.path import dirname, realpath
+    ROOT = dirname(dirname(realpath(__file__)))
+else:
+    from pathlib import Path
+    ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from Agent_Harness.contracts import _unique_fields
 from Agent_Harness.git_source import SourceError, check_change_scope, resolve_commit
@@ -50,6 +59,7 @@ def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()
 
 
 def local_copy(argv):
+    import argparse
     from Agent_Harness.workspace import recovery_copy
     parser = argparse.ArgumentParser(description=recovery_copy.__doc__, allow_abbrev=False)
     parser.add_argument("mode", choices=("protect", "recover"))
@@ -94,6 +104,10 @@ def review_evidence(args, kind, findings, started):
 
 def main(argv=None, *, root=ROOT):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if _plain_request(argv):
+        return coordinate(argv[0])
+
+    import argparse
     if argv and argv[0] == "delivery":
         parser = argparse.ArgumentParser(prog="core.py delivery", allow_abbrev=False)
         parser.add_argument("--accepted", help="Commitment saved at intake, independent of receipts")
@@ -151,9 +165,7 @@ def main(argv=None, *, root=ROOT):
     if args.mode in ("protect", "recover"):
         parser.error("Put protect or recover before the options")
     if args.mode == "orchestrate":
-        if argv != ["orchestrate"]:
-            parser.error("orchestrate reads a JSON request from stdin and takes no options")
-        return coordinate()
+        parser.error("orchestrate reads a JSON request from stdin and takes no options")
 
     from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
     from Agent_Harness.verification import (audit_files, baseline_outcomes, baseline_receipt, checked_outcomes,
