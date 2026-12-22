@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Start longer independent checks early
+
+- AOS 0.20.0 accounts for assignment and startup time in parallel work. Hosts can supply measured durations to the session planner, Python adapter and CLI. Ordering is stable for ties and unchanged without estimates. Grants, pins and receipt formats stay the same.
+
 ### Coordinate parallel worker sessions
 
 - AOS 0.19.0 directs capable hosts to assign independent work to actual sessions. The delivery planner can select assignments with a pinned intake. The Python adapter reserves work before dispatch, refills slots and retains uncertain attempts for reconciliation.
