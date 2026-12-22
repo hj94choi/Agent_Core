@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.22.0 | AUT-010 checks sustained progress through authorized integration. AUT-080 starts eligible local work during dispatch and accounts for uneven starts and contention. No IDs added or retired. |
 | 0.21.0 | AUT-010 carries scoped approval across progress and worker changes. AUT-080 balances bounded read queues and compares counts including dispatch and collection. No IDs added or retired. |
 | 0.20.0 | AUT-080 accounts for dispatch and startup time, starts longer independent checks early and compares verified work including overhead. No IDs added or retired. |
 | 0.19.0 | AUT-080 makes actual authorized worker sessions the default for useful independent work. One lead checks starts, exclusive ownership and returned evidence. No IDs added or retired. |

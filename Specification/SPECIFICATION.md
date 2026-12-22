@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.21.0
+**Version:** 0.22.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -83,6 +83,8 @@ Separate observations, inference, Owner reports and tool limitations. Verify cla
 
 Carry the Owner's approval forward with its exact action, target, limits and conditions. Progress reports, elapsed time and worker changes do not require renewed consent. Continue through verification and authorized integration. Ask only for a missing decision that affects the work. Honor host permission checks and stop or scope changes. Continue independent work when a particular action needs approval.
 
+Before ending an approved improvement, resolve known regressions and pursue useful remaining checks within scope. Verify the requested integration and its actual effect. For sustained work, record the transitions from a report or result to the next action. Distinguish a new request, a required permission check and a restart needed to recover unfinished work. Never extend a run with idle time to demonstrate autonomy.
+
 Use the current environment first: determine the actual ability to read, edit, execute and write remote Git only as needed. If a capability is absent, continue independent authorized work, preserve the result and report the specific limitation. Prefer existing free/local tools; do not install, spend, elevate or dispatch another paid/limited executor without applicable approval. No required runtime, language, router or independent controller for ordinary work.
 
 ### AUT-040 — Risk-based verification and release gates
@@ -114,6 +116,8 @@ When independent work can usefully overlap, use available authorized worker sess
 Account for the time to assign, start and collect work. Reuse suitable sessions. Prepare independent assignments together and send them without waiting for the first result. Use comparable observed durations to start longer eligible independent checks early. Preserve dependencies, ownership and required ordering. Keep short checks with the lead when dispatch would consume the likely saving. For efficiency claims compare the same verified workload and include startup time. Distinguish actual overlap from the number of workers.
 
 When repeated handoffs dominate, group bounded independent reads by worker before committing the plan. Balance expected finish times, including staggered starts. Keep a separate check, stop decision and result for each item. Reconcile busy or uncertain work before reuse. Compare worker counts on equal inputs and include coordination and contention. Prefer fewer workers when additional sessions give no reliable gain. Report single requests separately from repeated batches.
+
+Start an eligible read on the ready lead while other workers join if the host can still dispatch, observe and stop promptly. Count the lead as a worker when it executes checks. Use observed start delays and per-item times at each worker count to plan the first round separately from repeat rounds. Preserve independent review and all ownership constraints. Measure from before the first launch through verified collection. Check for slower individual tasks and late arrivals before adding workers.
 
 One integrator resolves disagreements against scope and evidence. Defer speculative features with a trigger. Apply useful improvements to the deliverable and test that exact candidate. Optimize the actual output against representative workloads, including repeat use. Compare time, resource use and quality at the affected stage. For clone, update and build, avoid redundant transfer and work only when source, inputs, artifacts and required checks remain valid. For UI changes exercise actual user paths including focus transitions. Diagnose missed targets with the relevant role, bound revisions and repeat affected checks. Preserve unmet requirements and existing approvals.
 

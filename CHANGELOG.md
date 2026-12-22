@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Start independent checks during worker dispatch
+
+- AOS 0.22.0 counts a working lead, compares first and repeat rounds and follows approved work through integration. The read planner accepts per-worker start delays. Hosts can compare the same checks at different worker counts using observed durations and a minimum useful saving. Existing calls and receipt formats remain compatible.
+
 ### Balance repeated checks across sessions
 
 - AOS 0.21.0 carries existing approvals through progress within the same scope. Hosts can balance independent reads before intake and send each worker one bounded queue. The optional worker filter checks the pinned owner and preserves per-item controls and evidence. Existing callers keep their behavior.

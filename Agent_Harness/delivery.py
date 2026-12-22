@@ -131,10 +131,10 @@ def _plan(plan, targets, receipts, control, accepted, *, allow_write=None):
                 blocked=blocked, waiting=waiting, evidence="HOST_SUPPLIED")
 
 
-def read_queues(duration_ms, *, workers, start_gap_ms=0):
+def read_queues(duration_ms, *, workers, start_gap_ms=0, start_offsets_ms=None):
     """Balance independent reads before pinning their owners. Never launch work.
 
-    Use observed per-read durations and the delay between successive starts.
+    Use observed durations and either a uniform gap or per-worker delays.
     An empty queue costs no session. Ties favor the earlier worker.
     """
     _require(isinstance(workers, (list, tuple)) and 1 <= len(workers) <= 4
@@ -144,13 +144,59 @@ def read_queues(duration_ms, *, workers, start_gap_ms=0):
         _text(key) and type(ms) is int and ms > 0 for key, ms in duration_ms.items()
     ), "Supply positive integer milliseconds for independent reads")
     _require(type(start_gap_ms) is int and start_gap_ms >= 0, "Invalid start gap")
-    available = {worker: i * start_gap_ms for i, worker in enumerate(workers)}
+    if start_offsets_ms is None:
+        available = {worker: i * start_gap_ms for i, worker in enumerate(workers)}
+    else:
+        _require(start_gap_ms == 0 and isinstance(start_offsets_ms, dict)
+                 and start_offsets_ms.keys() == set(workers)
+                 and all(type(ms) is int and ms >= 0 for ms in start_offsets_ms.values()),
+                 "Supply one nonnegative delay per worker instead of a start gap")
+        available = {worker: start_offsets_ms[worker] for worker in workers}
     queues = {}
     for key in sorted(duration_ms, key=duration_ms.get, reverse=True):
         owner = min(available, key=available.get)
         queues.setdefault(owner, []).append(key)
         available[owner] += duration_ms[key]
     return queues
+
+
+def choose_read_schedule(costs_by_count, *, workers, start_offsets_ms, rounds=1,
+                         min_saving_ms=0):
+    """Compare measured worker counts for independent reads before intake.
+
+    Workers are ordered by availability, starting with the ready local owner.
+    Costs include observed contention at each count. Later rounds can reuse the
+    workers after a common barrier. All estimates are advisory, in milliseconds.
+    """
+    _require(type(rounds) is int and rounds > 0 and type(min_saving_ms) is int
+             and min_saving_ms >= 0, "Invalid round count or saving threshold")
+    _require(isinstance(workers, (list, tuple)) and 1 <= len(workers) <= 4
+             and isinstance(costs_by_count, dict) and all(type(n) is int for n in costs_by_count)
+             and set(costs_by_count) == set(range(1, len(workers) + 1)),
+             "Supply timings for each available worker count")
+    _require(isinstance(start_offsets_ms, dict), "Supply observed start delays")
+    # Validate the complete inputs before selecting any subset.
+    read_queues(costs_by_count[1], workers=workers, start_offsets_ms=start_offsets_ms)
+    offsets = [start_offsets_ms[k] for k in workers]
+    _require(offsets[0] == 0 and offsets == sorted(offsets),
+             "Put the ready worker first and order the others by start delay")
+    best = None
+    for n in range(1, len(workers) + 1):
+        costs = costs_by_count[n]
+        _require(isinstance(costs, dict) and costs.keys() == costs_by_count[1].keys(),
+                 "Compare the same read IDs at every count")
+        group = workers[:n]
+        delays = {k: start_offsets_ms[k] for k in group}
+        first = read_queues(costs, workers=group, start_offsets_ms=delays)
+        if len(first) != n:
+            continue  # Do not assume an unused worker will be warm next round.
+        repeat = read_queues(costs, workers=group)
+        initial = max(delays[k] + sum(costs[i] for i in first[k]) for k in group)
+        later = max(sum(costs[i] for i in queue) for queue in repeat.values())
+        elapsed = initial + (rounds - 1) * later
+        if best is None or elapsed + min_saving_ms < best["estimated_ms"]:
+            best = dict(count=n, first=first, repeat=repeat, estimated_ms=elapsed)
+    return best
 
 
 def run_checks(plan, targets, receipts, *, observe, save, control, report=None, accepted=None,
