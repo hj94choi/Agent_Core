@@ -136,6 +136,7 @@ class ChatContextTests(unittest.TestCase):
                     self.assertIn("Cite outside values where allowed", finish)
                     self.assertIn("repository ID 1482368766 at https://api.github.com/repos/hj94choi/Agent_Core", intro)
                 self.assertLessEqual(len(text), INSTRUCTION_LIMIT)
+                self.assertLessEqual(len(text), 1400, "Review starter budget before adding guidance")
 
     def test_value_checks_reach_both_the_policy_and_portable_setup(self):
         root = Path(__file__).resolve().parents[2]

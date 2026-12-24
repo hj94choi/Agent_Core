@@ -275,6 +275,29 @@ The planner excludes busy owners and attempted steps, then takes the first eligi
 - Supply 0 to 4 total slots, including existing running and uncertain attempts. Use distinct owners for independent sessions. Use the same target ID for all aliases of a shared resource. Multiple reads can share a stable target. Writes require exclusive access. Add `--write-id STEP_ID` for each separately authorized isolated write to consider. This flag grants no permission.
 - Check pause, stop, permissions and the pinned revision at dispatch. Reconcile existing work before retrying. Record new observations and plan again as results arrive. Stop scheduling on pause or stop and use the host's controls for live workers. Never count a reservation as a confirmed start.
 
+### Cross-check a fixed candidate
+
+For a consequential decision, identify the author, the fixed input and the effects that must wait. Choose checks with different failure modes. Give separate reviewers the original evidence and withhold conclusions until each returns. A shared account or shared history can compromise independence. Check who actually ran each task. Use the equivalent procedure directly when a host does not run the adapter.
+
+For example, start with lead-owned reads called `content` and `literal` on the same immutable target and a write called `publish`. Add the following object **inside the plan** before pinning it.
+
+```json
+{
+  "review": {
+    "author": "writer",
+    "reviewers": ["source-reviewer", "format-reviewer"],
+    "checks": ["content", "literal"],
+    "effects": ["publish"]
+  }
+}
+```
+
+The CLI and Python adapter assign eligible reviewers in list order and append both prerequisites to each named write. Existing prerequisites remain in force. The review must have at least two independent reads. Supply stable host identities. The planner excludes the author, lead and named effect owners. It compares reviewer and session IDs without regard to case. Use a single target ID for the candidate. Keep preparation writes in an earlier stage. Inspect the proposed assignments before accepting the commitment. A missing reviewer, split target or dependency between reviews invalidates the plan. Correct the input before dispatch.
+
+With two available slots the reads can overlap. With one slot the same reviewers can run in sequence. The host supplies capacity, isolation, trusted results and permissions. Verify the actual reviewer and input for each receipt. A failed or uncertain review holds the listed effects while unrelated eligible work proceeds. A different candidate needs a new pin and fresh evidence. Check the scope of any prior grant separately and reconcile attempted writes before retrying.
+
+Existing plans without `review` retain their explicit owners and dependencies. The adapter cannot infer a missing requirement, enroll a host, identify aliases across accounts or grant a write. See [the measured comparison](EVALUATION.md#parallel-review).
+
 ### Run with a trusted Python host
 
 The [delivery adapter](Agent_Harness/delivery.py) can drive thread-safe host callbacks. Use a trusted store dedicated to the pinned task. Keep the original commitment separately. This example assumes a host that supplies those callbacks.

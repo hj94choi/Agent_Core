@@ -8,8 +8,43 @@ from graphlib import TopologicalSorter, CycleError
 from .contracts import _digest, _fields, _require, _text, _source
 
 
+def _review_steps(plan, graph):
+    """Assign the lead's review reads before scheduling any guarded effect."""
+    review = plan["review"]
+    _fields(review, ("author", "reviewers", "checks", "effects"))
+    author = review["author"]
+    checks, effects, reviewers = (review[key] for key in ("checks", "effects", "reviewers"))
+    for names in (checks, effects, reviewers):
+        _require(isinstance(names, list) and names and all(map(_text, names))
+                 and len(set(names)) == len(names), "Supply distinct nonempty review IDs")
+    steps = plan["steps"].copy()
+    _require(_text(author) and len(checks) >= 2 and set(checks + effects) <= steps.keys(),
+             "Identify the author, at least two checks and the guarded effects")
+    _require(all(steps[key]["kind"] == "write" for key in effects),
+             "Only write steps can be guarded effects")
+    excluded = {name.casefold() for name in (author, plan["owner"], *(steps[k]["owner"] for k in effects))}
+    available = [name for name in reviewers if name.casefold() not in excluded]
+    _require(len(set(name.casefold() for name in available)) == len(available) >= len(checks),
+             "Supply distinct reviewers outside authorship and integration")
+    target = steps[checks[0]]["target"]
+    _require(all(row["kind"] == "read" or row["target"] != target or key in effects
+                 for key, row in steps.items()), "Review a fixed candidate without other writers")
+    for key, owner in zip(checks, available):
+        step = steps[key]
+        _require(step["kind"] == "read" and step["target"] == target and step["owner"] == plan["owner"],
+                 "Delegate only lead-owned reads on one candidate")
+        steps[key] = dict(step, owner=owner)
+    for key in effects:
+        deps = steps[key]["after"]
+        graph[key] = [*deps, *(check for check in checks if check not in deps)]
+        steps[key] = dict(steps[key], after=graph[key])
+    return steps
+
+
 def _validate(plan, targets):
-    _fields(plan, ("goal", "owner", "steps"))
+    guarded = isinstance(plan, dict) and "review" in plan
+    fields = ("goal", "owner", "steps")
+    _fields(plan, (*fields, "review") if guarded else fields)
     steps = plan["steps"]
     _require(_text(plan["goal"]) and _text(plan["owner"]) and
              isinstance(steps, dict) and steps and all(map(_text, steps)), "Missing goal, owner or steps")
@@ -26,9 +61,22 @@ def _validate(plan, targets):
                  len(deps) == len(set(deps)) and set(deps) <= steps.keys(), "Invalid dependencies for " + key)
         graph[key] = deps
     try:
-        return tuple(TopologicalSorter(graph).static_order())
+        if guarded:
+            steps = _review_steps(plan, graph)
+        order = tuple(TopologicalSorter(graph).static_order())
     except CycleError as exc:
         raise ValueError("Cyclic delivery plan") from exc
+    if guarded:
+        # A reviewer must not consume another review's result, even indirectly.
+        required = set(plan["review"]["checks"])
+        downstream = set()
+        for key in order:
+            if downstream.intersection(graph[key]):
+                _require(key not in required, "Reviews must be independent")
+                downstream.add(key)
+            if key in required:
+                downstream.add(key)
+    return order, steps
 
 
 def _inspect(row):
@@ -56,7 +104,7 @@ def delivery(plan, targets, receipts, *, control="continue", accepted=None):
 
 
 def _plan(plan, targets, receipts, control, accepted, *, allow_write=None):
-    order = _validate(plan, targets)
+    order, steps = _validate(plan, targets)
     _require(control in ("continue", "pause", "stop"), "Invalid control")
     pinned = commitment(plan, targets)
     if accepted is not None:
@@ -69,7 +117,7 @@ def _plan(plan, targets, receipts, control, accepted, *, allow_write=None):
     passed, waiting, blocked, running, ready = [], {}, {}, {}, []
     busy = set()
     for key in order:
-        step = plan["steps"][key]
+        step = steps[key]
         target = step["target"]
         row = receipts.get(key)
         state = row["state"] if row else "NOT_RUN"
@@ -272,7 +320,7 @@ def run_checks(plan, targets, receipts, *, observe, save, control, report=None, 
     if worker is not None:
         _require(accepted is not None and commitment(plan, targets) == accepted and _text(worker),
                  "Pin the worker assignment first")
-        steps = plan["steps"]
+        _, steps = _validate(plan, targets)
         owned = {key for key, step in steps.items() if step["owner"] == worker}
         _require(owned and all(step["kind"] == "read" and not step["after"]
                                for step in steps.values()), "Expected assigned independent reads")
@@ -331,7 +379,7 @@ def session_batch(plan, targets, receipts, *, accepted, capacity, control="conti
              "Pin the intake and supply zero to four available session slots")
     _require(commitment(plan, targets) == accepted, "Reconcile the original plan and targets")
     _require(isinstance(receipts, dict), "Expected session receipts")
-    steps = plan["steps"]
+    steps = _validate(plan, targets)[1] if "review" in plan else plan["steps"]
     estimates = {} if duration_ms is None else duration_ms
     _require(isinstance(estimates, dict) and all(
         _text(key) and key in steps and steps[key]["kind"] == "read"
@@ -344,18 +392,22 @@ def session_batch(plan, targets, receipts, *, accepted, capacity, control="conti
     for row in receipts.values():
         _inspect(row)
     busy = {key for key, row in receipts.items() if row["state"] in ("RUNNING", "UNCERTAIN")}
-    owners = {steps[key]["owner"] for key in busy}
+    # Keep the host spelling on dispatch but compare aliases consistently
+    # with reviewer selection. Legacy plans retain exact owner identities.
+    identity = str.casefold if "review" in plan else str
+    owners = {identity(steps[key]["owner"]) for key in busy}
     result = _plan(plan, targets, receipts, control, accepted, allow_write=lambda task:
-                   task["id"] in writes and task["owner"] not in owners and task["id"] not in attempted)
+                   task["id"] in writes and identity(task["owner"]) not in owners and task["id"] not in attempted)
     free = capacity - len(busy)
     if free <= 0:
         return []
     batch = []
     for task in result["next"]:
-        if task["owner"] in owners or task["id"] in attempted:
+        owner = identity(task["owner"])
+        if owner in owners or task["id"] in attempted:
             continue
         batch.append(task)
-        owners.add(task["owner"])
+        owners.add(owner)
         if len(batch) == free and (not estimates or capacity == 1):
             return batch
     # Preserve the first task per owner, unknown positions and write order.

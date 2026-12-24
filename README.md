@@ -23,7 +23,7 @@ Check the **first** answer. Did it distinguish savings from the remaining budget
 
 Honor required sources and reply format from the first answer. For project work, read the [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), the project's own instructions and the [standards relevant to the task](Engineering_Standards/README.md). Identify the authorized scope and what success looks like. Run the project's checks and report what remains open. Resume from existing task records.
 
-When independent work can overlap, use [parallel worker sessions](QUICKSTART.md#parallel-sessions) on a capable host. The lead assigns separate scopes, verifies results and integrates the changes.
+When independent work can overlap, use [parallel worker sessions](QUICKSTART.md#parallel-sessions) on a capable host. For [cross-checks](QUICKSTART.md#cross-check-a-fixed-candidate), the adapter can assign reviewers and require every named check before a dependent action. See the [control runs](EVALUATION.md#parallel-review) for timing and missed checks.
 
 The [Quick Start](QUICKSTART.md) covers project setup and [optional private context](QUICKSTART.md#optional-private-user-context). Ordinary use requires no specific model, Python environment, separate repository or paid service.
 
@@ -105,7 +105,7 @@ The [AOS version](Specification/SPECIFICATION.md) identifies the rules. Tools an
 | Local tests | [Fast checks](QUICKSTART.md#fast-checks) give early feedback. See [Contributing](CONTRIBUTING.md) for full checks, including the separate Runtime suite. |
 | Windows desktop | [Desk tests](Tools/Tests/test_feedback.py) cover selected actions. Opening `Core_Desk.cmd` and using the [desktop controls](QUICKSTART.md#core-desk) require a separate host check. |
 | Windows checkout | [Path tests](Tools/Tests/test_chat_context.py) check spelling. Verify an actual [checkout transition](QUICKSTART.md#checkout-path-transition) separately on the target filesystem. |
-| Windows execution | [Runtime checks](Runtime/README.md#verify-the-runtime) must confirm ordinary checkpoint writes and generic dispatch stay unavailable. The [pilot](Runtime/test_windows_pilot.py) uses synthetic fixtures. Production execution remains unverified. |
+| Windows execution | [Runtime checks](Runtime/README.md#verify-the-runtime) must confirm ordinary checkpoint writes and generic dispatch stay unavailable. The [pilot](Runtime/test_windows_pilot.py) uses synthetic fixtures. The [Windows comparison](EVALUATION.md#parallel-review) also covers interrupted monitoring of a real child process. Production execution remains unverified. |
 | Hosted checks | Start locally. The optional [workflow](.github/workflows/core-verification.yml) requires [Owner approval](Engineering_Standards/DEVELOPMENT.md#github-actions-and-availability-local-first) for manual dispatch. Check the result for the exact candidate. |
 
 Read [AGENTS.md](AGENTS.md) before maintenance, [Security](SECURITY.md) before running unfamiliar code and [Publication Requirements](PUBLICATION.md) before disclosure or release. The Apache-2.0 [LICENSE](LICENSE), [NOTICE](NOTICE) and prior license rights remain intact.

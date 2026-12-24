@@ -45,6 +45,132 @@ class SessionTests(unittest.TestCase):
         tasks = session_batch(self.plan, self.targets, self.rows, **{**options, **changes})
         return [t["id"] for t in tasks]
 
+    def guarded_review(self):
+        for key in ("a", "b"):
+            self.add(key, target="reply", owner="lead")
+        self.add("publish", kind="write", owner="integrator", after=["a"])
+        self.plan["review"] = dict(author="author", checks=["a", "b"], effects=["publish"],
+                                   reviewers=["author", "lead", "integrator", "first", "second"])
+
+    def test_review_assigns_distinct_workers_and_waits_for_both(self):
+        self.guarded_review()
+        original = deepcopy(self.plan)
+        ready = threading.Barrier(2)
+
+        def dispatch(task):
+            key = task["id"]
+            if key == "publish":
+                for check in ("a", "b"):
+                    self.assertEqual(self.rows[check]["state"], "PASS")
+            else:
+                self.assertEqual(task["owner"], {"a": "first", "b": "second"}[key])
+                self.assertEqual(task["revision"], self.targets["reply"])
+                ready.wait(timeout=10)
+            return self.observe(task)
+
+        self.assertTrue(self.drive(dispatch=dispatch, writes=["publish"])["deliverable"])
+        self.assertCountEqual(self.calls[:-1], ["a", "b"])
+        self.assertEqual(self.calls[-1], "publish")
+        self.assertEqual(self.plan, original)
+        self.assertEqual(self.drive(writes=["publish"])["calls_used"], 0)
+
+    def test_review_failure_blocks_effect_until_new_candidate_and_grant(self):
+        self.guarded_review()
+        self.add("other", kind="write")
+        pin = commitment(self.plan, self.targets)
+        old = self.targets["reply"]
+
+        def dispatch(task):
+            if task["id"] == "b" and task["revision"] == old:
+                self.calls.append("b")
+                return "FAIL", "literal mismatch"
+            return self.observe(task)
+
+        result = self.drive(accepted=pin, capacity=1, dispatch=dispatch, writes=["publish", "other"])
+        self.assertCountEqual(self.calls, ["a", "b", "other"])
+        self.assertEqual(self.rows["b"]["state"], "FAIL")
+        self.assertEqual(result["waiting"]["publish"], ["b"])
+        self.assertFalse(result["deliverable"])
+        prior = deepcopy(self.rows)
+        self.calls.clear()
+        self.targets["reply"] = "b" * 40
+        with self.assertRaises(ValueError):
+            self.drive(accepted=pin, capacity=1, dispatch=dispatch)
+        self.assertEqual((self.calls, self.rows), ([], prior))
+        updated = commitment(self.plan, self.targets)
+        result = self.drive(accepted=updated, capacity=1, dispatch=dispatch)
+        self.assertCountEqual(self.calls, ["a", "b"])
+        for key in ("a", "b"):
+            self.assertEqual(self.rows[key]["state"], "PASS")
+            self.assertNotEqual(self.rows[key]["binding"], prior[key]["binding"])
+        self.assertEqual(self.rows["other"], prior["other"])
+        self.assertFalse(result["deliverable"])
+        self.assertNotIn("publish", self.rows)
+        self.calls.clear()
+        result = self.drive(accepted=updated, capacity=1, dispatch=dispatch, writes=["publish"])
+        self.assertTrue(result["deliverable"])
+        self.assertEqual(self.calls, ["publish"])
+
+    def test_review_preserves_existing_dependencies_and_uncertain_work(self):
+        self.guarded_review()
+        self.add("prior")
+        self.plan["steps"]["publish"]["after"] = ["prior"]
+        for key, state in (("prior", "BLOCKED"), ("b", "UNCERTAIN")):
+            with self.subTest(key=key):
+                self.rows.clear()
+                self.calls.clear()
+
+                def dispatch(task):
+                    if task["id"] == key:
+                        self.calls.append(key)
+                        return state, "hold"
+                    return self.observe(task)
+
+                result = self.drive(capacity=2, writes=["publish"], dispatch=dispatch)
+                self.assertCountEqual(self.calls, ["a", "b", "prior"])
+                self.assertEqual(result["waiting"]["publish"], [key])
+                self.assertEqual(self.rows[key]["state"], state)
+                self.assertFalse(result["deliverable"])
+                self.assertEqual(self.drive(writes=["publish"])["calls_used"], 0)
+
+    def test_review_rejects_conflicts_before_dispatch(self):
+        self.guarded_review()
+        self.add("bridge", after=["a"])
+        original = deepcopy(self.plan)
+        for reviewers in (["first", "first"], ["first", "FIRST"],
+                          ["first", "AUTHOR"], ["LEAD", "first"], ["integrator", "first"]):
+            with self.subTest(reviewers=reviewers):
+                self.plan["review"]["reviewers"] = reviewers
+                with self.assertRaises(ValueError):
+                    self.drive(writes=["publish"])
+        for change in (dict(after=["a"]), dict(after=["bridge"]), dict(after=["publish"]),
+                       dict(target="bridge"), dict(owner="author"), dict(kind="write")):
+            with self.subTest(change=change):
+                self.plan = deepcopy(original)
+                self.plan["steps"]["b"].update(change)
+                with self.assertRaises(ValueError):
+                    self.drive(writes=["publish"])
+        self.assertEqual((self.calls, self.rows), ([], {}))
+
+    def test_review_respects_worker_aliases_in_batch_and_reservations(self):
+        self.guarded_review()
+        self.add("other", owner="FIRST")
+        self.add("write", owner="First", kind="write")
+        self.assertEqual(self.batch(capacity=4, writes=["write"]), ["a", "b"])
+        tasks = session_batch(self.plan, self.targets, {}, capacity=2,
+                              accepted=commitment(self.plan, self.targets))
+        self.assertEqual(tasks[0]["owner"], "first")
+        self.rows["a"] = dict(state="RUNNING", binding=tasks[0]["binding"], evidence="in flight")
+        self.assertEqual(self.batch(capacity=4, writes=["write"]), ["b"])
+
+    def test_review_keeps_the_candidate_fixed_and_respects_stop(self):
+        self.guarded_review()
+        self.assertEqual(self.drive(control=lambda: "stop", writes=["publish"])["status"], "STOP")
+        self.add("build", target="reply", kind="write", owner="first")
+        with self.assertRaisesRegex(ValueError, "fixed candidate"):
+            self.drive(writes=["build", "publish"])
+        self.assertEqual((self.calls, self.rows), ([], {}))
+
     def test_overlap_then_refill_before_slow_sibling_exits(self):
         self.add("c", after=["a"])
         pair = threading.Barrier(2)
@@ -292,3 +418,12 @@ class SessionTests(unittest.TestCase):
         self.assertEqual([t["id"] for t in out["sessions"]], ["a", "b"])
         self.assertFalse(out["deliverable"])
         self.assertEqual(out["running"], {})
+
+        self.guarded_review()
+        self.assertEqual(call("--accepted", pin, "--sessions", "2")[0], 2)
+        pin = commitment(self.plan, self.targets)
+        code, out = call("--accepted", pin, "--sessions", "2", "--write-id", "publish")
+        self.assertEqual(code, 1)
+        self.assertEqual([(t["id"], t["owner"]) for t in out["sessions"]],
+                         [("a", "first"), ("b", "second")])
+        self.assertEqual(out["waiting"]["publish"], ["a", "b"])

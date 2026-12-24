@@ -7,6 +7,7 @@ import re
 import stat
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -236,9 +237,6 @@ def run_python(root,prepared,review_pin,observation,observation_pin,*,store,proj
     else:
         args=[sys.executable,*flags,str(root/result['entrypoint']),*[str(v) for v in result['parameters']]]
     start=time.monotonic()
-    proc=None
-    code=None
-    stage='START_CHILD'
     # Log bytes are observed activity, never evidence of test completion or
     # proof of a hung child. No fixed total timeout or inferred ETA.
     def log_size():
@@ -247,15 +245,29 @@ def run_python(root,prepared,review_pin,observation,observation_pin,*,store,proj
         except (OSError, ValueError, AttributeError):
             return None
     last_size=log_size()
+    try:
+        proc=subprocess.Popen(args,cwd=root,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,shell=False)
+    except (OSError,KeyboardInterrupt) as exc:
+        return _interrupted_child(exc,None,None,log_size())
+    return _observe_child(proc,start,log_size,last_size,progress)
+
+
+def _interrupted_child(exc,proc,code,size):
+    # No forced stop, blind replay, or claim of descendant quiescence.
+    return dict(status='UNVERIFIED',reason='reconcile interrupted or failed dispatch',
+                error_type=type(exc).__name__,exit_code=code,
+                stage='CHILD_EXITED' if code is not None else 'WAIT_CHILD' if proc else 'START_CHILD',
+                pid=proc.pid if proc else None,child_state='EXITED' if code is not None else 'UNKNOWN' if proc else 'NOT_OBSERVED',
+                log_bytes=size,automatic_retry=False,clipboard='NOT_RUN')
+
+
+def _observe_child(proc,start,log_size,last_size,progress):
+    code=None
     last_activity=start
     last_report=None
     try:
-        proc=subprocess.Popen(args,cwd=root,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,shell=False)
-        stage='WAIT_CHILD'
         while True:
             code=proc.poll()
-            if code is not None:
-                stage='CHILD_EXITED'
             tick=time.monotonic()
             size=log_size()
             if size is not None and size!=last_size:
@@ -274,11 +286,16 @@ def run_python(root,prepared,review_pin,observation,observation_pin,*,store,proj
         code=proc.wait()
         return dict(status=reconcile_exit(code),child_exit='PASS' if code==0 else 'FAIL',exit_code=code,elapsed_seconds=round(time.monotonic()-start,3),effect='UNVERIFIED',clipboard='NOT_RUN',pid=proc.pid,stage='CHILD_EXITED',log_bytes=log_size())
     except (OSError,KeyboardInterrupt) as exc:
-        # No forced stop, blind replay, or claim of descendant quiescence.
-        return dict(status='UNVERIFIED',reason='reconcile interrupted or failed dispatch',
-                    error_type=type(exc).__name__,stage=stage,exit_code=code,
-                    pid=proc.pid if proc else None,child_state='EXITED' if code is not None else 'UNKNOWN' if proc else 'NOT_OBSERVED',
-                    log_bytes=log_size(),automatic_retry=False,clipboard='NOT_RUN')
+        return _interrupted_child(exc,proc,code,log_size())
+    finally:
+        if proc.returncode is None:
+            # Retain and reap the direct child while the host lives. Never block
+            # the caller or settle the durable attempt from a late exit.
+            try:
+                threading.Thread(target=proc.wait,daemon=True).start()
+            except RuntimeError:
+                # Startup can fail during shutdown. Preserve the original error.
+                pass
 
 
 def result_text(attempt_id,result):
