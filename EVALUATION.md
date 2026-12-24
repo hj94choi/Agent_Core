@@ -21,6 +21,14 @@ The [0.18.0 starter](https://github.com/hj94choi/Agent_Core/tree/c735eb86118ff11
 
 Omitting the difference counted as a miss. Correctly computing the budget left did not earn a point for savings. Some earlier candidates scored worse than the control. These observations informed revisions and candidate selection. They cannot isolate an instruction effect. The table covers the selected round and excludes pilots. Recommendation criteria fell from 18/18 without instructions to 17/18 with the selected starter. Original chats and local work records are private. The counts are reported observations, not independently auditable transcripts.
 
+## Exact output
+
+A string such as `v2[1]` is valid inside a JSON string field. If the field requires `v2`, the extra marker is a value error. If the requested identifier is literally `v2[1]`, removing the suffix is also an error. Never repair or overwrite the observed reply when scoring it.
+
+Compare fresh first replies to the same task. Record the exact instruction revision, prompt, available sources, model and tools. Check JSON syntax and field count first. Score each field in order with the requested type. Count missing evidence separately from wrong values. Report exact values as delivered. For a separate content score, discount only independently identified citation annotations. Keep the original score when attribution cannot be distinguished from data. A correct value does not establish source access.
+
+The [starter](CHATGPT.md#one-time-setup) went from 1,500 to 1,495 characters. It retains both source addresses and the feedback check. The generic “Use exact format” reminder now names field order, types, literal values and separate attribution. The price formulas and first-run wording are unchanged. Keeping the metadata link and review trigger took priority over the 1,400-character target.
+
 ## Repeat the chat comparison
 
 This is a proposed five-prompt test for future runs. It is separate from the historical six-question exercise above.

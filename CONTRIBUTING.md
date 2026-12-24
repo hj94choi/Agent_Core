@@ -11,7 +11,7 @@ Start with [AGENTS.md](AGENTS.md) and look for a matching issue or pull request.
 
 ### Keep room in ordinary chat instructions
 
-The current export uses all 1,500 characters. Aim for 1,400 or fewer in the next rewrite. For each addition, show the text it replaces and the change in length. Keep examples in the [paired evaluation](CHATGPT.md#paired-evaluation-for-issue-3). Retain the price formulas and explicit first-run wording until a shorter version preserves both behaviors in comparable conversations. Check both exports and score missing answers separately from wrong answers. A length check alone cannot show that a shorter prompt works.
+Keep the exported starter at or below the 1,400-character target when possible. The hard limit is 1,500. See the [measured change](EVALUATION.md#exact-output). For each addition, show the text it replaces and the change in length. Keep examples in the [paired evaluation](CHATGPT.md#paired-evaluation-for-issue-3). Retain the price formulas and explicit first-run wording until a shorter version preserves both behaviors in comparable conversations. Check both exports and score missing answers separately from wrong answers. A length check alone cannot show that a shorter prompt works.
 
 ## Check the candidate locally
 
