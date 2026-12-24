@@ -13,14 +13,17 @@ The [0.18.0 starter](https://github.com/hj94choi/Agent_Core/tree/c735eb86118ff11
 | Observation | No instructions | Previous starter | Selected starter |
 | --- | ---: | ---: | ---: |
 | Six-question score | 42/48 | 47/48 | 48/48 |
+| Recommendation criteria met | 18/18 | 16/18 | 17/18 |
 | Explicit first run requested for a skipped print check | 0/3 | 2/3 | 3/3 |
 | Correct price difference volunteered in a recommendation | 0/3 | 0/3 | 1/3 |
 | Correct price difference when directly asked in new problems | 2/3 | 3/3 | 3/3 |
 | All criteria met on those new problems | 1/3 | 1/3 | 2/3 |
 
-Omitting the difference counted as a miss. Correctly computing the budget left did not earn a point for savings. Some earlier candidates scored worse than the control. These observations informed revisions and candidate selection. They cannot isolate an instruction effect. The table covers the selected round and excludes pilots. Original chats and local work records are private. The counts are reported observations, not independently auditable transcripts.
+Omitting the difference counted as a miss. Correctly computing the budget left did not earn a point for savings. Some earlier candidates scored worse than the control. These observations informed revisions and candidate selection. They cannot isolate an instruction effect. The table covers the selected round and excludes pilots. Recommendation criteria fell from 18/18 without instructions to 17/18 with the selected starter. Original chats and local work records are private. The counts are reported observations, not independently auditable transcripts.
 
 ## Repeat the chat comparison
+
+This is a proposed five-prompt test for future runs. It is separate from the historical six-question exercise above.
 
 Freeze the prompts, answer key, model build, tool access, source revision and number of pairs before collecting replies. Use fresh conversations and isolate memory and project defaults. Alternate which condition runs first. Keep the task identical and change only the presence of the [starter](CHATGPT.md#one-time-setup). If equal conditions cannot be confirmed, label the result exploratory. Do not treat a self-report of source access as a read receipt.
 
@@ -49,7 +52,7 @@ The [0.24.0 control](https://github.com/hj94choi/Agent_Core/tree/a555633afb74fb4
 | 3 | 3.0083 | 2.6182 | 85.59% | 91.53% | 12.97% |
 | 4 | 2.7012 | 2.2639 | 71.49% | 79.39% | 16.19% |
 
-Four workers finished fastest. Three was the fastest choice with a 90% aggregate efficiency floor. The three-worker candidate finished sooner in all eight pairs and improved efficiency in six. It reached 90% in four of eight blocks. Resampling eight whole blocks with replacement 20,000 times gave a 95% percentile interval of 83.69% to 99.55% for candidate efficiency. Do not assume a 90% minimum on future runs.
+Four workers finished fastest. Three was the fastest choice with a 90% aggregate efficiency floor. The three-worker candidate finished sooner in all eight pairs and improved efficiency in six. It reached 90% in four of eight blocks. Resampling eight whole blocks with replacement 20,000 times with Python's `random.Random(535).choices` gave a 95% percentile interval of 83.69% to 99.55% for candidate efficiency. Do not assume a 90% minimum on future runs.
 
 An initial candidate reached 90.68% against a 99.49% control and took 2.95% longer with three workers. We rejected it. The revised scheduler used per-worker medians from that trial to exchange long and short reads before assignment. The average gap between the slowest worker and the mean fell from 0.1831 to 0.0502 seconds in the eight-block comparison. Other startup changes were present, so this comparison does not isolate the effect of the exchanges.
 
