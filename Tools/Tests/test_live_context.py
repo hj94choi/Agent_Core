@@ -3,7 +3,8 @@
 import base64
 import hashlib
 from http.client import IncompleteRead
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timedelta
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
@@ -16,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import core
 from Agent_Harness.context import (
     GITHUB_API, GITHUB_REPOSITORY_ID, GUIDE, SPECIFICATION, SPECIFICATION_URL,
-    github_context, prepare_context, read_public_json,
+    github_context, live_index, prepare_context, read_public_json,
 )
 from Agent_Harness.git_source import SourceError
 
@@ -223,3 +224,77 @@ class LiveContextTests(unittest.TestCase):
             response.read.return_value = b'{"id":'
             with self.assertRaisesRegex(SourceError, "malformed JSON"):
                 read_public_json(GITHUB_API)
+
+    def index_file(self, headings="### CAN-010 — Example\n### FBK-040 — Feedback\n"):
+        self.repository["default_branch"] = "main"
+        data = self.specification + headings.encode()
+        blob = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+        self.file.update(size=len(data), sha=blob, content=base64.b64encode(data).decode())
+
+    def test_live_index_returns_only_verified_metadata_and_ordered_rule_ids(self):
+        self.index_file()
+        result = live_index(fetch=self.fetch)
+        self.assertEqual(self.urls, [
+            GITHUB_API, f"{GITHUB_API}/git/ref/heads/main",
+            f"{GITHUB_API}/contents/{SPECIFICATION}?ref={self.commit}",
+        ])
+        observed = result.pop("observed_at")
+        self.assertIn("T", observed)
+        self.assertEqual(datetime.fromisoformat(observed.replace("Z", "+00:00")).utcoffset(), timedelta(0))
+        self.assertEqual(result, {
+            "status": "READY", "source": "GITHUB_MAIN", "kind": "RULE_INDEX",
+            "repository_id": GITHUB_REPOSITORY_ID, "commit": self.commit, "blob": self.file["sha"],
+            "path": SPECIFICATION, "url": SPECIFICATION_URL.replace("/main/", f"/{self.commit}/"),
+            "version": "0.10.1", "rule_ids": ["CAN-010", "FBK-040"],
+        })
+
+    def test_live_index_rejects_incomplete_or_wrong_identity_before_reading_main(self):
+        self.index_file()
+        valid = self.repository.copy()
+        for field, wrong in (("id", 123), ("full_name", "other/Agent_Core"), ("default_branch", "dev")):
+            for value in (None, wrong):
+                with self.subTest(field=field, value=value):
+                    self.repository = valid.copy()
+                    if value is None:
+                        del self.repository[field]
+                    else:
+                        self.repository[field] = value
+                    self.urls.clear()
+                    with self.assertRaises(SourceError):
+                        live_index(fetch=self.fetch)
+                    self.assertEqual(self.urls, [GITHUB_API])
+
+    def test_live_index_rejects_bad_blob_and_invalid_headings(self):
+        self.index_file()
+        self.file["sha"] = "0" * 40
+        with self.assertRaises(SourceError):
+            live_index(fetch=self.fetch)
+        for headings in ("", "### CAN-010 — First\n### CAN-010 — Second\n",
+                         "### CAN-010 — First\n### FBK-04 — Malformed\n",
+                         "### CAN-010 — First\n~~~\n### FBK-040 — Example\n~~~\n"):
+            with self.subTest(headings=headings), self.assertRaises(SourceError):
+                self.index_file(headings)
+                live_index(fetch=self.fetch)
+
+    def test_live_index_cli_routes_only_explicit_live_index_requests(self):
+        args = ["prepare", "--live", "--index"]
+        self.index_file()
+        record = live_index(fetch=self.fetch)
+        with patch("Agent_Harness.context.live_index", return_value=record) as index, \
+                patch("Agent_Harness.context.prepare_context") as prepare:
+            with redirect_stdout(StringIO()) as output:
+                self.assertEqual(core.main(args), 0)
+            index.assert_called_once_with()
+            self.assertEqual(json.loads(output.getvalue()), record)
+            index.side_effect = SourceError("network error")
+            with redirect_stdout(StringIO()) as output:
+                self.assertNotEqual(core.main(args), 0)
+            self.assertEqual(json.loads(output.getvalue()), {"status": "UNVERIFIED", "reason": "network error"})
+            index.reset_mock()
+            for invalid in (["prepare", "--index"], args + ["--ref", self.commit],
+                            args + ["--recheck"], ["snapshot", "--index"]):
+                with self.subTest(args=invalid), redirect_stderr(StringIO()), self.assertRaises(SystemExit) as error:
+                    core.main(invalid)
+                self.assertEqual(error.exception.code, 2)
+            index.assert_not_called()
+            prepare.assert_not_called()

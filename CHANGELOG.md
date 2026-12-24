@@ -7,6 +7,8 @@ Entries record integrated source changes and their evidence, not formal releases
 ### Keep source markers out of exact data fields
 
 - AOS 0.25.1 checks source support, syntax and literal values separately. An attribution requirement still applies when the requested format leaves no source field.
+- AUT-080 checks for worthwhile independent work before a long wait and accounts for review and contention.
+- A live rule index can pass verified revision evidence to a chat without copying rule bodies or falling back to an older local snapshot.
 - The ChatGPT starter and portable checklist apply the same distinction. The exported starter fits the 1,500-character limit. Existing host settings require a separate update.
 - [Compare the two scores](EVALUATION.md#exact-output) and keep source access separate from a correct guess.
 

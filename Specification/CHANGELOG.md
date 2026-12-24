@@ -4,7 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
-| 0.25.1 | FIN-030 checks evidence and exact field values separately, including attribution conflicts. No IDs added or retired. |
+| 0.25.1 | FIN-030 checks evidence and exact field values separately, including attribution conflicts. AUT-080 reassesses eligible work before waiting. No IDs added or retired. |
 | 0.25.0 | AUT-080 selects worker counts from matched times, distinguishes target attainment from incremental benefit and verifies external review findings. No IDs added or retired. |
 | 0.24.0 | AUT-080 compares matched parallel workloads in both orders and rejects gains caused by slowing serial work. No IDs added or retired. |
 | 0.23.0 | AUT-080 checks variation and repeated setup costs, keeps validation and isolation, and distinguishes useful work from elapsed time in sustained trials. No IDs added or retired. |

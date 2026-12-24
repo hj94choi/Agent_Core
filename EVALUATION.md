@@ -27,7 +27,7 @@ A string such as `v2[1]` is valid inside a JSON string field. If the field requi
 
 Compare fresh first replies to the same task. Record the exact instruction revision, prompt, available sources, model and tools. Check JSON syntax and field count first. Score each field in order with the requested type. Count missing evidence separately from wrong values. Report exact values as delivered. For a separate content score, discount only independently identified citation annotations. Keep the original score when attribution cannot be distinguished from data. A correct value does not establish source access.
 
-The [starter](CHATGPT.md#one-time-setup) went from 1,500 to 1,495 characters. It retains both source addresses and the feedback check. The generic “Use exact format” reminder now names field order, types, literal values and separate attribution. The price formulas and first-run wording are unchanged. Keeping the metadata link and review trigger took priority over the 1,400-character target.
+The [starter](CHATGPT.md#one-time-setup) went from 1,500 to 1,497 characters. It retains both source addresses and the feedback check. The generic “Use exact format” reminder now names field order, types, literal values and separate attribution. The price formulas and first-run wording are unchanged. Keeping the metadata link and review trigger took priority over the 1,400-character target.
 
 ## Repeat the chat comparison
 
