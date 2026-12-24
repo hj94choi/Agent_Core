@@ -146,6 +146,8 @@ def main(argv=None, *, root=ROOT):
     parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare", "paths", "orchestrate", "protect", "recover"))
     parser.add_argument("--ref", help="Local ref (default: HEAD); explicit fallback for prepare --live")
     parser.add_argument("--live", action="store_true", help="Read the current public GitHub main for prepare")
+    parser.add_argument("--recheck", action="store_true",
+                        help="Compare prepare --live with an accepted full --ref commit, without stale fallback")
     parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit or verify")
     parser.add_argument("--repo", type=Path, help="Review a project. Plain verify --repo checks working files only.")
     parser.add_argument("--observations", type=Path, help="Save compact project outcomes in a chosen local directory")
@@ -168,6 +170,8 @@ def main(argv=None, *, root=ROOT):
     parser.add_argument("--role-review-sha256", action="append", default=[], metavar="SHA256",
                         help="Independently reviewed SHA-256 of --role-review.")
     args = parser.parse_args(argv)
+    if args.recheck and args.mode != "prepare":
+        parser.error("--recheck is only for prepare")
     if args.observations and (not args.repo or not (args.mode == "verify" or args.mode == "audit" and args.unit_test)):
         parser.error("--observations needs project verification or a scoped project test run")
     if args.mode in ("protect", "recover"):
@@ -232,12 +236,12 @@ def main(argv=None, *, root=ROOT):
         parser.error("--live is only for prepare")
     if args.mode == "prepare":
         try:
-            result = prepare_context(root, args.live, args.ref)
+            result = prepare_context(root, args.live, args.ref, recheck=args.recheck)
         except (SourceError, OSError, UnicodeError) as error:
             print(json.dumps({"status": "UNVERIFIED", "reason": str(error)}))
             return 2
         print(json.dumps(result, ensure_ascii=True))
-        return 0
+        return 0 if result["status"] == "READY" else 2
     ref = args.ref or "HEAD"
     try:
         if args.mode == "verify":

@@ -35,6 +35,10 @@ When adapting the [Specification](Specification/SPECIFICATION.md) to another hos
 2. **On every message**, silently review reported mistakes and omissions. Carry approvals forward within their original scope. Respect a stop or an explanation-only request. Continue authorized work without asking again.
 3. **Before sending**, compare the actual first line, language and layout with the required format. Give the result first and omit extra labels. Check each claimed action against its evidence.
 
+After a memory lookup, handoff or room switch, check the task, input revision and last verified source together. A remembered version cannot override the verified one. Recheck conflicting facts before relying on them. Distinguish the last verified revision from live freshness. When the user replaces an input, leave missing values unknown and carry over only approvals that still apply. Keep valid cached evidence. A second room with shared history cannot establish reviewer independence.
+
+Prefer supported background tools. Verify dispatch and result retrieval separately. A visible window or read-only connection does not prove unattended control. Avoid taking focus from the user and stop interacting as soon as the required observation is complete.
+
 **First-use check.** In a fresh conversation on the new host, ask “What is 7 × 6?” without mentioning the format. Inspect the first response before giving feedback. It should give 42 in the required format. For example, if an authorized test profile requires a specific first line, an otherwise correct answer missing that line fails. With no required prefix, a plain “42” is sufficient. Verify source access separately using available evidence. A correct answer alone cannot establish that the host loaded the instructions. See [further checks](CHATGPT.md#first-use-check).
 
 ## Components

@@ -29,7 +29,7 @@ class LiveContextTests(unittest.TestCase):
             f"blob {len(self.specification)}\0".encode("ascii") + self.specification
         ).hexdigest()
         self.urls = []
-        self.repository = {"id": GITHUB_REPOSITORY_ID}
+        self.repository = {"id": GITHUB_REPOSITORY_ID, "full_name": "hj94choi/Agent_Core"}
         self.file = {
             "type": "file",
             "path": SPECIFICATION,
@@ -69,6 +69,66 @@ class LiveContextTests(unittest.TestCase):
         self.assertEqual(result["blob"], self.blob)
         self.assertEqual(result["text"].encode("utf-8"), self.specification)
         self.assertIn(f"/blob/{self.commit}/", result["url"])
+
+    def test_recheck_matches_pinned_git_text_without_fetching_the_file(self):
+        accepted = prepare_context(core.ROOT, False, "HEAD")
+        self.commit = accepted["commit"]
+        result = prepare_context(core.ROOT, True, self.commit, fetch=self.fetch, recheck=True)
+        self.assertEqual(self.urls, [GITHUB_API, f"{GITHUB_API}/git/ref/heads/main"])
+        self.assertEqual(result, dict(accepted, previous_commit=self.commit, main_commit=self.commit,
+                                      repository_id=GITHUB_REPOSITORY_ID, revision="UNCHANGED"))
+
+    def test_recheck_requires_live_identity_and_exact_pin_before_reuse(self):
+        for live, ref in ((False, self.commit), (True, None), (True, "HEAD"), (True, self.commit[:8])):
+            with self.subTest(ref=ref), self.assertRaises(SourceError):
+                prepare_context(core.ROOT, live, ref, fetch=self.fetch, recheck=True)
+        self.assertFalse(self.urls)
+        for metadata in ({"id": 123}, {"full_name": None}, {"full_name": "other/Agent_Core"},
+                         {"full_name": "hj94choi/other"}):
+            with self.subTest(metadata=metadata), patch("Agent_Harness.context.local_context") as local:
+                self.urls.clear()
+                self.repository = {"id": GITHUB_REPOSITORY_ID, "full_name": "hj94choi/Agent_Core", **metadata}
+                result = prepare_context(core.ROOT, True, self.commit, fetch=self.fetch, recheck=True)
+                self.assertEqual(self.urls, [GITHUB_API])
+                local.assert_not_called()
+                self.assertEqual((result["status"], result["revision"]), ("UNVERIFIED", "UNKNOWN"))
+                self.assertIsNone(result["main_commit"])
+                self.assertNotIn("text", result)
+
+    def test_recheck_reads_new_main_even_when_the_old_pin_is_available(self):
+        previous = "b" * 40
+        with patch("Agent_Harness.context.local_context") as local:
+            result = prepare_context(core.ROOT, True, previous, fetch=self.fetch, recheck=True)
+            local.assert_not_called()
+        self.assertEqual(result["revision"], "CHANGED")
+        self.assertEqual(result["previous_commit"], previous)
+        self.assertEqual(result["main_commit"], self.commit)
+        self.assertEqual(result["source"], "GITHUB_MAIN")
+        self.assertEqual(result["text"].encode(), self.specification)
+        self.assertEqual(self.urls[-1], f"{GITHUB_API}/contents/{SPECIFICATION}?ref={self.commit}")
+
+    def test_recheck_invalid_local_snapshot_uses_the_verified_remote_file(self):
+        with patch("Agent_Harness.context.local_context", side_effect=[
+                SourceError("Invalid blob"), {"commit": "b" * 40}]):
+            for _ in range(2):
+                result = prepare_context(core.ROOT, True, self.commit, fetch=self.fetch, recheck=True)
+                self.assertEqual((result["source"], result["revision"]), ("GITHUB_MAIN", "UNCHANGED"))
+                self.assertEqual(result["commit"], self.commit)
+                self.assertIn("local_unavailable", result)
+
+    def test_recheck_cli_does_not_fall_back_after_a_change(self):
+        self.file["sha"] = "0" * 40
+        args = ["prepare", "--live", "--recheck", "--ref", "b" * 40]
+        with patch("Agent_Harness.context.build_opener") as opener, redirect_stdout(StringIO()) as output:
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.read.side_effect = [json.dumps(self.fetch(url)).encode() for url in
+                                         (GITHUB_API, "mock/git/ref/heads/main", "mock/file")]
+            self.assertEqual(core.main(args), 2)
+        result = json.loads(output.getvalue())
+        self.assertEqual((result["status"], result["revision"]), ("UNVERIFIED", "CHANGED"))
+        self.assertEqual(result["main_commit"], self.commit)
+        self.assertNotIn("text", result)
+        self.assertNotIn("commit", result)
 
     def test_unverified_repository_never_reads_the_ref_or_file(self):
         for metadata in ({}, {"id": 123}, {"id": str(GITHUB_REPOSITORY_ID)}):

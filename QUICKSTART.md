@@ -14,6 +14,8 @@ Point the host to the current rules or a verified copy and the actual project en
 
 For substantial work, update the existing authorized task record with scope, revision, effects, open checks and recovery point. Verify persistence. Resume only the same task after reconciling current source and effects. Keep optional tools optional. A missing mandatory check blocks its dependent action.
 
+If remembered rules conflict, run `python -B Tools/core.py prepare --live --recheck --ref VERIFIED_SHA` with the full commit from the last verified source. The optional check verifies the GitHub repository ID, owner, name and main commit. It reads validated local Git text only for an exact match (`LOCAL_COMMIT`) and otherwise fetches the pinned file (`GITHUB_MAIN`). Apply only a `READY` result. Compare `previous_commit` and `main_commit` using `revision` (`UNCHANGED`, `CHANGED` or `UNKNOWN`). On `UNVERIFIED` (exit 2), keep any authorized fallback labeled as such. The check returns no stale text and leaves memory unchanged.
+
 ## Coordinate a substantial change
 
 The [execution rules](Specification/SPECIFICATION.md#8-execution-aut) apply even in a chat with no tools. Start with the user's goal, accepted behavior, exclusions and how to observe success. For a faster list view, for example, keep keyboard focus, keep a removed progress bar absent, and measure refresh time together with memory. Defer a speculative cache until repeated work is measured. Verify the changed product. A layout calculation alone cannot prove the rendered view or focus transfer.
