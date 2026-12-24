@@ -2,6 +2,8 @@
 
 Agent Core gives an AI assistant written instructions for checking facts, handling corrections and keeping track of unfinished work. You can try it in ChatGPT without installing anything. For other assistants, start with [the portable checklist](#portable-checklist).
 
+**[What changed in practice?](EVALUATION.md)** Compare measured worker times, exploratory answer scores and unresolved questions. The three-worker checks finished 12.97% sooner on one host. A controlled benefit to ordinary chat quality remains unverified.
+
 ## Try it in five minutes
 
 1. Open [One-time setup](CHATGPT.md#one-time-setup) and copy the text inside the first code block.

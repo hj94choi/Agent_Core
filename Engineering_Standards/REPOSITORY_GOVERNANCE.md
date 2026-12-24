@@ -135,6 +135,12 @@ For routine integration under verified standing Owner delegation, pin the PR hea
 
 A branch's protected=false status is a warning but does not fully establish whether other repository rulesets apply. Inspect actual current controls and product-plan limitations before claiming server-side enforcement.
 
+## Project language
+
+Use English by default for new and revised project material, including work in private repositories that may be shared later. This covers documentation, comments, code identifiers, validation reports, commit subjects, issues and pull requests. Follow explicit project or owner language requirements. Keep established localized controls, exact quotations, test inputs and language-specific examples intact. Describe them in English when needed. Conversation language is a separate choice.
+
+Review the changed lines and the affected entry points before handoff or integration. Correct unintended language drift and explain deliberate exceptions. Do not rewrite history or change product names, identifiers or translations merely to conform.
+
 ## Documentation lifecycle
 
 Keep current guidance distinct from historical evidence. Reuse existing files and their established locations; the following roles do not require a fixed layout or additional files.
