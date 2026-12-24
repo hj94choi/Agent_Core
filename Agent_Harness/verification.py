@@ -9,7 +9,7 @@ import secrets
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 import unittest
 
 from .context import INSTRUCTION_LIMIT, SPECIFICATION, read_context
@@ -20,6 +20,7 @@ from .unittest_runner import cases, run_suite
 
 
 VALIDATOR = "Specification/Tools/validate_specification.py"
+PROJECT_TEST_TIMEOUT = 1800
 
 
 def regular_files(root, commit):
@@ -367,8 +368,11 @@ def project_receipt(child, request, commit):
     return dict(summary, **receipt, status="PASS"), 0
 
 
-def verify_project_unittest(root, commit, selectors, expected_tests, *, required_tests=()):
+def verify_project_unittest(root, commit, selectors, expected_tests, *, required_tests=(),
+                            timeout=PROJECT_TEST_TIMEOUT):
     """Run reviewed, finite project tests. Imports execute code before selection."""
+    if type(timeout) is not int or not 1 <= timeout <= 86400:
+        raise SourceError("Project test timeout must be 1 to 86400 whole seconds.")
     if (resolve_commit(root, commit) != commit or type(expected_tests) is not int
             or expected_tests < 1 or not selectors or not _names(selectors) or len(selectors) > 128
             or not _names(required_tests) or len(set(required_tests)) != len(required_tests)):
@@ -381,11 +385,23 @@ def verify_project_unittest(root, commit, selectors, expected_tests, *, required
                    required=required_tests, sources=list(sources))
     runner = Path(__file__).resolve().with_name("unittest_runner.py")
     # -B suppresses writes but can still load stale ignored bytecode.
-    with TemporaryDirectory() as cache:
-        child = subprocess.run(
-            [sys.executable, "-I", "-B", "-X", f"pycache_prefix={cache}", str(runner)],
-            cwd=root, input=json.dumps(request).encode("ascii"), stdout=subprocess.PIPE)
+    # Do not wait for a pipe held open by a descendant after the runner exits.
+    with TemporaryDirectory() as cache, TemporaryFile() as data, TemporaryFile() as output:
+        data.write(json.dumps(request).encode("ascii"))
+        data.seek(0)
+        try:
+            child = subprocess.run(
+                [sys.executable, "-I", "-B", "-X", f"pycache_prefix={cache}", str(runner)],
+                cwd=root, stdin=data, stdout=output, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            child = None
+        else:
+            output.seek(0)
+            child.stdout = output.read()
     require_checkout(root, commit)
     check_checkout_paths(root, commit)
     check_execution_inputs(root, commit)
+    if child is None:
+        return dict(commit=commit, expected_tests=expected_tests, required_tests=list(required_tests),
+                    status="UNVERIFIED", reason="timeout", stage="child", timeout_seconds=timeout), 2
     return project_receipt(child, request, commit)

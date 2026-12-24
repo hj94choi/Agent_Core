@@ -157,6 +157,8 @@ def main(argv=None, *, root=ROOT):
     parser.add_argument("--unit-test", action="append", default=[], metavar="SELECTOR",
                         help="Run reviewed finite unittest selectors after exact scope audit; repeat per selector")
     parser.add_argument("--expected-tests", type=int, help="Exact required test count for --unit-test")
+    parser.add_argument("--test-timeout", type=int, metavar="SECONDS",
+                        help="Project test runner timeout in seconds (default 1800, maximum 86400)")
     parser.add_argument("--require-test", action="append", default=[], metavar="ID",
                         help="Require this exact test ID in the selected suite. Repeat for each required case.")
     parser.add_argument("--baseline-receipt", type=Path, metavar="JSON",
@@ -174,7 +176,8 @@ def main(argv=None, *, root=ROOT):
         parser.error("orchestrate reads a JSON request from stdin and takes no options")
 
     from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
-    from Agent_Harness.verification import (audit_files, baseline_outcomes, baseline_receipt, checked_outcomes,
+    from Agent_Harness.verification import (PROJECT_TEST_TIMEOUT, audit_files, baseline_outcomes,
+                                            baseline_receipt, checked_outcomes,
                                             check_context, check_checkout_paths, compare_outcomes,
                                             read_role_review, verify_core, verify_project_unittest)
 
@@ -182,8 +185,8 @@ def main(argv=None, *, root=ROOT):
     if args.mode == "verify" and args.repo:
         try:
             if not args.baseline_receipt:
-                if args.expected_tests is not None or any(v for k, v in vars(args).items()
-                                                          if k not in {"mode", "repo", "observations"}):
+                if args.expected_tests is not None or args.test_timeout is not None or any(
+                        v for k, v in vars(args).items() if k not in {"mode", "repo", "observations"}):
                     parser.error("Plain verify --repo accepts only the project root")
                 from Agent_Harness.workspace import audit_workspace
                 started = time.monotonic_ns()
@@ -206,6 +209,8 @@ def main(argv=None, *, root=ROOT):
         except (OSError, SourceError) as error:
             print(f"Agent Core: {error}", file=sys.stderr)
             return 2
+    if args.test_timeout is not None and (not args.unit_test or not 1 <= args.test_timeout <= 86400):
+        parser.error("--test-timeout needs a project test run and 1 to 86400 seconds")
     if args.role_review or args.role_review_sha256:
         if len(args.role_review) != 1 or len(args.role_review_sha256) != 1 or not args.require_test:
             parser.error("Supply one --role-review and --role-review-sha256 with explicit --require-test IDs")
@@ -264,7 +269,8 @@ def main(argv=None, *, root=ROOT):
                 started = time.monotonic_ns()
                 receipt, status = verify_project_unittest(
                     args.repo or root, ref, args.unit_test, args.expected_tests,
-                    required_tests=required)
+                    required_tests=required,
+                    timeout=PROJECT_TEST_TIMEOUT if args.test_timeout is None else args.test_timeout)
                 if args.baseline_receipt:
                     receipt.update(baseline_receipt_sha256=digest,
                                    comparison=compare_outcomes(before, receipt))

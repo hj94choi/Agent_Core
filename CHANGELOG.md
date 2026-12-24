@@ -10,6 +10,7 @@ Entries record integrated source changes and their evidence, not formal releases
 - Hosts with measured differences between workers can rebalance independent reads within each round before reserving them.
 - Delivery commands avoid loading path handling. A single canonical commitment skips option parsing while retaining the same validation. Read-only planning defers worker-only imports.
 - A portable first-use check covers required format sources and approval carryover on other chat hosts. The existing ChatGPT starter text is unchanged.
+- A refused backup selection no longer reserves its destination. Scoped project test runs have a configurable child timeout and retain no passing evidence when the runner times out.
 
 ### Check parallel efficiency against the matching serial path
 
