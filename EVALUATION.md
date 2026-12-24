@@ -57,6 +57,45 @@ The table counts calls by expected outcome. Timing reveals another error. The le
 
 The lead plan called the counter on the literal mismatch, blocked and uncertain results, and both assignment faults. The manual control prevented the first three. The candidate rejected both invalid assignments before dispatch. All arms rejected stale pins and honored pause and absent authority. No external publication occurred in these tests. [Session regressions](Tools/Tests/test_sessions.py) cover these requirements, including inconsistent case in worker IDs and fresh receipts after a candidate change.
 
+### Review overhead
+
+In the six earlier pairs, the difference between medians was +3.71 ms. The median of the paired differences was **−5.63 ms**. Dropping one pair at a time moved the difference between medians from −1.08% to +6.43%. The middle observations by total time spent 5.82 ms longer between first dispatch and last child return with automatic assignment. That interval includes worker and host variation. The original comparison used different code revisions and cannot attribute a 2.7% penalty to the scheduler.
+
+There was a separate, reproducible cost. The adapter revalidated the same graph when checking the pin, assigning reviewers, planning each refill and checking the host store. In a separate probe of this three-step workload, one manual run validated 39 times and one automatic run validated 46 times. A [single run](Agent_Harness/delivery.py) now validates one private snapshot. The next run validates again. Host reads, reservation checks, control signals and explicit grants remain live. Capturing grants before the first read also prevents that callback from adding a write.
+
+#### How to compare
+
+Use the [0.26.0 control](https://github.com/hj94choi/Agent_Core/tree/dba4d6ffcb472a07a8d2e5d7397606b0a45b2ee4) for both baseline plans and the specification input in every arm. The updated adapter has Git blob `8a72af43d5fa20e769bc1cb13c6328376a0ba896`. Use the same two checks and counter described above, with both reads required in every arm. Use Python 3.12.10 on Windows, two slots and an in-memory compare-and-swap store. Run 12 blocks. Rotate the labels A through D in the order A, B, D, C by one position per block, repeating the four orders three times. Use a fresh interpreter per arm and block.
+
+Time 50 `session_batch` calls after pinning, 10 `run_sessions` calls with in-process checks and one run with two separate child processes in each block. For the runs, start before computing the commitment and finish after collection. Exclude outer interpreter startup, plan construction, the separate call-count probe and replay. Take medians within each block, then across blocks. Ranges show the lowest and highest block values. All times are in milliseconds.
+
+| Arm | Batch | In-process run (range) | Two children (range) |
+| --- | ---: | ---: | ---: |
+| A. Baseline manual | 0.125 | 4.009 (3.37–5.60) | 110.03 (91.88–140.41) |
+| B. Baseline automatic | 0.205 | 5.262 (4.40–7.76) | 108.53 (100.28–165.15) |
+| C. Updated automatic | 0.097 | 2.784 (1.99–4.03) | 108.50 (91.10–135.32) |
+| D. Updated manual | 0.077 | 2.626 (1.82–3.98) | 111.18 (102.29–137.80) |
+
+The in-process target was at least 10% less time and a majority of paired wins against B. C took 47.1% less time and won 12/12. Against D, C still took 6.0% longer in process and won 3/12. Automatic assignment checks reviewer eligibility and derives dependencies that D receives ready to use. Both automatic arms held all nine negative cases above. Both manual arms allowed the two assignment faults.
+
+Both child dispatch intervals overlapped in all 48 runs. Removing the interval from first dispatch through last child return left a median of 2.582 ms for B and 1.466 ms for C. This residual includes host work. The full two-child time fell only 0.03% against B (7/12 wins) and 1.39% against A (7/12). Neither met the threshold of more than 2% and a majority of wins. Against D the saving was 2.41% (8/12). Timings depend on local child startup and scheduling. The original 2.7% gap did not recur reliably.
+
+#### Sustained repository checks
+
+Use the same adapters A, B and C on the frozen 0.26.0 control checkout. Run all six orders in turn. Change the child Python hash seed once per block, starting at 172901. End at the first full set of six orders with at least 7,200 seconds of measured trials or at 36 blocks. The host completed 30 blocks. Time from plan construction to return after the counter. Include both child launches, collection and any scheduled pause and resume. Exclude the outer launcher, source checks and replay probe. Count concurrent work once.
+
+One child ran `Tools.Tests.test_project_unittest` (31 tests). A second ran 91 tests from `test_sessions`, `test_parallel_review`, `test_delivery`, `test_session_order`, `test_delivery_startup`, `test_command_routing`, `test_feedback_hook` and `test_read_queues` via `python -B -m unittest`. Require both exit codes, test counts and final summaries to pass before the counter. The same 122 tests were repeated 90 times. All 10,980 executions passed in 7,908.59 measured seconds.
+
+| Adapter | Total seconds | Median seconds (range) | Updated automatic wins in 30 pairs |
+| --- | ---: | ---: | ---: |
+| Baseline manual | 2631.05 | 91.86 (68.14–107.33) | 16 |
+| Baseline automatic | 2654.16 | 93.59 (67.82–107.29) | 17 |
+| Updated automatic | 2623.38 | 92.08 (67.91–105.02) | — |
+
+The updated automatic median was 1.61% lower than the baseline automatic median and 0.23% higher than the baseline manual median. Total time was 1.16% and 0.29% lower, respectively. Neither comparison met the 2% threshold. Host conditions varied substantially across the run.
+
+Every third block, return after the reads, pause, restore serialized receipts and continue. All 30 scripted resumptions ran only the remaining counter. Every trial recorded two overlapping children, one counter call and no replay. These are local checks in one continuous host task. Scripted resumptions do not measure human interventions. No reduction in user corrections can be estimated without comparable observations with a positive baseline. The local timing logs are private.
+
 ### Other checks on this host
 
 - The [starter](CHATGPT.md#one-time-setup) fell from 1,499 to 1,400 characters by combining source, review, response and recovery wording. Keep the price formulas and first-run instructions in the starter. The full scenario stays in evaluation. Two separate coding assistant sessions returned 12/12 on the same offline order problem, once per version. A tie in these sessions cannot verify ordinary ChatGPT or prove host adoption.

@@ -93,6 +93,19 @@ def commitment(plan, targets):
     return _digest(["delivery-v1", plan, targets])
 
 
+class _Prepared:
+    """Validated structure for a single call. Never cache host receipts or grants."""
+
+    def __init__(self, plan, targets, accepted):
+        self.order, self.steps = _validate(plan, targets)
+        self.pinned = _digest(["delivery-v1", plan, targets])
+        self.bound = accepted is not None
+        if self.bound:
+            _require(accepted == self.pinned, "Reconcile the original plan and targets before continuing")
+        self.identity = _digest(plan)
+        self.plan, self.targets = plan, targets
+
+
 def delivery(plan, targets, receipts, *, control="continue", accepted=None):
     """Return eligible work from a trusted plan and latest receipt per step.
 
@@ -100,20 +113,22 @@ def delivery(plan, targets, receipts, *, control="continue", accepted=None):
     Rechecking evidence invalidates dependent results but not unrelated targets.
     Never repeat a stale write or an uncertain, blocked or running attempt.
     """
-    return _plan(plan, targets, receipts, control, accepted)
+    prepared = _Prepared(plan, targets, accepted)
+    _check_receipts(prepared, receipts)
+    return _plan(prepared, receipts, control)
 
 
-def _plan(plan, targets, receipts, control, accepted, *, allow_write=None):
-    order, steps = _validate(plan, targets)
-    _require(control in ("continue", "pause", "stop"), "Invalid control")
-    pinned = commitment(plan, targets)
-    if accepted is not None:
-        _require(accepted == pinned, "Reconcile the original plan and targets before continuing")
-    _require(isinstance(receipts, dict) and receipts.keys() <= plan["steps"].keys(),
+def _check_receipts(prepared, receipts):
+    _require(isinstance(receipts, dict) and receipts.keys() <= prepared.steps.keys(),
              "Unexpected delivery receipt")
     for row in receipts.values():
         _inspect(row)
-    identity = _digest(plan)
+
+
+def _plan(prepared, receipts, control, *, allow_write=None):
+    _require(control in ("continue", "pause", "stop"), "Invalid control")
+    plan, targets = prepared.plan, prepared.targets
+    order, steps, identity = prepared.order, prepared.steps, prepared.identity
     passed, waiting, blocked, running, ready = [], {}, {}, {}, []
     busy = set()
     for key in order:
@@ -172,8 +187,8 @@ def _plan(plan, targets, receipts, control, accepted, *, allow_write=None):
     else:
         status = "BLOCKED"
     return dict(status=status, goal=plan["goal"], owner=plan["owner"], plan_id=identity,
-                commitment=pinned, bound=accepted is not None,
-                deliverable=status == "COMPLETE" and accepted is not None,
+                commitment=prepared.pinned, bound=prepared.bound,
+                deliverable=status == "COMPLETE" and prepared.bound,
                 passed=passed, required=len(order), next=chosen, running=running,
                 blocked=blocked, waiting=waiting, evidence="HOST_SUPPLIED")
 
@@ -375,11 +390,14 @@ def session_batch(plan, targets, receipts, *, accepted, capacity, control="conti
     Host estimates affect dispatch order only. They cannot change the accepted
     plan, make a task eligible or serve as evidence that work has started.
     """
-    _require(accepted is not None and type(capacity) is int and 0 <= capacity <= 4,
+    return _session_batch(_Prepared(plan, targets, accepted), receipts, capacity=capacity,
+                          control=control, writes=writes, attempted=attempted, duration_ms=duration_ms)
+
+
+def _session_batch(prepared, receipts, *, capacity, control, writes, attempted, duration_ms):
+    _require(prepared.bound and type(capacity) is int and 0 <= capacity <= 4,
              "Pin the intake and supply zero to four available session slots")
-    _require(commitment(plan, targets) == accepted, "Reconcile the original plan and targets")
-    _require(isinstance(receipts, dict), "Expected session receipts")
-    steps = _validate(plan, targets)[1] if "review" in plan else plan["steps"]
+    steps = prepared.steps
     estimates = {} if duration_ms is None else duration_ms
     _require(isinstance(estimates, dict) and all(
         _text(key) and key in steps and steps[key]["kind"] == "read"
@@ -388,15 +406,13 @@ def session_batch(plan, targets, receipts, *, accepted, capacity, control="conti
     _require(isinstance(writes, (list, tuple, set, frozenset)) and
              all(_text(k) and k in steps and steps[k]["kind"] == "write" for k in writes),
              "Authorize isolated write steps by exact ID")
-    _require(receipts.keys() <= steps.keys(), "Unexpected session receipt")
-    for row in receipts.values():
-        _inspect(row)
+    _check_receipts(prepared, receipts)
     busy = {key for key, row in receipts.items() if row["state"] in ("RUNNING", "UNCERTAIN")}
     # Keep the host spelling on dispatch but compare aliases consistently
     # with reviewer selection. Legacy plans retain exact owner identities.
-    identity = str.casefold if "review" in plan else str
+    identity = str.casefold if "review" in prepared.plan else str
     owners = {identity(steps[key]["owner"]) for key in busy}
-    result = _plan(plan, targets, receipts, control, accepted, allow_write=lambda task:
+    result = _plan(prepared, receipts, control, allow_write=lambda task:
                    task["id"] in writes and identity(task["owner"]) not in owners and task["id"] not in attempted)
     free = capacity - len(busy)
     if free <= 0:
@@ -432,15 +448,19 @@ def run_sessions(plan, targets, *, accepted, capacity, read, save, control, disp
 
     _require(max_calls is None or type(max_calls) is int and max_calls >= 0,
              "Expected a nonnegative session call limit")
+    # Capture authority before the first host callback. Keep the private graph
+    # separate from the live inputs, including lists that JSON pins as arrays.
+    _require(isinstance(writes, (list, tuple, set, frozenset)), "Supply approved write IDs")
+    grants = tuple(writes)
+    prepared = _Prepared(deepcopy(plan), deepcopy(targets), accepted)
+    _require(prepared.bound, "Pin the intake before running sessions")
     estimates = deepcopy(duration_ms)
     rows = deepcopy(read())
     attempted, active = set(), {}
     stopped = None
-    _require(isinstance(writes, (list, tuple, set, frozenset)), "Supply approved write IDs")
-    grants = tuple(writes)
 
     def check():
-        _require(commitment(plan, targets) == accepted and read() == rows,
+        _require(read() == rows and prepared.plan == plan and prepared.targets == targets,
                  "Reconcile changed intake or session receipts before continuing")
         _require(tuple(writes) == grants, "Reconcile changed write grants")
 
@@ -480,9 +500,8 @@ def run_sessions(plan, targets, *, accepted, capacity, read, save, control, disp
                 raise interruption
             status = signal()
             check()
-            batch = session_batch(plan, targets, rows, accepted=accepted, capacity=capacity,
-                                  control=status, writes=grants, attempted=attempted,
-                                  duration_ms=estimates)
+            batch = _session_batch(prepared, rows, capacity=capacity, control=status,
+                                   writes=grants, attempted=attempted, duration_ms=estimates)
             if (batch and (max_calls is None or len(attempted) < max_calls)
                     and not any(job.done() for job in active)):
                 task = batch[0]
@@ -506,6 +525,7 @@ def run_sessions(plan, targets, *, accepted, capacity, read, save, control, disp
                         # Keep the interrupted reservation. Collect unaffected siblings.
                         stopped, interruption = "stop", exc
             else:
-                result = delivery(plan, targets, rows, control=status, accepted=accepted)
+                # _session_batch checked these same rows after the final host read.
+                result = _plan(prepared, rows, status)
                 result["calls_used"] = len(attempted)
                 return result

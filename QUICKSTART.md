@@ -298,6 +298,8 @@ With two available slots the reads can overlap. With one slot the same reviewers
 
 Existing plans without `review` retain their explicit owners and dependencies. The adapter cannot infer a missing requirement, enroll a host, identify aliases across accounts or grant a write. See [the measured comparison](EVALUATION.md#parallel-review).
 
+Each `run_sessions` call validates a private copy of the plan and targets once. Set write grants before calling. Keep inputs and grants stable during callbacks. A change requires reconciliation. Use the control callback for pause or stop. After an interruption, read back the saved reservations and verify the actual effects before resuming. A new call validates the plan again. See [review overhead](EVALUATION.md#review-overhead).
+
 ### Run with a trusted Python host
 
 The [delivery adapter](Agent_Harness/delivery.py) can drive thread-safe host callbacks. Use a trusted store dedicated to the pinned task. Keep the original commitment separately. This example assumes a host that supplies those callbacks.

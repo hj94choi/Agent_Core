@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Reuse verified assignments within a session run
+
+- AOS 0.26.1 keeps live authority checks separate from stable review assignments. A first receipt read can no longer broaden the initial write grant.
+- See [the matched comparison](EVALUATION.md#review-overhead) for scheduling cost, total time and limits on measuring human corrections.
+
 ### Verify dependent actions before dispatch
 
 - AOS 0.26.0 distinguishes executable work, valid alternatives and outcomes that need an owner. The optional delivery review assigns distinct checks to one candidate and preserves existing prerequisites.
