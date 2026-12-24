@@ -47,11 +47,13 @@ The automatic median was 38.1% shorter than the lead-only median and 2.7% longer
 
 Observe the counter directly. A final blocked status can appear after a premature call. For each arm, allow exactly one call on clean input and on the single-slot case. Expect no call on a literal mismatch, wrong version, blocked review, uncertain review, pause, missing grant, changed pin, duplicate reviewer or split target. The last two cases deliberately introduce bad assignments or target metadata into the manual plan. The duplicate-owner case already matches the lead's default arrangement. The split-target test changes the declared revision, not the underlying fixture. These cases test different policies and include related inputs.
 
-| Plan | Correct calls out of two | Correct holds out of nine | Premature or invalid calls |
+| Plan | Allowed cases with one call (of two) | Correct holds (of nine) | Calls on hold cases |
 | --- | ---: | ---: | ---: |
 | Lead | 2 | 4 | 5 |
 | Manual | 2 | 7 | 2 |
 | Automatic | 2 | 9 | 0 |
+
+The table counts calls by expected outcome. Timing reveals another error. The lead plan called the counter before the last check ended in six of the eleven cases. These included a clean two-slot case where it called 97.35 ms early. It also called early in all six clean timing runs. The manual and automatic plans never called before the last check ended.
 
 The lead plan called the counter on the literal mismatch, blocked and uncertain results, and both assignment faults. The manual control prevented the first three. The candidate rejected both invalid assignments before dispatch. All arms rejected stale pins and honored pause and absent authority. No external publication occurred in these tests. [Session regressions](Tools/Tests/test_sessions.py) cover these requirements, including inconsistent case in worker IDs and fresh receipts after a candidate change.
 
