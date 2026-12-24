@@ -29,6 +29,22 @@ Compare fresh first replies to the same task. Record the exact instruction revis
 
 The [starter](CHATGPT.md#one-time-setup) went from 1,500 to 1,499 characters. It retains both source addresses and the feedback check. The generic “Use exact format” reminder now names field order, types, literal values and separate attribution. The price formulas and first-run wording are unchanged. Keeping the metadata link and review trigger took priority over the 1,400-character target.
 
+### Guest chat observations for 0.25.1
+
+Fourteen fresh guest chats each received one prompt. Each round paired the same eight-field source question and twelve-field order problem. Each source prompt used the portable checklist. The order problem used the exported starter, with the conditions in reverse order. Count each exact string in its requested position. A separate content score discounts only known citation markers. None appeared in these fourteen replies, so both scores coincide here. All fourteen arrays parsed with the right number and type of fields.
+
+| Round | Prior workflow | Candidate workflow | What went wrong |
+| --- | ---: | ---: | --- |
+| Instructions alone | 6 + 12 = 18/20 | 5 + 12 = 17/20 | The prior reply supplied a stale version. The candidate abstained on all three live fields. |
+| With a verified index | 5 + 9 = 14/20 | 7 + 11 = 18/20 | Three old action codes included labels. The candidate selected the penultimate rule and changed a color's case. |
+| Confirmation after position and case checks | 5 + 12 = 17/20 | 8 + 12 = 20/20 | The prior reply left the three live fields unknown. |
+
+The second round also used two extra source chats. With identical index data, the prior checklist scored 8/8 versus 7/8 for the candidate. Without an index both scored 5/8. Accepting the extra action labels and color capitalization as semantically correct changes the second round to 17/20 versus 19/20. Field equality, formatting and source access are different outcomes.
+
+The live key used [the observed main](https://github.com/hj94choi/Agent_Core/tree/31755600270829c88a2080d2a6b977b15edae2ca) before integration. The executor supplied a real, time-bound index to the candidate in rounds two and three. The guest did not demonstrate an independent read of the current commit. Most of the gain came from supplying evidence. No general improvement in JSON syntax or an effect of wording alone was established. Each condition had one observation per round, with no corrective follow-up. Guest model identity, retrieval tools and isolation could not be matched. These are exploratory results, including the failed round.
+
+To repeat, freeze a new main observation. Ask for the commit, version, final rule ID, a pinned version and its status, an unavailable version, an exact item color and an unsupported color in another edition. Test the starter separately with a superseded order, revised quantity, savings and remainder, missing deadline and approval, a lost receipt, a failed check and a skipped check. Keep the prompt and key fixed within pairs. Record whether an index was provided and compare with an equal-evidence control before attributing a gain to instructions.
+
 ## Repeat the chat comparison
 
 This is a proposed five-prompt test for future runs. It is separate from the historical six-question exercise above.
