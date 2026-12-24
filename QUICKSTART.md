@@ -349,6 +349,21 @@ print(comparison["efficiency_delta_pp"], comparison["improved"])
 
 The helper checks whether aggregate parallel time fell, serial time held or improved, aggregate efficiency rose and a strict majority of pairs improved in efficiency. The host checks that input cases and verified outcomes match. The decision does not measure statistical confidence, start a worker or authorize a wider scope.
 
+### Select a measured worker count
+
+For repeated independent reads, give `choose_read_capacity` a complete set of elapsed microseconds for each authorized count. Include dispatch and collection. Use a separate set for cold starts. Compare the same cases at every count. Set the minimum saving per block above the usual timing noise.
+
+```python
+from Agent_Harness.read_capacity import choose_read_capacity
+
+blocks = {"first": {1: 12000, 2: 6500, 3: 4800},
+          "second": {1: 12200, 2: 6600, 3: 4900}}
+choice = choose_read_capacity(blocks, capacity=3, minimum_efficiency_pct=90, min_saving_us=200)
+assert choice["count"] == 2
+```
+
+The third worker is faster in this example but misses the requested efficiency floor. The helper compares each larger count with the current choice. It requires the saving to exceed the margin on average and in more than half of the blocks. Read `details` for the comparison count, wins, total savings and efficiency in basis points. Apply the recommendation before assigning workers and pinning the plan. It cannot start sessions or confer authority.
+
 ### Optional placement inside disposable workers
 
 When simultaneous commands take longer than the same commands run alone, first check queue balance and coordination costs. If the host supports isolated workers, test sharing one eligible logical processor per physical core. Compare this with the unchanged scheduler on the same workload. Retain the default unless fresh paired trials support placement. Recheck after a host or workload change.
@@ -372,7 +387,7 @@ For repeated invocations, `delivery` and `orchestrate` load the shared input che
 For a quick local check of assignment, delivery, parallel review, session ordering and recovery, run from the repository root.
 
 ```sh
-python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start Tools.Tests.test_command_startup Tools.Tests.test_read_windows Tools.Tests.test_command_routing Tools.Tests.test_read_scaling Tools.Tests.test_worker_pool
+python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start Tools.Tests.test_command_startup Tools.Tests.test_read_windows Tools.Tests.test_command_routing Tools.Tests.test_read_scaling Tools.Tests.test_worker_pool Tools.Tests.test_read_capacity Tools.Tests.test_delivery_startup
 ```
 
 This focused run omits the Specification suite, remaining tool tests, tracked input checks and Runtime. Run [full verification](#verify-agent-core-changes) for code changes and [Runtime checks](Runtime/README.md#verify-the-runtime) separately when affected. On Python 3.12 or newer, profile slow tool tests with `python -B -m unittest discover -s Tools/Tests --durations 10`. Investigate if the focused set exceeds one minute or a full tool run exceeds four minutes twice on a comparable host. Compare test names, skips, failures and host load before attributing a slowdown.

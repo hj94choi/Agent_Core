@@ -9,9 +9,9 @@ def _plain_request(argv):
     return len(argv) == 1 and argv[0] in ("delivery", "orchestrate")
 
 
-# A bare JSON command needs the import directory but no filesystem options.
+# Delivery options also operate only on JSON. No path arguments are accepted.
 # Keep the Path-valued ROOT for library callers and all other commands.
-if __name__ == "__main__" and _plain_request(sys.argv[1:]):
+if __name__ == "__main__" and (sys.argv[1:2] == ["delivery"] or _plain_request(sys.argv[1:])):
     from os.path import dirname, realpath
     ROOT = dirname(dirname(realpath(__file__)))
 else:
@@ -106,6 +106,12 @@ def main(argv=None, *, root=ROOT):
     argv = sys.argv[1:] if argv is None else list(argv)
     if _plain_request(argv):
         return coordinate(argv[0])
+
+    # A single canonical commitment is unambiguous. Keep the binding check in
+    # delivery and let argparse handle every other spelling or combination.
+    if (len(argv) == 3 and argv[:2] == ["delivery", "--accepted"]
+            and len(argv[2]) == 64 and all(c in "0123456789abcdef" for c in argv[2])):
+        return coordinate("delivery", accepted=argv[2])
 
     import argparse
     if argv and argv[0] == "delivery":

@@ -4,6 +4,12 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Choose the worker count from verified elapsed times
+
+- AOS 0.25.0 separates meeting a target from improving on the current control. Hosts can select a worker count from matched batches with a minimum saving and efficiency floor.
+- Delivery commands avoid loading path handling. A single canonical commitment skips option parsing while retaining the same validation. Read-only planning defers worker-only imports.
+- A portable first-use check covers required format sources and approval carryover on other chat hosts. The existing ChatGPT starter text is unchanged.
+
 ### Check parallel efficiency against the matching serial path
 
 - AOS 0.24.0 requires comparable batch sizes and independent confirmation of scaling improvements. Hosts can compare paired timings with `compare_read_scaling` before adopting a change.

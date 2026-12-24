@@ -2,6 +2,8 @@
 
 Use this entry point for ordinary ChatGPT conversations and project chats. The public [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md) is the canonical rule source for Core-governed work. Honor required startup sources and formatting first. When no such requirement applies, use the concise instructions below and the sources the question needs. ChatGPT can read it through GitHub in supported chats or through available web access. A GitHub connection is optional for the public Core.
 
+For a different chat host, use the [portable checklist and first-use check](README.md#portable-checklist). The settings below apply to ChatGPT.
+
 ## One-time setup
 
 Merge the following with existing **Settings → Personalization → Custom Instructions**. Keep any required source references and reply format in the active instructions. For a ChatGPT Project with its own instructions, include the block in those instructions as well. Project instructions take precedence over global custom instructions. A chat that cannot use GitHub or the web can still use the short instructions and an authorized snapshot supplied with the task.
