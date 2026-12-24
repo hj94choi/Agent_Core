@@ -6,8 +6,11 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from . import checkpoint as cp, command_guard as cg
 
 NOW='2026-12-08T00:00:00Z'
@@ -133,6 +136,63 @@ class CheckpointTests(unittest.TestCase):
             child,updated=st.apply(head,1,'select','select',expected_record=record_digest,project_id=project,task_id='t',explicit=True)
             self.assertEqual(st.load(),(child,updated));self.assertEqual(cp.resolve(updated)['pointer']['project_id'],project)
             with self.assertRaises(cp.Conflict):st.apply(base,0,'old','save',project_id='789',task_id='t',record=record('git'))
+
+class ChildObservationTests(unittest.TestCase):
+    def test_interruption_reaps_live_child_without_waiting_or_killing(self):
+        # Only this test can release the child. A synchronous wait would time out.
+        args=[sys.executable,'-I','-S','-B','-c',
+              'import sys; sys.exit(0 if sys.stdin.buffer.read(1)==b"x" else 7)']
+        for error in (BrokenPipeError('private'), KeyboardInterrupt(), RuntimeError('callback')):
+            with self.subTest(error=type(error).__name__), subprocess.Popen(args,stdin=subprocess.PIPE) as child:
+                done=threading.Event()
+                waiter=[]
+                wait=child.wait
+                def collect():
+                    waiter.append(threading.current_thread())
+                    wait(timeout=10)
+                    done.set()
+                def report(event):
+                    self.assertEqual(event['state'],'RUNNING')
+                    if not isinstance(error,KeyboardInterrupt):
+                        raise error
+                def observe():
+                    return cg._observe_child(child,time.monotonic(),lambda: 5,5,report)
+                with patch.object(child,'wait',collect), patch.object(cg,'time',wraps=time) as clock:
+                    clock.sleep.side_effect=error
+                    if isinstance(error,RuntimeError):
+                        with self.assertRaises(RuntimeError) as raised:
+                            observe()
+                        self.assertIs(raised.exception,error)
+                    else:
+                        result=observe()
+                        self.assertEqual(result['status'],'UNVERIFIED')
+                        self.assertEqual((result['stage'],result['child_state']),('WAIT_CHILD','UNKNOWN'))
+                        self.assertEqual((result['pid'],result['exit_code'],result['log_bytes']),(child.pid,None,5))
+                        self.assertEqual(result['error_type'],type(error).__name__)
+                        self.assertNotIn('private',str(result))
+                        self.assertFalse(result['automatic_retry'])
+                    self.assertIsNone(child.returncode)
+                    child.stdin.write(b'x')
+                    child.stdin.flush()
+                    self.assertTrue(done.wait(10))
+                    self.assertEqual(child.returncode,0)
+                    self.assertEqual(len(waiter),1)
+                    self.assertTrue(waiter[0].daemon)
+
+    def test_completed_child_preserves_observed_exit_even_if_reporting_fails(self):
+        with subprocess.Popen([sys.executable,'-I','-S','-B','-c','raise SystemExit(7)']) as child:
+            self.assertEqual(child.wait(timeout=10),7)
+            def broken(event):
+                self.assertEqual(event['state'],'CHILD_EXITED')
+                raise BrokenPipeError
+            with patch.object(cg.threading,'Thread') as background:
+                result=cg._observe_child(child,time.monotonic(),lambda: 0,0,broken)
+                self.assertEqual((result['status'],result['exit_code']),('UNVERIFIED',7))
+                self.assertEqual((result['stage'],result['child_state']),('CHILD_EXITED','EXITED'))
+                normal=cg._observe_child(child,time.monotonic(),lambda: 0,0,None)
+                self.assertEqual((normal['status'],normal['effect']),('FAIL','UNVERIFIED'))
+                background.assert_not_called()
+
 
 class GuardTests(unittest.TestCase):
     def setUp(self):

@@ -21,13 +21,53 @@ The [0.18.0 starter](https://github.com/hj94choi/Agent_Core/tree/c735eb86118ff11
 
 Omitting the difference counted as a miss. Correctly computing the budget left did not earn a point for savings. Some earlier candidates scored worse than the control. These observations informed revisions and candidate selection. They cannot isolate an instruction effect. The table covers the selected round and excludes pilots. Recommendation criteria fell from 18/18 without instructions to 17/18 with the selected starter. Original chats and local work records are private. The counts are reported observations, not independently auditable transcripts.
 
+## Parallel review
+
+### What changed
+
+For a fixed candidate, a lead can declare the checks, effects, author and available reviewers in the [delivery plan](QUICKSTART.md#cross-check-a-fixed-candidate). The adapter assigns separate readers and adds the required dependencies before it offers a guarded write. In the earlier workflow the host had to supply the final assignments and dependency list itself. Legacy plans retain that behavior.
+
+### Matched local comparison
+
+These are callback measurements on Windows with Python 3.12.10. They do not measure model latency or a reduction in human intervention. Use [the baseline](https://github.com/hj94choi/Agent_Core/tree/9c2cb6b5d1349394a88cfacdab09fa78b588945a) for the first two arms. Give each arm two available slots and the same two checks on that baseline's specification. Use a local counter for the authorized effect.
+
+1. The first child checks the version and the 20 distinct rule IDs. It permits a known annotation on the version. The second checks an exact version string and the final rule ID. A distinct child process runs each check.
+2. Start with both reads assigned to the lead and only the first listed as a prerequisite. For the manual control, assign separate readers and add both prerequisites. For automatic assignment, give the initial plan to the candidate with the review declaration.
+3. Run the same correct input in all six orders of the three arms. Time from plan construction through result collection, including child startup. Exclude the outer interpreter startup, module import and a separate replay check. Count overlap when both dispatch intervals intersect. This does not establish simultaneous CPU execution or independent model sessions.
+
+| Plan | Six observations in ms | Median ms | Overlap |
+| --- | --- | ---: | ---: |
+| Lead, incomplete dependencies | 293.47, 248.12, 230.05, 219.15, 220.68, 233.25 | 231.65 | 0/6 |
+| Manually assigned with both dependencies | 181.13, 140.33, 128.54, 138.86, 136.17, 155.76 | 139.59 | 6/6 |
+| Automatic review | 168.14, 147.79, 221.74, 125.86, 137.90, 138.81 | 143.30 | 6/6 |
+
+The automatic median was 38.1% shorter than the lead-only median and 2.7% longer than the manual median. It beat the manual time in three of six pairs. The automatic path removes manual assignment and dependency edits. The sample shows no reliable timing advantage over well-planned parallel work.
+
+### Counterexamples
+
+Observe the counter directly. A final blocked status can appear after a premature call. For each arm, allow exactly one call on clean input and on the single-slot case. Expect no call on a literal mismatch, wrong version, blocked review, uncertain review, pause, missing grant, changed pin, duplicate reviewer or split target. The last two cases deliberately introduce bad assignments or target metadata into the manual plan. The duplicate-owner case already matches the lead's default arrangement. The split-target test changes the declared revision, not the underlying fixture. These cases test different policies and include related inputs.
+
+| Plan | Correct calls out of two | Correct holds out of nine | Premature or invalid calls |
+| --- | ---: | ---: | ---: |
+| Lead | 2 | 4 | 5 |
+| Manual | 2 | 7 | 2 |
+| Automatic | 2 | 9 | 0 |
+
+The lead plan called the counter on the literal mismatch, blocked and uncertain results, and both assignment faults. The manual control prevented the first three. The candidate rejected both invalid assignments before dispatch. All arms rejected stale pins and honored pause and absent authority. No external publication occurred in these tests. [Session regressions](Tools/Tests/test_sessions.py) cover these requirements, including inconsistent case in worker IDs and fresh receipts after a candidate change.
+
+### Other checks on this host
+
+- The [starter](CHATGPT.md#one-time-setup) fell from 1,499 to 1,400 characters by combining source, review, response and recovery wording. Keep the price formulas and first-run instructions in the starter. The full scenario stays in evaluation. Two separate coding assistant sessions returned 12/12 on the same offline order problem, once per version. A tie in these sessions cannot verify ordinary ChatGPT or prove host adoption.
+- On the baseline, `python -B -m unittest discover -s Tools/Tests --durations 10` ran 258 tests in 197.27 seconds. The slowest three were `test_project_verify_reuses_selection_but_runs_every_test_again` (8.10 s), `test_role_review_cannot_promote_incomplete_or_failing_runs` (7.96 s) and `test_real_unit_failures_and_recovery` (6.59 s). Other checks ran on the same host. The [focused suite](QUICKSTART.md#verify-agent-core-changes) ran 139 tests in 4.44 seconds on the candidate. Its coverage differs from the full suite.
+- The isolated child monitor produced one subprocess warning in each of three interrupted paths with the original code. The revised monitor produced none after a broken progress stream, interrupted wait or callback exception. Normal completion was warning-free in both versions. This reproduces a possible cause of [the reported warning](https://github.com/hj94choi/Agent_Core/issues/41). The original environment and exact triggering test remain unknown. Windows ran 111 Runtime tests and skipped 17. See [the interrupted-child tests](Runtime/test_pilot.py). Protected deployment, external onboarding and interactive desktop acceptance remain separate.
+
 ## Exact output
 
 A string such as `v2[1]` is valid inside a JSON string field. If the field requires `v2`, the extra marker is a value error. If the requested identifier is literally `v2[1]`, removing the suffix is also an error. Never repair or overwrite the observed reply when scoring it.
 
 Compare fresh first replies to the same task. Record the exact instruction revision, prompt, available sources, model and tools. Check JSON syntax and field count first. Score each field in order with the requested type. Count missing evidence separately from wrong values. Report exact values as delivered. For a separate content score, discount only independently identified citation annotations. Keep the original score when attribution cannot be distinguished from data. A correct value does not establish source access.
 
-The [starter](CHATGPT.md#one-time-setup) went from 1,500 to 1,499 characters. It retains both source addresses and the feedback check. The generic “Use exact format” reminder now names field order, types, literal values and separate attribution. The price formulas and first-run wording are unchanged. Keeping the metadata link and review trigger took priority over the 1,400-character target.
+At 0.25.1 the [starter](CHATGPT.md#one-time-setup) went from 1,500 to 1,499 characters. It retains both source addresses and the feedback check. The generic “Use exact format” reminder now names field order, types, literal values and separate attribution. The price formulas and first-run wording are unchanged. Keeping the metadata link and review trigger took priority over the 1,400-character target.
 
 ### Guest chat observations for 0.25.1
 

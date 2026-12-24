@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.26.0 | AUT-080 assigns independent checks before effects and separates holds by authority. FBK-040 counts distinct turns and verifies actual effects. No IDs added or retired. |
 | 0.25.1 | FIN-030 checks evidence and exact field values separately, including attribution conflicts. AUT-080 reassesses work before waiting and weighs the risk of missed errors alongside time savings. No IDs added or retired. |
 | 0.25.0 | AUT-080 selects worker counts from matched times, distinguishes target attainment from incremental benefit and verifies external review findings. No IDs added or retired. |
 | 0.24.0 | AUT-080 compares matched parallel workloads in both orders and rejects gains caused by slowing serial work. No IDs added or retired. |

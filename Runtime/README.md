@@ -34,6 +34,8 @@ The scope of [PR #1](https://github.com/hj94choi/Agent_Core/pull/1) is source in
 
 If merging a change would trigger an operational effect, verify that effect before merging. Existing project-specific acceptance conditions continue to apply unless the owner explicitly revises their scope. A source merge leaves all unverified operating outcomes open. See [publication requirements](../PUBLICATION.md).
 
+If progress reporting or waiting is interrupted, the monitor starts a background wait for its direct child when the host can still create a thread. It does not force termination or retry the operation. A late exit does not establish the result of an external effect. Reconcile the original attempt before resuming. The background wait cannot guarantee collection after interpreter shutdown or establish that descendants exited.
+
 ### Verify the Runtime
 
 From the repository root, run `python -B -m unittest discover -v -s Runtime -t .` to load the complete package with its relative imports. For just checkout and delivery, run `python -B -m unittest -v Runtime.test_git_switch_plan Runtime.test_delivery_cli`. The checkout fixtures use local repositories and isolate their child processes from parent Git overrides. The live planner still refuses overrides.
