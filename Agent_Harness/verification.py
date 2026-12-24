@@ -23,16 +23,29 @@ VALIDATOR = "Specification/Tools/validate_specification.py"
 PROJECT_TEST_TIMEOUT = 1800
 
 
-def regular_files(root, commit):
+def _tree_inventory(root, commit):
+    """Keep every tracked path for checkout checks, including links and gitlinks."""
+    paths = []
     files = {}
+    documents = {}
+    required = (SPECIFICATION, "Specification/RETIRED_IDS.txt")
+    # Preserve recursive pathspec matching if a document was replaced by a directory.
+    prefixes = tuple(name + "/" for name in required)
     for record in git(root, "ls-tree", "-rlz", "--full-tree", commit).split("\0"):
         if not record:
             continue
         metadata, path = record.split("\t", 1)
         mode, _, object_id, size = metadata.split()
+        paths.append(path)
         if mode in {"100644", "100755"}:
             files[path] = (object_id, int(size))
-    return files
+        if path in required or path.startswith(prefixes):
+            documents[path] = object_id
+    return paths, files, documents
+
+
+def regular_files(root, commit):
+    return _tree_inventory(root, commit)[1]
 
 
 def _kind(path):
@@ -41,7 +54,11 @@ def _kind(path):
 
 
 def python_files(root, commit):
-    return {p: item for p, item in regular_files(root, commit).items() if _kind(p) == ".py"}
+    return _python_sources(regular_files(root, commit))
+
+
+def _python_sources(files):
+    return {p: item for p, item in files.items() if _kind(p) == ".py"}
 
 
 def shrunk(old, new):
@@ -139,9 +156,12 @@ def require_checkout(root, commit):
 
 def check_checkout_paths(root, commit):
     """Check actual on-disk spelling of tracked paths, even on case-insensitive hosts."""
-    entries = git(root, "ls-tree", "-r", "--name-only", "-z", "--full-tree", commit).split("\0")
+    return _check_paths(root, commit, _tree_inventory(root, commit)[0])
+
+
+def _check_paths(root, commit, entries):
     cache = {}
-    for entry in filter(None, entries):
+    for entry in entries:
         current = Path(root)
         for component in PurePosixPath(entry).parts:
             if current not in cache:
@@ -156,18 +176,18 @@ def check_checkout_paths(root, commit):
                 raise SourceError(f"Checkout path is a link or reparse point: {entry}.")
         if not current.is_file():
             raise SourceError(f"Checkout path is not a regular file: {entry}.")
-    return f"PASS checkout path spelling {commit} | {sum(bool(p) for p in entries)} tracked paths"
+    return f"PASS checkout path spelling {commit} | {len(entries)} tracked paths"
 
 
 def check_execution_inputs(root, commit, *, sources=None):
     """Compare tracked executable inputs, allowing only normal CRLF checkout conversion."""
-    sources = python_files(root, commit) if sources is None else sources
+    _, files, documents = _tree_inventory(root, commit)
+    return _check_inputs(root, commit, _python_sources(files) if sources is None else sources, documents)
+
+
+def _check_inputs(root, commit, sources, documents):
     inputs = {path: blob for path, (blob, _) in sources.items()}
-    for record in git(root, "ls-tree", "-rz", commit, "--", SPECIFICATION,
-                      "Specification/RETIRED_IDS.txt").split("\0"):
-        if record:
-            metadata, path = record.split("\t", 1)
-            inputs[path] = metadata.split()[2]
+    inputs.update(documents)
     remaining = list(inputs)
     while remaining:
         batch, size = [], 0
@@ -181,6 +201,19 @@ def check_execution_inputs(root, commit, *, sources=None):
             if actual != expected and actual.replace(b"\r\n", b"\n") != expected:
                 raise SourceError(f"Verification input differs from committed source: {path}")
     return f"PASS committed execution inputs {commit} | {len(inputs)} files"
+
+
+def _checked_sources(root, commit, *, report=False):
+    """Share one listing within a check, never across the execution boundary."""
+    paths, files, documents = _tree_inventory(root, commit)
+    spelling = _check_paths(root, commit, paths)
+    if report:
+        print(spelling, flush=True)
+    sources = _python_sources(files)
+    summary = _check_inputs(root, commit, sources, documents)
+    if report:
+        print(summary, flush=True)
+    return sources
 
 
 def run_checks(root, baseline):
@@ -217,14 +250,12 @@ def verify_core(root, base_ref, ref, *, reviewed_moves=()):
     print(summary, end="", flush=True)
     if status:
         return status
-    print(check_checkout_paths(root, commit), flush=True)
-    print(check_execution_inputs(root, commit), flush=True)
+    _checked_sources(root, commit, report=True)
     print(check_context(root, read_context(root, commit)), flush=True)
     if not run_checks(root, baseline):
         return 1
     require_checkout(root, commit)
-    check_checkout_paths(root, commit)
-    check_execution_inputs(root, commit)
+    _checked_sources(root, commit)
     print(f"PASS Agent Core verification {baseline}..{commit}")
     return 0
 
@@ -378,9 +409,7 @@ def verify_project_unittest(root, commit, selectors, expected_tests, *, required
             or not _names(required_tests) or len(set(required_tests)) != len(required_tests)):
         raise SourceError("Unit verification requires an exact commit, valid test IDs and a positive count.")
     require_checkout(root, commit)
-    check_checkout_paths(root, commit)
-    sources = python_files(root, commit)
-    check_execution_inputs(root, commit, sources=sources)
+    sources = _checked_sources(root, commit)
     request = dict(token=secrets.token_hex(16), selectors=selectors, expected=expected_tests,
                    required=required_tests, sources=list(sources))
     runner = Path(__file__).resolve().with_name("unittest_runner.py")
@@ -399,8 +428,7 @@ def verify_project_unittest(root, commit, selectors, expected_tests, *, required
             output.seek(0)
             child.stdout = output.read()
     require_checkout(root, commit)
-    check_checkout_paths(root, commit)
-    check_execution_inputs(root, commit)
+    _checked_sources(root, commit)
     if child is None:
         return dict(commit=commit, expected_tests=expected_tests, required_tests=list(required_tests),
                     status="UNVERIFIED", reason="timeout", stage="child", timeout_seconds=timeout), 2

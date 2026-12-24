@@ -96,6 +96,27 @@ The updated automatic median was 1.61% lower than the baseline automatic median 
 
 Every third block, return after the reads, pause, restore serialized receipts and continue. All 30 scripted resumptions ran only the remaining counter. Every trial recorded two overlapping children, one counter call and no replay. These are local checks in one continuous host task. Scripted resumptions do not measure human interventions. No reduction in user corrections can be estimated without comparable observations with a positive baseline. The local timing logs are private.
 
+### Verification workload
+
+In the sustained comparison above, the project checks finished last in all 90 trials. The two child spans had medians of 92.75 and 46.11 seconds. Only 1.995 of 7,908.59 seconds (0.025%) lay outside their combined span. That excludes work concurrent with a child. Faster assignment alone could have little effect on this workload. The earlier 1.16% difference includes changes in child runtime.
+
+The [verification code](Agent_Harness/verification.py) now gets tracked paths, Python sources and specification entries from one Git tree listing at each boundary. It still reads the checkout and compares committed bytes again after execution. The [new planning guidance](QUICKSTART.md#parallel-sessions) uses the existing queue planner before accepting an assignment. Hosts must supply comparable durations and independent work. The adapter cannot split an opaque callback.
+
+On Windows with Python 3.12, use [the fixed baseline](https://github.com/hj94choi/Agent_Core/tree/7f3595f7c1a59fd504ca98381d6b3e57c635e4a1) for both test suites above. The baseline now has 31 project tests and 93 in the other group. Keep all 124 IDs and the same tests in each arm. Use two slots in `run_sessions`, two local Python processes, and a single counter after both return successfully.
+
+- A uses the baseline verifier and the original module groups. B changes only the verifier (Git blob `25c1319e704204929cd2ac940780185b21fd7264`) in a copy of that checkout and uses the new planning procedure.
+- Measure each test from start to stop in A1. Round to positive milliseconds, with a minimum of one. For both B runs, call `read_queues` with those durations and two workers. Keep each test method intact. Compare IDs before dispatch and on return, including multiplicity.
+- Time from partitioning through verified collection. Include child startup, exclude discovery in the parent and exclude the outer launcher. Run A1, B1, B2, A2. Require both paired wins and at least 2% less total time.
+
+| Run | Tests per child | Seconds |
+| --- | --- | ---: |
+| A1 | 31 / 93 | 72.590 |
+| B1 | 64 / 60 | 53.051 |
+| B2 | 64 / 60 | 52.257 |
+| A2 | 31 / 93 | 71.140 |
+
+All 496 test executions passed. The combined change saved 26.73% by total time, computed as `100 * (1 - (B1 + B2) / (A1 + A2))`. A separate follow-up used the updated verifier with the original 31 / 93 split. It took 65.642 seconds and passed all 124 checks. A single observation cannot isolate an effect. These two pairs reuse the calibration workload. They do not separate the contributions of the two changes or establish a gain for other repositories, human interventions or model sessions. Local raw timings remain private.
+
 ### Other checks on this host
 
 - The [starter](CHATGPT.md#one-time-setup) fell from 1,499 to 1,400 characters by combining source, review, response and recovery wording. Keep the price formulas and first-run instructions in the starter. The full scenario stays in evaluation. Two separate coding assistant sessions returned 12/12 on the same offline order problem, once per version. A tie in these sessions cannot verify ordinary ChatGPT or prove host adoption.

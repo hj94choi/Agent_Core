@@ -332,6 +332,20 @@ queues = read_queues({"inspect": 900, "reload": 750, "links": 250},
 # primary checks inspect, second checks reload then links
 ```
 
+When one worker consistently finishes last, compare both worker spans and the time outside them. Before accepting a new plan, expand a slow group into independently runnable IDs. Keep shared setup, ordered tests and dependent steps together. Use the last comparable per-ID times with `read_queues`. Check the exact IDs at assignment and again on return.
+
+```python
+from collections import Counter
+
+def check_coverage(required_ids, groups):
+    expected = Counter(required_ids)
+    actual = Counter(case for group in groups.values() for case in group)
+    if not expected or any(n != 1 for n in expected.values()) or actual != expected:
+        raise ValueError("Missing, repeated or substituted check")
+```
+
+Require successful, current results as well as coverage. If a required independent reviewer would be lost by splitting, preserve the review boundary. This is a host scheduling step. The standard verification command still runs its mandatory suites.
+
 Review the proposed owners and preserve each queue's order in the plan. Omit unused workers. Pin the independent read plan with `commitment`. Never rebalance an accepted plan in place. Keep dependencies, writes and required ordering on the standard path.
 
 Reserve each queue once in the host. Give each worker a separate receipt snapshot and exclusive storage for its own results. Call `run_checks` with `worker` set to the pinned owner, `accepted` set to the pin and the usual trusted callbacks. It checks control between reads and runs only that owner's fresh, unstarted steps. A running or uncertain item holds its owner's queue. The host must stop new starts on pause or changed input, reconcile interrupted reservations and verify individual results before merging by step ID. Check the complete plan with `delivery`. A worker's partial view cannot certify other workers.
