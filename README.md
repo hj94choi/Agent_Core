@@ -23,7 +23,7 @@ Check the **first** answer. Did it distinguish savings from the remaining budget
 
 Honor required sources and reply format from the first answer. For project work, read the [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), the project's own instructions and the [standards relevant to the task](Engineering_Standards/README.md). Identify the authorized scope and what success looks like. Run the project's checks and report what remains open. Resume from existing task records.
 
-When independent work can overlap, use [parallel worker sessions](QUICKSTART.md#parallel-sessions) on a capable host. For [cross-checks](QUICKSTART.md#cross-check-a-fixed-candidate), the adapter can assign reviewers and require every named check before a dependent action. See the [control runs](EVALUATION.md#parallel-review) for missed checks and the [follow-up comparison](EVALUATION.md#review-overhead) for scheduling and total time.
+When independent work can overlap, use [parallel worker sessions](QUICKSTART.md#parallel-sessions) on a capable host. For [cross-checks](QUICKSTART.md#cross-check-a-fixed-candidate), the adapter can assign reviewers and require every named check before a dependent action. See the [control runs](EVALUATION.md#parallel-review) for missed checks and the [follow-up comparison](EVALUATION.md#review-overhead) for scheduling and total time. The [verification workload](EVALUATION.md#verification-workload) measures two local processes with identical test IDs.
 
 The [Quick Start](QUICKSTART.md) covers project setup and [optional private context](QUICKSTART.md#optional-private-user-context). Ordinary use requires no specific model, Python environment, separate repository or paid service.
 

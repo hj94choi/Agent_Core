@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.26.1
+**Version:** 0.26.2
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -119,7 +119,7 @@ When repeated handoffs dominate, group bounded independent reads by worker befor
 
 Start an eligible read on the ready lead while other workers join if the host can still dispatch, observe and stop promptly. Count the lead as a worker when it executes checks. Use observed start delays and per-item times at each worker count to plan the first round separately from repeat rounds. Preserve independent review and all ownership constraints. Measure from before the first launch through verified collection. Check for slower individual tasks and late arrivals before adding workers.
 
-For repeated work, separate launch delay, time doing the work, imbalance and verification overhead. Check paired differences and variation before diagnosing a regression. Reduce repeated setup without weakening isolation. Reuse validated assignments within one run while the original inputs match. Capture scope before host callbacks and recheck live grants, receipts and stop signals before dispatch. Compare elapsed time and efficiency against a matching single-worker baseline for each version. For sustained trials bound the run, verify progress and count overlapping work once.
+For repeated work, separate launch delay, time doing the work, imbalance and verification overhead. Measure the share on the critical path before tuning dispatch. When one queue consistently finishes last, split only independent checks before pinning the next plan. Balance by observed cost and verify exact coverage without duplication. Check paired differences and variation. Reduce repeated setup without weakening isolation. Reuse validated assignments within one run while the original inputs match. Capture scope before host callbacks and recheck live grants, receipts and stop signals before dispatch. Compare elapsed time and efficiency against a matching single-worker baseline for each version. For sustained trials bound the run, verify progress and count overlapping work once.
 
 Keep the workload and batch sizes equal across worker counts. Check both execution orders. Reject apparent scaling gains from slowing the serial path. Confirm the selected change on fresh pairs.
 

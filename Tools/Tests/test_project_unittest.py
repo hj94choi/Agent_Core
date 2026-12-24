@@ -35,10 +35,21 @@ class ProjectUnitVerificationTests(unittest.TestCase):
         return verify_project_unittest(self.root, commit, ['fixture_test.Test'], expected)
 
     def test_observed_pass_is_bound_to_commit(self):
+        from unittest import mock
+
         commit = self.commit('class Test(unittest.TestCase):\n    def test_ok(self): self.assertEqual(1, 1)\n')
-        result, code = self.verify(commit)
+        with mock.patch.object(subprocess, 'Popen', wraps=subprocess.Popen) as launch:
+            result, code = self.verify(commit)
         self.assertEqual((code, result['status'], result['commit'], result['tests'], result['exit']),
                          (0, 'PASS', commit, 1, 0))
+        commands = [call.args[0] for call in launch.call_args_list]
+        tree_reads = [i for i, args in enumerate(commands)
+                      if Path(args[0]).stem.lower() == 'git' and 'ls-tree' in args]
+        runners = [i for i, args in enumerate(commands) if Path(args[-1]).name == 'unittest_runner.py']
+        self.assertEqual(len(tree_reads), 2)
+        self.assertEqual(len(runners), 1)
+        self.assertLess(tree_reads[0], runners[0])
+        self.assertLess(runners[0], tree_reads[1])
 
     def test_failure_skip_expected_failure_and_wrong_count(self):
         cases = [('    def test_bad(self): self.fail()\n', 1, 'failures'),

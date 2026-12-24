@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Reduce verification time on the critical path
+
+- AOS 0.26.2 directs the lead to measure the slowest queue and rebalance independent checks before accepting a new plan.
+- Core and project verification now share one Git tree listing per source check. They still inspect the checkout and committed bytes again after execution. See [the two-worker measurement](EVALUATION.md#verification-workload).
+
 ### Reuse verified assignments within a session run
 
 - AOS 0.26.1 keeps live authority checks separate from stable review assignments. A first receipt read can no longer broaden the initial write grant.
