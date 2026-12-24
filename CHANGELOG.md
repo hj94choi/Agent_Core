@@ -7,6 +7,7 @@ Entries record integrated source changes and their evidence, not formal releases
 ### Choose the worker count from verified elapsed times
 
 - AOS 0.25.0 separates meeting a target from improving on the current control. Hosts can select a worker count from matched batches with a minimum saving and efficiency floor.
+- Hosts with measured differences between workers can rebalance independent reads within each round before reserving them.
 - Delivery commands avoid loading path handling. A single canonical commitment skips option parsing while retaining the same validation. Read-only planning defers worker-only imports.
 - A portable first-use check covers required format sources and approval carryover on other chat hosts. The existing ChatGPT starter text is unchanged.
 

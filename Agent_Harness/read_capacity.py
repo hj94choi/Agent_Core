@@ -36,3 +36,41 @@ def choose_read_capacity(blocks, *, capacity, minimum_efficiency_pct=0, min_savi
         if meets_floor and saving > min_saving_us * len(blocks) and 2 * wins > len(blocks):
             chosen = n
     return dict(count=chosen, details=details)
+
+
+def balance_read_window(duration_ms, *, workers, rounds, worker_ms):
+    """Refine an unbound read window using per-worker observations.
+
+    Exchange independent reads within a round, keeping its queue sizes and
+    active workers. Only accept a strictly better sorted finish-time profile.
+    One sweep over worker pairs per round keeps planning bounded.
+    """
+    from itertools import combinations
+    from .delivery import read_window
+
+    window = read_window(duration_ms, workers=workers, rounds=rounds)
+    _require(isinstance(worker_ms, dict) and worker_ms.keys() == set(workers)
+             and all(isinstance(row, dict) and row.keys() == duration_ms.keys()
+                     and all(type(t) is int and t > 0 for t in row.values())
+                     for row in worker_ms.values()),
+             "Supply positive integer milliseconds per read for every worker")
+    load = {w: sum(worker_ms[w][key] for batch in window for key in batch[w])
+            for w in window[0]}
+    for batch in window:
+        for left, right in combinations(load, 2):
+            a, b = batch[left], batch[right]
+            x, y = worker_ms[left], worker_ms[right]
+            best = sorted((load[left], load[right]), reverse=True)
+            swap = None
+            for i, u in enumerate(a):
+                for j, v in enumerate(b):
+                    new_left = load[left] + x[v] - x[u]
+                    new_right = load[right] + y[u] - y[v]
+                    profile = sorted((new_left, new_right), reverse=True)
+                    if profile < best:
+                        best = profile
+                        swap = i, j, new_left, new_right
+            if swap is not None:
+                i, j, load[left], load[right] = swap
+                a[i], b[j] = b[j], a[i]
+    return window

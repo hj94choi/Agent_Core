@@ -334,6 +334,21 @@ When checks across rounds are independent and no intermediate sign-off is requir
 
 Authorize all reads in advance. Pin each round with a distinct ID, owners and targets. Reserve each worker once, check stop and source validity between reads and verify each receipt before continuing locally. Keep uncertain work on hold. Reconcile all results before any dependent action. Retain the ordinary round barrier for dependencies, changing inputs, writes, required independent reviews or hosts that cannot honor these controls.
 
+### Account for uneven worker speeds
+
+When the same workers repeatedly finish at different speeds on the same reads, compare estimates by worker before binding ownership. For small independent batches, `balance_read_window` starts with `read_window` and tries exchanging two reads within each round. It preserves every round's active workers and queue sizes. Use recent observations under comparable load. Without them, keep the original plan.
+
+```python
+from Agent_Harness.read_capacity import balance_read_window
+
+costs = {"scan": 20, "list": 10}
+samples = {"local": {"scan": 20, "list": 10}, "peer": {"scan": 12, "list": 8}}
+window = balance_read_window(costs, workers=["local", "peer"], rounds=1, worker_ms=samples)
+assert window[0]["peer"] == ["scan"]
+```
+
+The search compares pairs of reads and can take quadratic time per round. It can miss a better allocation. Include planning in the cost comparison and check measured finish times. Never move a reserved read or a dependent operation.
+
 ### Compare equal batches
 
 Use the same read IDs and number of rounds on both versions. Run each serial and parallel pair on the same host. Include verified collection in both times. Alternate the version order and select settings before collecting fresh evidence. Use distinct block IDs with the same keys on both sides. Each value contains the serial and parallel times in positive integer microseconds.
@@ -387,7 +402,7 @@ For repeated invocations, `delivery` and `orchestrate` load the shared input che
 For a quick local check of assignment, delivery, parallel review, session ordering and recovery, run from the repository root.
 
 ```sh
-python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start Tools.Tests.test_command_startup Tools.Tests.test_read_windows Tools.Tests.test_command_routing Tools.Tests.test_read_scaling Tools.Tests.test_worker_pool Tools.Tests.test_read_capacity Tools.Tests.test_delivery_startup
+python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start Tools.Tests.test_command_startup Tools.Tests.test_read_windows Tools.Tests.test_command_routing Tools.Tests.test_read_scaling Tools.Tests.test_worker_pool Tools.Tests.test_read_capacity Tools.Tests.test_delivery_startup Tools.Tests.test_balance_window
 ```
 
 This focused run omits the Specification suite, remaining tool tests, tracked input checks and Runtime. Run [full verification](#verify-agent-core-changes) for code changes and [Runtime checks](Runtime/README.md#verify-the-runtime) separately when affected. On Python 3.12 or newer, profile slow tool tests with `python -B -m unittest discover -s Tools/Tests --durations 10`. Investigate if the focused set exceeds one minute or a full tool run exceeds four minutes twice on a comparable host. Compare test names, skips, failures and host load before attributing a slowdown.
