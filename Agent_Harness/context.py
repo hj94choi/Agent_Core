@@ -12,9 +12,10 @@ from .git_source import SourceError, git, is_git_id, resolve_commit
 
 
 SPECIFICATION = "Specification/SPECIFICATION.md"
-REPO_URL = "https://github.com/hj94choi/Agent_Core"
+GITHUB_REPOSITORY = "hj94choi/Agent_Core"
+REPO_URL = f"https://github.com/{GITHUB_REPOSITORY}"
 SPECIFICATION_URL = f"{REPO_URL}/blob/main/{SPECIFICATION}"
-GITHUB_API = "https://api.github.com/repos/hj94choi/Agent_Core"
+GITHUB_API = f"https://api.github.com/repos/{GITHUB_REPOSITORY}"
 GITHUB_REPOSITORY_ID = 1482368766
 MAX_RESPONSE_BYTES = 128_000
 GUIDE = "CHATGPT.md"
@@ -131,16 +132,26 @@ def _record(fetch, url):
     return result
 
 
-def github_context(fetch):
-    repository_id = _record(fetch, GITHUB_API).get("id")
+def _github_main(fetch, *, check_name=False):
+    repository = _record(fetch, GITHUB_API)
+    repository_id = repository.get("id")
     if type(repository_id) is not int or repository_id != GITHUB_REPOSITORY_ID:
         raise SourceError(f"Could not verify the public GitHub repository ID ({GITHUB_REPOSITORY_ID}).")
+    if check_name and repository.get("full_name") != GITHUB_REPOSITORY:
+        raise SourceError("Could not verify the public GitHub owner and repository name.")
     branch = _record(fetch, f"{GITHUB_API}/git/ref/heads/main")
     target = branch.get("object")
     if (branch.get("ref") != "refs/heads/main" or not isinstance(target, dict)
             or target.get("type") != "commit" or not is_git_id(target.get("sha"))):
         raise SourceError("Could not establish the current public main commit.")
-    commit = target["sha"]
+    return target["sha"]
+
+
+def github_context(fetch):
+    return _github_specification(fetch, _github_main(fetch))
+
+
+def _github_specification(fetch, commit):
     file = _record(fetch, f"{GITHUB_API}/contents/{SPECIFICATION}?ref={commit}")
     if (file.get("type") != "file" or file.get("path") != SPECIFICATION
             or file.get("encoding") != "base64" or not isinstance(file.get("content"), str)
@@ -153,7 +164,7 @@ def github_context(fetch):
     if len(data) != file.get("size"):
         raise SourceError("The specification size does not match the GitHub record.")
     result = context_record("GITHUB_MAIN", commit, file.get("sha"), data)
-    result["repository_id"] = repository_id
+    result["repository_id"] = GITHUB_REPOSITORY_ID
     result["url"] = f"{REPO_URL}/blob/{commit}/{SPECIFICATION}"
     return result
 
@@ -166,7 +177,31 @@ def local_context(root, ref):
     return context_record("LOCAL_COMMIT", commit, blob, data)
 
 
-def prepare_context(root, live, ref, *, fetch=read_public_json):
+def _recheck_context(root, ref, fetch):
+    """Compare an accepted pin to main before reading any local text."""
+    comparison = {"previous_commit": ref, "main_commit": None, "revision": "UNKNOWN"}
+    try:
+        commit = _github_main(fetch, check_name=True)
+        comparison.update(main_commit=commit, revision="UNCHANGED" if commit == ref else "CHANGED",
+                          repository_id=GITHUB_REPOSITORY_ID)
+        if commit == ref:
+            try:
+                local = local_context(root, ref)
+                if local["commit"] != commit:
+                    raise SourceError("The local ref did not resolve to the verified commit.")
+                return {**local, **comparison}
+            except SourceError as error:
+                comparison["local_unavailable"] = str(error)
+        return {**_github_specification(fetch, commit), **comparison}
+    except SourceError as error:
+        return {"status": "UNVERIFIED", "reason": str(error), **comparison}
+
+
+def prepare_context(root, live, ref, *, fetch=read_public_json, recheck=False):
+    if recheck:
+        if not live or not is_git_id(ref):
+            raise SourceError("--recheck requires --live and --ref with a verified full commit ID.")
+        return _recheck_context(root, ref, fetch)
     if not live:
         return local_context(root, ref or "HEAD")
     try:
