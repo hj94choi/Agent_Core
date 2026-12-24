@@ -15,6 +15,14 @@ Treat wording changes and style-only changes without plausible performance impac
 - Modularization alone does not reduce executable size or CPU time.
 - Distinguish developer wait time (focused tests, full regression, dependency preparation, packaging and startup checks) from user-visible runtime performance.
 
+## Evidence for an improvement
+
+Before the trial, define the outcome, comparison, unit, sample count, acceptance threshold and stopping rule. Keep the original measurements and failed trials. Match inputs and identify the exact candidates. Separate absolute performance from change against the control.
+
+Make the result discoverable from the project entry point. Include the denominator, observed spread, regressions, omitted checks, environment differences and a way to recompute the claim. If raw material is private, retain it privately and publish only authorized, disclosure-reviewed aggregates or synthetic examples. Mark any limits on independent verification.
+
+Test passes establish behavior under the exercised conditions. To assess an assistant's effect on replies, compare matched first attempts with and without the intervention and count later user corrections separately. See [the worked comparison and scoring plan](../EVALUATION.md).
+
 ## Optimization sequence
 
 Select the techniques that fit the affected paths and measured bottleneck.

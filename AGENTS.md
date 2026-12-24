@@ -1,5 +1,7 @@
 # Agent Core Maintenance Entry Point
 
+- Use [English for shared project material](Engineering_Standards/REPOSITORY_GOVERNANCE.md#project-language). For claims of improvement, [check the comparison](Engineering_Standards/PERFORMANCE.md#evidence-for-an-improvement) and link the evidence and limitations from the project entry point.
+
 - Read [the canonical Specification](Specification/SPECIFICATION.md) and the relevant [Engineering Standards](Engineering_Standards/README.md). Nested `AGENTS.md` files add scope-specific guidance; they do not replace the canonical rules.
 - Apply USR-010 to the first reply, including any required personal sources. Follow FIN-030 before sending, including format and source checks.
 - For multi-stage work, use [delivery ownership](Engineering_Standards/DEVELOPMENT.md#ownership-from-request-to-delivery). Pin the original outcomes and targets separately at intake. [Reconcile outstanding outcomes](QUICKSTART.md#reconcile-delivery) after progress, handoff and before closing. Supplemental checks cannot replace the original work.
