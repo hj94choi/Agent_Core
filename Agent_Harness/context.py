@@ -184,7 +184,7 @@ def live_index(fetch=read_public_json):
     for line in record.pop("text").splitlines():
         if line.lstrip().startswith(("```", "~~~")):
             raise SourceError("Cannot infer rule headings across a code fence.")
-        if line.startswith("### "):
+        if line.lstrip().startswith("###"):
             match = re.fullmatch(r"### ([A-Z]{3}-[0-9]{3}) — \S.*", line)
             if not match or match[1] in ids:
                 raise SourceError("Malformed or duplicate rule heading.")

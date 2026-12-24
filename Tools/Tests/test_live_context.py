@@ -271,6 +271,7 @@ class LiveContextTests(unittest.TestCase):
             live_index(fetch=self.fetch)
         for headings in ("", "### CAN-010 — First\n### CAN-010 — Second\n",
                          "### CAN-010 — First\n### FBK-04 — Malformed\n",
+                         "### CAN-010 — First\n###\tFBK-040 — Feedback\n",
                          "### CAN-010 — First\n~~~\n### FBK-040 — Example\n~~~\n"):
             with self.subTest(headings=headings), self.assertRaises(SourceError):
                 self.index_file(headings)

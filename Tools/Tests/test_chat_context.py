@@ -132,6 +132,7 @@ class ChatContextTests(unittest.TestCase):
                 with self.subTest(section="exact output"):
                     self.assertIn("Read raw at SHA", intro)
                     self.assertIn("exact field order, types and literal values", finish)
+                    self.assertIn("Match case", finish)
                     self.assertIn("Cite outside values where allowed", finish)
                     self.assertIn("repository ID 1482368766 at https://api.github.com/repos/hj94choi/Agent_Core", intro)
                 self.assertLessEqual(len(text), INSTRUCTION_LIMIT)
@@ -146,6 +147,7 @@ class ChatContextTests(unittest.TestCase):
             with self.subTest(section=path[:40]):
                 self.assertIn("order, types and literal values", path)
                 self.assertIn("mandatory attribution cannot fit", path)
+                self.assertIn("spelling and case", path)
         self.assertIn("Preserve requested literal text", finish)
         self.assertIn("read the file at that revision", checklist)
         self.assertIn("A second room with shared history", checklist)
