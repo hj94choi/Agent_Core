@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.26.0
+**Version:** 0.26.1
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -119,7 +119,7 @@ When repeated handoffs dominate, group bounded independent reads by worker befor
 
 Start an eligible read on the ready lead while other workers join if the host can still dispatch, observe and stop promptly. Count the lead as a worker when it executes checks. Use observed start delays and per-item times at each worker count to plan the first round separately from repeat rounds. Preserve independent review and all ownership constraints. Measure from before the first launch through verified collection. Check for slower individual tasks and late arrivals before adding workers.
 
-For repeated work, separate launch delay, time doing the work, imbalance and verification overhead. Check paired differences and variation before diagnosing a regression. Reduce repeated setup on the measured path while preserving required validation and isolation. Compare elapsed time and efficiency against a matching single-worker baseline for each version. For sustained trials bound the run, verify progress and count overlapping work once.
+For repeated work, separate launch delay, time doing the work, imbalance and verification overhead. Check paired differences and variation before diagnosing a regression. Reduce repeated setup without weakening isolation. Reuse validated assignments within one run while the original inputs match. Capture scope before host callbacks and recheck live grants, receipts and stop signals before dispatch. Compare elapsed time and efficiency against a matching single-worker baseline for each version. For sustained trials bound the run, verify progress and count overlapping work once.
 
 Keep the workload and batch sizes equal across worker counts. Check both execution orders. Reject apparent scaling gains from slowing the serial path. Confirm the selected change on fresh pairs.
 
@@ -185,7 +185,7 @@ When a report identifies a missed check, perform that check and revisit the orig
 
 Correct proven mistakes in the original scope. Distinguish rule gaps, noncompliance, code defects and environmental limits; do not add duplicate rules or speculative gates. Reproduce consequential defects and test affected behavior when feasible. Evaluate changes by real completion, errors, user interventions, time and context, not rule/test counts. Stop expanding Core when useful operation is established.
 
-During normal project milestones reuse the existing checks, recoveries and corrections. In the authorized project record keep the source, workload, observed failure or success, intervention count and timing when available. Separate actual use, simulation and unknowns. Count each receipt once. Match each reported restart or correction to its turn and preceding result. Count a mixed turn once and separate new scope, deliberate pauses, required approvals and unobserved intervals. A blocked result does not prove that an earlier effect was withheld. Send only permitted minimal references for shared review. Similar symptoms across projects warrant investigation. Confirm a common cause before changing shared behavior. Avoid extra user work, test reruns and mandatory tracking just to collect feedback.
+During normal project milestones reuse the existing checks, recoveries and corrections. In the authorized project record keep the source, workload, observed failure or success, intervention count and timing when available. Separate actual use, simulation and unknowns. Count each receipt once. Match each reported restart or correction to its turn and preceding result. Count a mixed turn once and separate new scope, deliberate pauses, required approvals and unobserved intervals. Compare interventions over matched, closed observation windows. Separate scripted recovery from human correction. A blocked result does not prove that an earlier effect was withheld. Send only permitted minimal references for shared review. Similar symptoms across projects warrant investigation. Confirm a common cause before changing shared behavior. Avoid extra user work, test reruns and mandatory tracking just to collect feedback.
 
 Recheck the original outcome after correction. Give the result and evidence, or explain a supported disagreement. For unresolved work, state what remains unverified, the precise dependency and the next permitted step. Continue independent work. An apology, plan, record, passing unrelated test or successful input hook alone cannot close a correction.
 

@@ -6,7 +6,9 @@ import subprocess
 import sys
 import threading
 import unittest
+from unittest.mock import patch
 
+from Agent_Harness import delivery
 from Agent_Harness.delivery import commitment, run_checks, run_sessions, session_batch
 
 
@@ -51,6 +53,83 @@ class SessionTests(unittest.TestCase):
         self.add("publish", kind="write", owner="integrator", after=["a"])
         self.plan["review"] = dict(author="author", checks=["a", "b"], effects=["publish"],
                                    reviewers=["author", "lead", "integrator", "first", "second"])
+
+    def test_validate_once_per_session_invocation(self):
+        self.add("a", target="reply", owner="first")
+        self.add("b", target="reply", owner="second")
+        self.add("publish", kind="write", owner="integrator", after=["a", "b"])
+        for automatic in (False, True):
+            with self.subTest(automatic=automatic):
+                if automatic:
+                    self.guarded_review()
+                self.rows.clear()
+                self.calls.clear()
+                pin = commitment(self.plan, self.targets)
+
+                def run():
+                    return run_sessions(self.plan, self.targets, accepted=pin, capacity=2,
+                                        read=lambda: self.rows, save=self.save, control=lambda: "continue",
+                                        dispatch=self.observe, writes=["publish"])
+
+                with patch.object(delivery, "_validate", wraps=delivery._validate) as validate:
+                    self.assertTrue(run()["deliverable"])
+                    self.assertEqual(validate.call_count, 1)
+                    self.assertEqual(run()["calls_used"], 0)
+                    self.assertEqual(validate.call_count, 2)
+                    # A tuple serializes to the same JSON as a list but is invalid.
+                    step = self.plan["steps"]["publish"]
+                    step["after"] = tuple(step["after"])
+                    with self.assertRaises(ValueError):
+                        run()
+                self.assertCountEqual(self.calls, ["a", "b", "publish"])
+
+    def test_host_mutation_before_dispatch_preserves_reservations(self):
+        self.guarded_review()
+        self.assertEqual(self.drive()["passed"], ["a", "b"])
+        original = self.plan, self.targets, self.rows
+        for when in ("first read", "reserved"):
+            for change in ("plan", "target", "grant"):
+                with self.subTest(when=when, change=change):
+                    self.calls.clear()
+                    self.plan, self.targets, self.rows = deepcopy(original)
+                    grants = [] if when == "first read" and change == "grant" else ["publish"]
+                    step = self.plan["steps"]["publish"]
+                    deps, revision = step["after"], self.targets["reply"]
+                    changed = False
+
+                    def mutate():
+                        nonlocal changed
+                        if changed:
+                            return
+                        changed = True
+                        if change == "plan":
+                            step["after"] = tuple(deps)
+                        elif change == "target":
+                            self.targets["reply"] = "b" * 40
+                        else:
+                            grants[:] = [] if grants else ["publish"]
+
+                    def read():
+                        if when == "first read":
+                            mutate()
+                        return self.rows
+
+                    def save(old, new):
+                        saved = self.save(old, new)
+                        if when == "reserved":
+                            mutate()
+                        return saved
+
+                    with self.assertRaises(ValueError):
+                        self.drive(read=read, save=save, writes=grants)
+                    step["after"], self.targets["reply"] = deps, revision
+                    self.assertTrue(changed)
+                    self.assertEqual(self.calls, [])
+                    if when == "first read":
+                        self.assertEqual(self.rows, original[2])
+                    else:
+                        self.assertEqual(self.rows["publish"]["state"], "RUNNING")
+                        self.assertEqual(self.drive(writes=["publish"])["calls_used"], 0)
 
     def test_review_assigns_distinct_workers_and_waits_for_both(self):
         self.guarded_review()
