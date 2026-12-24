@@ -146,6 +146,8 @@ def main(argv=None, *, root=ROOT):
     parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare", "paths", "orchestrate", "protect", "recover"))
     parser.add_argument("--ref", help="Local ref (default: HEAD); explicit fallback for prepare --live")
     parser.add_argument("--live", action="store_true", help="Read the current public GitHub main for prepare")
+    parser.add_argument("--index", action="store_true",
+                        help="Return public provenance and ordered rule IDs for prepare --live only")
     parser.add_argument("--recheck", action="store_true",
                         help="Compare prepare --live with an accepted full --ref commit, without stale fallback")
     parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit or verify")
@@ -170,6 +172,8 @@ def main(argv=None, *, root=ROOT):
     parser.add_argument("--role-review-sha256", action="append", default=[], metavar="SHA256",
                         help="Independently reviewed SHA-256 of --role-review.")
     args = parser.parse_args(argv)
+    if args.index and (args.mode != "prepare" or not args.live or args.ref is not None or args.recheck):
+        parser.error("--index requires prepare --live without --ref or --recheck")
     if args.recheck and args.mode != "prepare":
         parser.error("--recheck is only for prepare")
     if args.observations and (not args.repo or not (args.mode == "verify" or args.mode == "audit" and args.unit_test)):
@@ -179,7 +183,7 @@ def main(argv=None, *, root=ROOT):
     if args.mode == "orchestrate":
         parser.error("orchestrate reads a JSON request from stdin and takes no options")
 
-    from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
+    from Agent_Harness.context import SPECIFICATION_URL, live_index, prepare_context, read_context
     from Agent_Harness.verification import (PROJECT_TEST_TIMEOUT, audit_files, baseline_outcomes,
                                             baseline_receipt, checked_outcomes,
                                             check_context, check_checkout_paths, compare_outcomes,
@@ -236,7 +240,10 @@ def main(argv=None, *, root=ROOT):
         parser.error("--live is only for prepare")
     if args.mode == "prepare":
         try:
-            result = prepare_context(root, args.live, args.ref, recheck=args.recheck)
+            if args.index:
+                result = live_index()
+            else:
+                result = prepare_context(root, args.live, args.ref, recheck=args.recheck)
         except (SourceError, OSError, UnicodeError) as error:
             print(json.dumps({"status": "UNVERIFIED", "reason": str(error)}))
             return 2

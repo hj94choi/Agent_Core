@@ -109,6 +109,41 @@ class SessionTests(unittest.TestCase):
         self.assertTrue(self.drive()["deliverable"])
         self.assertEqual(self.calls, ["a", "b"])
 
+    def test_content_pass_cannot_override_failed_literal_review(self):
+        self.add("a", target="reply", owner="content")
+        self.add("b", target="reply", owner="format")
+        self.add("publish", kind="write", after=["a", "b"])
+        grants = ["publish"]
+
+        replies = {"a" * 40: "v2[1]", "b" * 40: "v2"}
+
+        def review(task):
+            if task["id"] == "publish":
+                return self.observe(task)
+            self.calls.append(task["id"])
+            value = replies[task["revision"]]
+            if task["owner"] == "content":
+                value = value.removesuffix("[1]")  # Known annotation in this fixture.
+            return ("PASS" if value == "v2" else "FAIL"), "checked " + task["owner"]
+
+        result = self.drive(writes=grants, dispatch=review)
+        self.assertEqual(result["passed"], ["a"])
+        self.assertEqual(result["waiting"]["publish"], ["b"])
+        self.assertFalse(result["deliverable"])
+        self.assertCountEqual(self.calls, ["a", "b"])
+        self.assertEqual(self.rows["b"]["state"], "FAIL")
+        prior = deepcopy(self.rows)
+        # A changed reply needs both checks again before the authorized write.
+        self.targets["reply"] = "b" * 40
+        self.calls.clear()
+        result = self.drive(writes=grants, dispatch=review)
+        self.assertTrue(result["deliverable"])
+        for key in ("a", "b"):
+            self.assertEqual(self.rows[key]["state"], "PASS")
+            self.assertNotEqual(self.rows[key]["binding"], prior[key]["binding"])
+        self.assertCountEqual(self.calls[:-1], ["a", "b"])
+        self.assertEqual(self.calls[-1], "publish")
+
     def test_failed_or_missing_handle_never_replays_an_effect(self):
         self.add("a", kind="write")
         self.add("c", owner="a")

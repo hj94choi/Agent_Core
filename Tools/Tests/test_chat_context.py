@@ -129,7 +129,29 @@ class ChatContextTests(unittest.TestCase):
                     self.assertIn("Fix and retest failures", finish)
                     self.assertIn("Run each skipped test for the first time", finish)
                     self.assertIn("한 줄이어도 미실행마다 ‘항목명 최초 실행’ 명시", finish)
+                with self.subTest(section="exact output"):
+                    self.assertIn("Read raw at SHA", intro)
+                    self.assertIn("exact field order, types and literal values", finish)
+                    self.assertIn("Match case", finish)
+                    self.assertIn("Cite outside values where allowed", finish)
+                    self.assertIn("repository ID 1482368766 at https://api.github.com/repos/hj94choi/Agent_Core", intro)
                 self.assertLessEqual(len(text), INSTRUCTION_LIMIT)
+
+    def test_value_checks_reach_both_the_policy_and_portable_setup(self):
+        root = Path(__file__).resolve().parents[2]
+        spec = (root / SPECIFICATION).read_text(encoding="utf-8")
+        finish = spec.split("### FIN-030", 1)[1].split("## 15.", 1)[0]
+        guide = (root / "README.md").read_text(encoding="utf-8")
+        checklist = guide.split("1. **Before the first reply**", 1)[1].split("**First-use check.**", 1)[0]
+        for path in (finish, checklist):
+            with self.subTest(section=path[:40]):
+                self.assertIn("order, types and literal values", path)
+                self.assertIn("mandatory attribution cannot fit", path)
+                self.assertIn("spelling and case", path)
+        self.assertIn("Preserve requested literal text", finish)
+        self.assertIn("read the file at that revision", checklist)
+        self.assertIn("A second room with shared history", checklist)
+        self.assertIn("Verify dispatch and result retrieval separately", checklist)
 
     def test_check_notices_committed_validator_deletion(self):
         (self.root / VALIDATOR).unlink()

@@ -132,13 +132,15 @@ def _record(fetch, url):
     return result
 
 
-def _github_main(fetch, *, check_name=False):
+def _github_main(fetch, *, check_name=False, check_default=False):
     repository = _record(fetch, GITHUB_API)
     repository_id = repository.get("id")
     if type(repository_id) is not int or repository_id != GITHUB_REPOSITORY_ID:
         raise SourceError(f"Could not verify the public GitHub repository ID ({GITHUB_REPOSITORY_ID}).")
     if check_name and repository.get("full_name") != GITHUB_REPOSITORY:
         raise SourceError("Could not verify the public GitHub owner and repository name.")
+    if check_default and repository.get("default_branch") != "main":
+        raise SourceError("Could not verify main as the default branch.")
     branch = _record(fetch, f"{GITHUB_API}/git/ref/heads/main")
     target = branch.get("object")
     if (branch.get("ref") != "refs/heads/main" or not isinstance(target, dict)
@@ -167,6 +169,29 @@ def _github_specification(fetch, commit):
     result["repository_id"] = GITHUB_REPOSITORY_ID
     result["url"] = f"{REPO_URL}/blob/{commit}/{SPECIFICATION}"
     return result
+
+
+def live_index(fetch=read_public_json):
+    """Return public provenance and rule IDs for a chat without a repository reader."""
+    from datetime import datetime, timezone
+
+    commit = _github_main(fetch, check_name=True, check_default=True)
+    observed_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    record = _github_specification(fetch, commit)
+    # Ignore prose and reject ambiguous headings. Never send document bodies,
+    # local fallbacks or error text as evidence of a current revision.
+    ids = []
+    for line in record.pop("text").splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            raise SourceError("Cannot infer rule headings across a code fence.")
+        if line.lstrip().startswith("###"):
+            match = re.fullmatch(r"### ([A-Z]{3}-[0-9]{3}) — \S.*", line)
+            if not match or match[1] in ids:
+                raise SourceError("Malformed or duplicate rule heading.")
+            ids.append(match[1])
+    if not ids:
+        raise SourceError("No rule headings in the verified specification.")
+    return {**record, "kind": "RULE_INDEX", "observed_at": observed_at, "rule_ids": ids}
 
 
 def local_context(root, ref):
