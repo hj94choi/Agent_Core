@@ -130,6 +130,17 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaises(SourceError):
             recovery_copy(self.src, self.src / "inside", ["Main.cs"])
 
+    def test_refusal_does_not_reserve_backup_name(self):
+        self.b.rename(self.src / "moved.ps1")
+        with self.assertRaisesRegex(SourceError, "Missing source"):
+            recovery_copy(self.src, self.backup, [self.a.name, self.b.name])
+        self.assertFalse(self.backup.exists())
+        saved = recovery_copy(self.src, self.backup, [self.a.name])
+        self.assertEqual(saved["copied"], [self.a.name])
+        self.assertEqual((self.backup / self.a.name).read_bytes(), self.a.read_bytes())
+        with self.assertRaises(FileExistsError):
+            recovery_copy(self.src, self.backup, [self.a.name])
+
     def test_backup_tampering_and_other_root_refused(self):
         receipt = recovery_copy(self.src, self.backup, ["tool.ps1"])
         self.b.unlink()

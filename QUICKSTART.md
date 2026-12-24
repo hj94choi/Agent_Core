@@ -185,6 +185,8 @@ python -B Tools/core.py audit --repo PROJECT --base-ref BASE_SHA --ref CANDIDATE
 
 Use a clean candidate checkout and an eligible interpreter. The [test runner](Agent_Harness/unittest_runner.py) uses Python isolated mode, a fresh bytecode cache path and the explicit project root. Use trusted, finite tests only. Module imports and discovery can have side effects before the test bodies run. This command provides no sandbox.
 
+For scoped project tests and receipt replay, `--test-timeout SECONDS` limits the direct runner to 1–86400 seconds (default 1800). Startup, source checks and cleanup can extend total elapsed time. A runner timeout returns code 2 and `UNVERIFIED` without partial credit. Inspect possible surviving descendants and side effects before retrying. The setting does not limit the whole Core verification command.
+
 A path outside scope stops the test run. Require a successful exit and the final JSON test receipt for the reviewed base, candidate, paths, selectors and distinct test IDs. The runner checks that the test class and underlying method come from tracked Python files. Generated or external tests whose source cannot be established need the project's own verification route. Each selected test must start, report success and finish. Skips, expected failures, duplicate selections, missing outcomes, source drift and unexpected counts prevent a verified result. The JSON records individual outcomes and distinguishes selection, fixture and test failures. Detailed diagnostics remain on stderr.
 
 If a child reports success and then exits with a nonzero status, the audit returns `UNVERIFIED` at `process_exit`. Individual successes and linked review proofs remain unverified. Check `exit` and its 32-bit representation `exit_hex` alongside the local diagnostics. A nonzero exit without a matching report is recorded at `child` without attributing it to a test. Ordinary test failures retain the observed results of other cases.
@@ -334,6 +336,21 @@ When checks across rounds are independent and no intermediate sign-off is requir
 
 Authorize all reads in advance. Pin each round with a distinct ID, owners and targets. Reserve each worker once, check stop and source validity between reads and verify each receipt before continuing locally. Keep uncertain work on hold. Reconcile all results before any dependent action. Retain the ordinary round barrier for dependencies, changing inputs, writes, required independent reviews or hosts that cannot honor these controls.
 
+### Account for uneven worker speeds
+
+When the same workers repeatedly finish at different speeds on the same reads, compare estimates by worker before binding ownership. For small independent batches, `balance_read_window` starts with `read_window` and tries exchanging two reads within each round. It preserves every round's active workers and queue sizes. Use recent observations under comparable load. Without them, keep the original plan.
+
+```python
+from Agent_Harness.read_capacity import balance_read_window
+
+costs = {"scan": 20, "list": 10}
+samples = {"local": {"scan": 20, "list": 10}, "peer": {"scan": 12, "list": 8}}
+window = balance_read_window(costs, workers=["local", "peer"], rounds=1, worker_ms=samples)
+assert window[0]["peer"] == ["scan"]
+```
+
+The search compares pairs of reads and can take quadratic time per round. It can miss a better allocation. Include planning in the cost comparison and check measured finish times. Never move a reserved read or a dependent operation.
+
 ### Compare equal batches
 
 Use the same read IDs and number of rounds on both versions. Run each serial and parallel pair on the same host. Include verified collection in both times. Alternate the version order and select settings before collecting fresh evidence. Use distinct block IDs with the same keys on both sides. Each value contains the serial and parallel times in positive integer microseconds.
@@ -348,6 +365,21 @@ print(comparison["efficiency_delta_pp"], comparison["improved"])
 ```
 
 The helper checks whether aggregate parallel time fell, serial time held or improved, aggregate efficiency rose and a strict majority of pairs improved in efficiency. The host checks that input cases and verified outcomes match. The decision does not measure statistical confidence, start a worker or authorize a wider scope.
+
+### Select a measured worker count
+
+For repeated independent reads, give `choose_read_capacity` a complete set of elapsed microseconds for each authorized count. Include dispatch and collection. Use a separate set for cold starts. Compare the same cases at every count. Set the minimum saving per block above the usual timing noise.
+
+```python
+from Agent_Harness.read_capacity import choose_read_capacity
+
+blocks = {"first": {1: 12000, 2: 6500, 3: 4800},
+          "second": {1: 12200, 2: 6600, 3: 4900}}
+choice = choose_read_capacity(blocks, capacity=3, minimum_efficiency_pct=90, min_saving_us=200)
+assert choice["count"] == 2
+```
+
+The third worker is faster in this example but misses the requested efficiency floor. The helper compares each larger count with the current choice. It requires the saving to exceed the margin on average and in more than half of the blocks. Read `details` for the comparison count, wins, total savings and efficiency in basis points. Apply the recommendation before assigning workers and pinning the plan. It cannot start sessions or confer authority.
 
 ### Optional placement inside disposable workers
 
@@ -372,7 +404,7 @@ For repeated invocations, `delivery` and `orchestrate` load the shared input che
 For a quick local check of assignment, delivery, parallel review, session ordering and recovery, run from the repository root.
 
 ```sh
-python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start Tools.Tests.test_command_startup Tools.Tests.test_read_windows Tools.Tests.test_command_routing Tools.Tests.test_read_scaling Tools.Tests.test_worker_pool
+python -B -m unittest Tools.Tests.test_orchestration Tools.Tests.test_parallel_review Tools.Tests.test_delivery Tools.Tests.test_sessions Tools.Tests.test_session_order Tools.Tests.test_read_queues Tools.Tests.test_session_start Tools.Tests.test_command_startup Tools.Tests.test_read_windows Tools.Tests.test_command_routing Tools.Tests.test_read_scaling Tools.Tests.test_worker_pool Tools.Tests.test_read_capacity Tools.Tests.test_delivery_startup Tools.Tests.test_balance_window
 ```
 
 This focused run omits the Specification suite, remaining tool tests, tracked input checks and Runtime. Run [full verification](#verify-agent-core-changes) for code changes and [Runtime checks](Runtime/README.md#verify-the-runtime) separately when affected. On Python 3.12 or newer, profile slow tool tests with `python -B -m unittest discover -s Tools/Tests --durations 10`. Investigate if the focused set exceeds one minute or a full tool run exceeds four minutes twice on a comparable host. Compare test names, skips, failures and host load before attributing a slowdown.

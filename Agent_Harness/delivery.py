@@ -3,7 +3,6 @@
 The accepted plan and current target revisions come from the host, separately
 from work receipts. No input is executable. A report never changes task state.
 """
-from copy import deepcopy
 from graphlib import TopologicalSorter, CycleError
 
 from .contracts import _digest, _fields, _require, _text, _source
@@ -266,6 +265,8 @@ def run_checks(plan, targets, receipts, *, observe, save, control, report=None, 
     The host reserves that queue and merges receipts by step under one integrator.
     Unexpected callback errors propagate. Blocked work needs a host decision.
     """
+    from copy import deepcopy
+
     attempted = set()
     original = commitment(plan, targets) if accepted is None else accepted
     if worker is not None:
@@ -375,6 +376,7 @@ def run_sessions(plan, targets, *, accepted, capacity, read, save, control, disp
     No shell or model is invoked by this adapter. A reservation survives a crash.
     """
     from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+    from copy import deepcopy
 
     _require(max_calls is None or type(max_calls) is int and max_calls >= 0,
              "Expected a nonnegative session call limit")

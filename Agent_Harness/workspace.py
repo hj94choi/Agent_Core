@@ -112,7 +112,8 @@ def recovery_copy(root, folder, paths, *, restore=None, preview=False):
         eligible = set(git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0"))
         if not eligible.issuperset(paths):
             raise SourceError("Unlisted or ignored working files cannot be copied.")
-        folder.mkdir(mode=0o700)
+        if folder.exists():
+            raise FileExistsError(f"Backup destination already exists: {folder}")
     elif not folder.is_dir():
         raise SourceError("Missing recovery directory.")
     source, target = (root, folder) if restore is None else (folder, root)
@@ -132,6 +133,9 @@ def recovery_copy(root, folder, paths, *, restore=None, preview=False):
         raise SourceError("Recovery files or selection differ from the original receipt.")
     if preview:
         return dict(check="recover", paths=sorted(paths), missing=missing, sha256=digest, status="PREVIEW")
+    if restore is None:
+        # A refused selection must leave the name available for a corrected request.
+        folder.mkdir(mode=0o700)
     for name in missing:
         _regular_path(target, name, create=True)
         dest = target / name

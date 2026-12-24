@@ -1,5 +1,4 @@
 """Shared request and receipt checks without loading the execution or audit tools."""
-import hashlib
 import json
 import re
 
@@ -28,6 +27,8 @@ def _bytes(value):
 
 
 def _digest(value):
+    import hashlib
+
     return hashlib.sha256(_bytes(value)).hexdigest()
 
 

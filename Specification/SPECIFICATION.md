@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.24.0
+**Version:** 0.25.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -122,6 +122,10 @@ Start an eligible read on the ready lead while other workers join if the host ca
 For repeated work, separate launch delay, time doing the work, imbalance and verification overhead. Check paired differences and variation before diagnosing a regression. Reduce repeated setup on the measured path while preserving required validation and isolation. Compare elapsed time and efficiency against a matching single-worker baseline for each version. For sustained trials bound the run, verify progress and count overlapping work once.
 
 Keep the workload and batch sizes equal across worker counts. Check both execution orders. Reject apparent scaling gains from slowing the serial path. Confirm the selected change on fresh pairs.
+
+Choose concurrency from matched end-to-end times within the authorized capacity. Require a repeatable time saving over the smaller choice and check any efficiency floor before rounding. If the current control already meets the target, report that separately from the effect of the change. Distinguish reused workers from a cold start.
+
+Use external assistants only within authorized data and cost limits. Give broad inventory work to a high-volume reviewer and reserve scarce reviews for specific code risks when useful. Check every adopted finding against the source and a test or counterexample. Keep approval and integration with the accountable owner.
 
 One integrator resolves disagreements against scope and evidence. Defer speculative features with a trigger. Apply useful improvements to the deliverable and test that exact candidate. Optimize the actual output against representative workloads, including repeat use. Compare time, resource use and quality at the affected stage. For clone, update and build, avoid redundant transfer and work only when source, inputs, artifacts and required checks remain valid. For UI changes exercise actual user paths including focus transitions. Diagnose missed targets with the relevant role, bound revisions and repeat affected checks. Preserve unmet requirements and existing approvals.
 

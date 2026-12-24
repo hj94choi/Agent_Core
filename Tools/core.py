@@ -9,9 +9,9 @@ def _plain_request(argv):
     return len(argv) == 1 and argv[0] in ("delivery", "orchestrate")
 
 
-# A bare JSON command needs the import directory but no filesystem options.
+# Delivery options also operate only on JSON. No path arguments are accepted.
 # Keep the Path-valued ROOT for library callers and all other commands.
-if __name__ == "__main__" and _plain_request(sys.argv[1:]):
+if __name__ == "__main__" and (sys.argv[1:2] == ["delivery"] or _plain_request(sys.argv[1:])):
     from os.path import dirname, realpath
     ROOT = dirname(dirname(realpath(__file__)))
 else:
@@ -107,6 +107,12 @@ def main(argv=None, *, root=ROOT):
     if _plain_request(argv):
         return coordinate(argv[0])
 
+    # A single canonical commitment is unambiguous. Keep the binding check in
+    # delivery and let argparse handle every other spelling or combination.
+    if (len(argv) == 3 and argv[:2] == ["delivery", "--accepted"]
+            and len(argv[2]) == 64 and all(c in "0123456789abcdef" for c in argv[2])):
+        return coordinate("delivery", accepted=argv[2])
+
     import argparse
     if argv and argv[0] == "delivery":
         parser = argparse.ArgumentParser(prog="core.py delivery", allow_abbrev=False)
@@ -151,6 +157,8 @@ def main(argv=None, *, root=ROOT):
     parser.add_argument("--unit-test", action="append", default=[], metavar="SELECTOR",
                         help="Run reviewed finite unittest selectors after exact scope audit; repeat per selector")
     parser.add_argument("--expected-tests", type=int, help="Exact required test count for --unit-test")
+    parser.add_argument("--test-timeout", type=int, metavar="SECONDS",
+                        help="Project test runner timeout in seconds (default 1800, maximum 86400)")
     parser.add_argument("--require-test", action="append", default=[], metavar="ID",
                         help="Require this exact test ID in the selected suite. Repeat for each required case.")
     parser.add_argument("--baseline-receipt", type=Path, metavar="JSON",
@@ -168,7 +176,8 @@ def main(argv=None, *, root=ROOT):
         parser.error("orchestrate reads a JSON request from stdin and takes no options")
 
     from Agent_Harness.context import SPECIFICATION_URL, prepare_context, read_context
-    from Agent_Harness.verification import (audit_files, baseline_outcomes, baseline_receipt, checked_outcomes,
+    from Agent_Harness.verification import (PROJECT_TEST_TIMEOUT, audit_files, baseline_outcomes,
+                                            baseline_receipt, checked_outcomes,
                                             check_context, check_checkout_paths, compare_outcomes,
                                             read_role_review, verify_core, verify_project_unittest)
 
@@ -176,8 +185,8 @@ def main(argv=None, *, root=ROOT):
     if args.mode == "verify" and args.repo:
         try:
             if not args.baseline_receipt:
-                if args.expected_tests is not None or any(v for k, v in vars(args).items()
-                                                          if k not in {"mode", "repo", "observations"}):
+                if args.expected_tests is not None or args.test_timeout is not None or any(
+                        v for k, v in vars(args).items() if k not in {"mode", "repo", "observations"}):
                     parser.error("Plain verify --repo accepts only the project root")
                 from Agent_Harness.workspace import audit_workspace
                 started = time.monotonic_ns()
@@ -200,6 +209,8 @@ def main(argv=None, *, root=ROOT):
         except (OSError, SourceError) as error:
             print(f"Agent Core: {error}", file=sys.stderr)
             return 2
+    if args.test_timeout is not None and (not args.unit_test or not 1 <= args.test_timeout <= 86400):
+        parser.error("--test-timeout needs a project test run and 1 to 86400 seconds")
     if args.role_review or args.role_review_sha256:
         if len(args.role_review) != 1 or len(args.role_review_sha256) != 1 or not args.require_test:
             parser.error("Supply one --role-review and --role-review-sha256 with explicit --require-test IDs")
@@ -258,7 +269,8 @@ def main(argv=None, *, root=ROOT):
                 started = time.monotonic_ns()
                 receipt, status = verify_project_unittest(
                     args.repo or root, ref, args.unit_test, args.expected_tests,
-                    required_tests=required)
+                    required_tests=required,
+                    timeout=PROJECT_TEST_TIMEOUT if args.test_timeout is None else args.test_timeout)
                 if args.baseline_receipt:
                     receipt.update(baseline_receipt_sha256=digest,
                                    comparison=compare_outcomes(before, receipt))

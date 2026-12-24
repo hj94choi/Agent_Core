@@ -1,6 +1,6 @@
 # Agent Core
 
-Agent Core gives an AI assistant written instructions for checking facts, handling corrections and keeping track of unfinished work. You can try it in ChatGPT without installing anything.
+Agent Core gives an AI assistant written instructions for checking facts, handling corrections and keeping track of unfinished work. You can try it in ChatGPT without installing anything. For other assistants, start with [the portable checklist](#portable-checklist).
 
 ## Try it in five minutes
 
@@ -24,6 +24,16 @@ Honor required sources and reply format from the first answer. For project work,
 When independent work can overlap, use [parallel worker sessions](QUICKSTART.md#parallel-sessions) on a capable host. The lead assigns separate scopes, verifies results and integrates the changes.
 
 The [Quick Start](QUICKSTART.md) covers project setup and [optional private context](QUICKSTART.md#optional-private-user-context). Ordinary use requires no specific model, Python environment, separate repository or paid service.
+
+### Portable checklist
+
+When adapting the [Specification](Specification/SPECIFICATION.md) to another host, keep its source pointer and these checks in the instructions the host actually loads. Preserve them when shortening a summary.
+
+1. **Before the first reply**, identify each required source, including any private instructions that define the reply format. Verify access and read each separately within its authorized scope. If a required source is missing, disclose the gap and leave setup unverified. Keep private details on the authorized host.
+2. **On every message**, silently review reported mistakes and omissions. Carry approvals forward within their original scope. Respect a stop or an explanation-only request. Continue authorized work without asking again.
+3. **Before sending**, compare the actual first line, language and layout with the required format. Give the result first and omit extra labels. Check each claimed action against its evidence.
+
+**First-use check.** In a fresh conversation on the new host, ask “What is 7 × 6?” without mentioning the format. Inspect the first response before giving feedback. It should give 42 in the required format. For example, if an authorized test profile requires a specific first line, an otherwise correct answer missing that line fails. With no required prefix, a plain “42” is sufficient. Verify source access separately using available evidence. A correct answer alone cannot establish that the host loaded the instructions. See [further checks](CHATGPT.md#first-use-check).
 
 ## Components
 

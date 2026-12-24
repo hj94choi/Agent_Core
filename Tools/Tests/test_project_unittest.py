@@ -164,6 +164,26 @@ class ProjectUnitVerificationTests(unittest.TestCase):
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         return json.loads(result.stdout.splitlines()[-1])
 
+    def test_scoped_timeout_never_credits_partial_results(self):
+        body = ("import time\nclass Test(unittest.TestCase):\n"
+                "    def test_first(self): pass\n"
+                "    def test_second(self): time.sleep(5)\n")
+        head = self.commit(body)
+        receipt = self.audit(head, head, 2, "--test-timeout", "1", code=2)
+        self.assertEqual((receipt["status"], receipt["reason"], receipt["timeout_seconds"]),
+                         ("UNVERIFIED", "timeout", 1))
+        self.assertEqual(receipt["completion"], "NOT_RUN")
+        self.assertEqual(receipt["commit"], head)
+        self.assertNotIn("outcomes", receipt)
+
+    def test_timeout_bounds_and_success(self):
+        head = self.commit("class Test(unittest.TestCase):\n    def test_ok(self): pass\n")
+        for seconds in (False, 0, 86401, 0.5, "10"):
+            with self.subTest(seconds=seconds), self.assertRaises(SourceError):
+                verify_project_unittest(self.root, head, ["fixture_test.Test"], 1, timeout=seconds)
+        receipt = self.audit(head, head, 1, "--test-timeout", "30")
+        self.assertEqual(receipt["status"], "PASS")
+
     def test_project_verify_reuses_selection_but_runs_every_test_again(self):
         body = 'class Test(unittest.TestCase):\n    def test_ok(self): self.assertTrue(True)\n'
         base = self.commit(body)
