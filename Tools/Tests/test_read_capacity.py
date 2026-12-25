@@ -42,6 +42,36 @@ class ReadCapacityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             schedule(dict.fromkeys("ab", {1: 120, 2: 70}), (0, 500, 600), size=2)
 
+    def test_exchange_can_clear_floor_without_moving_the_measured_gate(self):
+        from Agent_Harness.delivery import choose_read_schedule
+
+        costs = {n: dict(zip("abcdef", (8, 5, 4, 3, 2, 2))) for n in (1, 2, 3)}
+        options = dict(workers=list("abc"), start_offsets_ms=dict.fromkeys("abc", 0),
+                       minimum_efficiency_pct=90)
+        self.assertEqual(choose_read_schedule(costs, **options)["count"], 2)
+        for time, expected in [(8000, 3), (9000, 2)]:
+            blocks = dict.fromkeys("ab", {1: 24000, 2: 13000, 3: time})
+            result = choose_read_schedule(costs, observed_us=blocks, **options)
+            self.assertEqual(result["count"], expected)
+            self.assertEqual(result["basis"], "observations_and_estimates")
+            if expected == 3:
+                self.assertEqual(result["estimated_ms"], 8)
+                for stage in ("first", "repeat"):
+                    queues = result[stage]
+                    self.assertEqual(sorted(sum(queues.values(), [])), list("abcdef"))
+                    self.assertEqual([sum(costs[3][i] for i in q) for q in queues.values()],
+                                     [8, 8, 8])
+
+    def test_exchange_keeps_ties_and_accounts_for_stagger(self):
+        from Agent_Harness.read_capacity import _balance_pairwise
+
+        queues = {"x": ["a", "d"], "y": ["b", "c"]}
+        costs = dict(a=7, b=5, c=4, d=2)
+        _balance_pairwise(queues, costs, {})
+        self.assertEqual(queues, {"x": ["a", "d"], "y": ["b", "c"]})
+        _balance_pairwise(queues, costs, {"x": 0, "y": 4})
+        self.assertEqual(queues, {"x": ["a", "c"], "y": ["b", "d"]})
+
     def test_one_worker_and_json_report(self):
         result = choose_read_capacity({"a": {1: 8}, "b": {1: 12}}, capacity=1,
                                       minimum_efficiency_pct=100)

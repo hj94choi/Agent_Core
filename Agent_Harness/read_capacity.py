@@ -45,6 +45,43 @@ def _compare_counts(blocks, capacity, minimum_efficiency_pct, min_saving_us, fit
     return dict(count=chosen, details=details)
 
 
+def _balance_pairwise(queues, costs, offsets):
+    """Try one exchange per pair before pinning, keeping each worker active."""
+    from itertools import combinations
+
+    load = {w: offsets.get(w, 0) + sum(costs[key] for key in queue)
+            for w, queue in queues.items()}
+    for left, right in combinations(queues, 2):
+        a, b = queues[left], queues[right]
+        gap = load[left] - load[right]
+        best = abs(gap)
+        if best < 2:
+            continue
+        # Both queues are in descending cost order. Move one pointer toward
+        # a smaller absolute gap on each comparison, retaining ties.
+        i = j = 0
+        swap = None
+        while i < len(a) and j < len(b):
+            delta = costs[a[i]] - costs[b[j]]
+            after = gap - 2 * delta
+            if abs(after) < best:
+                swap = i, j, delta
+                best = abs(after)
+            if after == 0:
+                break
+            if after < 0:
+                i += 1
+            else:
+                j += 1
+        if swap is not None:
+            i, j, delta = swap
+            a[i], b[j] = b[j], a[i]
+            load[left] -= delta
+            load[right] += delta
+            a.sort(key=costs.get, reverse=True)
+            b.sort(key=costs.get, reverse=True)
+
+
 def balance_read_window(duration_ms, *, workers, rounds, worker_ms):
     """Refine an unbound read window using per-worker observations.
 

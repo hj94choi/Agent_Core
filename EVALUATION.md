@@ -16,6 +16,10 @@ A Windows control used the same three ready reads with distinct owners and one d
 
 To repeat, use one ready read per owner, set capacity to three and change only `reserve_reads`. Store the entire map in one row, require the previous value on update, use full synchronous commits and read back every change. Start the batch clock before `run_sessions` and stop it on return. Check all individual receipts, callback times and the number of successful store updates. Record the host, filesystem and spread. A fast in-memory store may show little benefit.
 
+### Queue balance example
+
+Six independent reads of 8, 5, 4, 3, 2 and 2 ms with no start offsets yield greedy queue totals of 8, 9 and 7 ms. Exchanging the 5 and 4 yields three 8 ms queues. This synthetic example checks selection at a 90% floor. A measured three-worker time of 9 ms against 24 ms serial still rejects three workers despite the balanced estimate. A schedule remains a prediction until verified.
+
 ### Host measurements
 
 Six warmed assistant workers rotated across six short review blocks in all six orders of one, two and three sessions. Each block had six binary claims about pinned source, a supported line and a short explanation. Each capacity returned all 36 verdicts with accepted lines. On a longer workload the same 124 tests ran in each of three blocks with timed worker sessions and checked result IDs. The long blocks rotated the count order. The coordinating lead did not perform the assigned reads.
@@ -27,7 +31,7 @@ Six warmed assistant workers rotated across six short review blocks in all six o
 
 Measure from first assignment through the last answer received by the lead. Sum times before dividing serial time by three times the three-worker total. Include the slowest short run of 26.963 seconds. Three-worker times ranged from 14.502 to 26.963 seconds for review and from 71.738 to 77.333 seconds for the test workload. These are real session times. The long task mostly exercised local processes. Neither arm measured provider throughput or cost.
 
-A second host experiment prepared workers for a shared handoff. The adapter reserved ready reads together and a file signal released each assignment. Three short blocks used the first 18 claims and two longer blocks used the same test IDs with reversed worker-count order. The first-to-last acknowledgement gap averaged 7.3 ms for the short batches and 5.3 ms for the longer batches. This excludes worker preparation. The ordinary control used individual messages, so the signal gap and message issue gap are different clocks.
+A second host experiment prepared workers for a shared handoff. The adapter reserved ready reads together and a file signal released each assignment. Three short blocks used the first 18 claims and two longer blocks used the same test IDs with reversed worker-count order. For three workers, the first-to-last acknowledgement gap averaged 7.3 ms for the short batches and 5.3 ms for the longer batches. This excludes worker preparation. The ordinary control used individual messages, so the signal gap and message issue gap are different clocks.
 
 | Prepared handoff | One worker | Three workers | Efficiency |
 | --- | ---: | ---: | ---: |
@@ -37,6 +41,8 @@ A second host experiment prepared workers for a shared handoff. The adapter rese
 | Longer, release through receipt | 303.452 s | 127.898 s | 79.09% |
 
 Neither workload reached 90% three-worker efficiency. The extra preparation did not improve total time reliably. Keep the single-worker path for short reviews and avoid preparing a fresh pool solely to reduce the final signal gap. For sustained verification, the fastest count in the compact comparison was three. A strict 90% floor rejected expansion. Maintain required independent reviews separately.
+
+A follow-up froze the new queue placement before rechecking the same test IDs. The planner used median per-test durations and median observed test start offsets of 0, 7,269 and 10,081 ms, yielding 50, 47 and 27 IDs. Two fresh pairs ran in opposite orders. One worker took 97.687 and 89.475 seconds. Three took 57.133 and 55.148 seconds (55.56% efficiency). The single-worker time also changed substantially. Comparing the new parallel times with the earlier serial ones would overstate the benefit. Equal-cost short assignments did not change.
 
 The workers were already available before activation. Each short block used distinct readers at each count. Raw session and machine logs remain private. These small samples do not isolate a model effect or establish an optimal count across hosts. A host can reproduce the comparison with frozen examples, matched test identities and rotated count order. Compare supported first answers and successful, complete receipts before timing. Report activation, handoff and collection separately.
 

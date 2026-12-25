@@ -280,6 +280,10 @@ def choose_read_schedule(costs_by_count, *, workers, start_offsets_ms, rounds=1,
         if len(first) != n:
             continue  # Do not assume an unused worker will be warm next round.
         repeat = read_queues(costs, workers=group)
+        if observed_us is not None and n > 1:
+            from .read_capacity import _balance_pairwise
+            _balance_pairwise(first, costs, delays)
+            _balance_pairwise(repeat, costs, {})
         initial = max(delays[k] + sum(costs[i] for i in first[k]) for k in group)
         later = max(sum(costs[i] for i in queue) for queue in repeat.values())
         elapsed = initial + (rounds - 1) * later + rounds * handoff_ms
@@ -298,6 +302,7 @@ def choose_read_schedule(costs_by_count, *, workers, start_offsets_ms, rounds=1,
         measured = _compare_counts(observed_us, len(workers), minimum_efficiency_pct,
                                    1000 * min_saving_ms, fits)
         chosen = measured["count"]
+        options[chosen]["basis"] = "observations_and_estimates"
     else:
         for n in options:
             if fits(n, chosen):
