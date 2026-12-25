@@ -10,6 +10,12 @@ def choose_read_capacity(blocks, *, capacity, minimum_efficiency_pct=0, min_savi
     in a strict majority of blocks. Report total savings against that choice
     and aggregate efficiency in basis points rounded down.
     """
+    return _compare_counts(blocks, capacity, minimum_efficiency_pct, min_saving_us,
+                           lambda count, current: True)
+
+
+def _compare_counts(blocks, capacity, minimum_efficiency_pct, min_saving_us, fits):
+    """Keep the reference at the last count that passed both gates."""
     _require(type(capacity) is int and 1 <= capacity <= 4, "Supply one to four workers")
     _require(type(minimum_efficiency_pct) is int and 0 <= minimum_efficiency_pct <= 100,
              "Supply a whole percentage from 0 to 100")
@@ -33,7 +39,8 @@ def choose_read_capacity(blocks, *, capacity, minimum_efficiency_pct=0, min_savi
         wins = sum(row[chosen] - row[n] > min_saving_us for row in blocks.values())
         details.append(dict(count=n, total_us=totals[n], efficiency_bp=10_000 * totals[1] // cost,
                             meets_floor=meets_floor, compared_to=chosen, saving_us=saving, wins=wins))
-        if meets_floor and saving > min_saving_us * len(blocks) and 2 * wins > len(blocks):
+        if (meets_floor and saving > min_saving_us * len(blocks)
+                and 2 * wins > len(blocks) and fits(n, chosen)):
             chosen = n
     return dict(count=chosen, details=details)
 

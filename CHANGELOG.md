@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Plan read capacity and reduce dispatch gaps
+
+- AOS 0.27.0 compares staggered queue estimates with matched end-to-end observations. Optional grouped reservations reduce store round trips for ready reads. Each task keeps its own control check and receipt.
+
 ### Reduce verification time on the critical path
 
 - AOS 0.26.2 directs the lead to measure the slowest queue and rebalance independent checks before accepting a new plan.

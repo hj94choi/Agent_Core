@@ -422,6 +422,30 @@ assert choice["count"] == 2
 
 The third worker is faster in this example but misses the requested efficiency floor. The helper compares each larger count with the current choice. It requires the saving to exceed the margin on average and in more than half of the blocks. Read `details` for the comparison count, wins, total savings and efficiency in basis points. Apply the recommendation before assigning workers and pinning the plan. It cannot start sessions or confer authority.
 
+### Plan capacity for the current workload
+
+Use comparable timings from the same host, work type, startup state and size range. Check the IDs and quality of all outputs first. Include dispatch through receipt in each observed block. For the estimate, supply service time per item at each count, offsets relative to the first worker and common coordination time per round. Keep these components disjoint.
+
+```python
+from Agent_Harness.delivery import choose_read_schedule
+
+def plan(size, measurements):
+    return choose_read_schedule(
+        {n: {key: size for key in "abcdef"} for n in (1, 2, 3)},
+        workers=["first", "second", "third"],
+        start_offsets_ms={"first": 0, "second": 5, "third": 10},
+        handoff_ms=20, observed_us=measurements, minimum_efficiency_pct=90)
+
+assert plan(10, {"a": {1: 80000, 2: 55000, 3: 50000},
+                 "b": {1: 81000, 2: 57000, 3: 51000}})["count"] == 1
+assert plan(500, {"a": {1: 3020000, 2: 1525000, 3: 1030000},
+                  "b": {1: 3010000, 2: 1540000, 3: 1040000}})["count"] == 3
+```
+
+These are examples. The planner compares each count with the last one that passed both gates. The predicted schedule and the measured aggregate must meet the efficiency floor. Both must save more than the margin, with measured wins in a strict majority of blocks. Supply the margin in milliseconds. Without comparable evidence, keep discretionary short work local and collect fresh samples. Omitting `observed_us` gives estimates only. Retain mandatory independent checks regardless of capacity.
+
+Prepare all authorized read assignments together. Give a reused worker a short reference to its exact read IDs and pinned inputs through a trusted host. Confirm that it resolved the current assignment and returned evidence for every ID. On hosts with atomic compare-and-swap and complete readback, `run_sessions(..., reserve_reads=True)` can reserve adjacent eligible reads in one store update. The default remains individual reservation. The adapter checks control before each submission and restores only known unsubmitted slots on pause or stop. After a crash, reconcile every outstanding reservation before reusing it. Writes keep individual reservations. This option does not change how a host transports messages.
+
 ### Optional placement inside disposable workers
 
 When simultaneous commands take longer than the same commands run alone, first check queue balance and coordination costs. If the host supports isolated workers, test sharing one eligible logical processor per physical core. Compare this with the unchanged scheduler on the same workload. Retain the default unless fresh paired trials support placement. Recheck after a host or workload change.
