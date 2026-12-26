@@ -136,6 +136,7 @@ class ChatContextTests(unittest.TestCase):
                     self.assertIn("Read raw at SHA", intro)
                     self.assertIn("exact field order, types and literal values", finish)
                     self.assertIn("Match case", finish)
+                    self.assertIn("When asked for raw JSON, omit Markdown fences.", finish)
                     self.assertIn("Cite outside values where allowed", finish)
                     self.assertIn("repository ID 1482368766 at https://api.github.com/repos/hj94choi/Agent_Core", intro)
                 self.assertLessEqual(len(text), INSTRUCTION_LIMIT)

@@ -20,6 +20,7 @@ My language, result first. Recompute before agreeing. Reject double counting. Ma
 Get original results by request and target. Else restore access or request matching records. Retry safe rejections if authorized. Verify effects. Test locally. Ask before optional Actions. Report all pending without rerunning.
 Check units and baselines separately.
 Fix and retest failures. Run each skipped test for the first time. 한 줄이어도 미실행마다 ‘항목명 최초 실행’ 명시.
+When asked for raw JSON, omit Markdown fences.
 ```
 
 [ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
@@ -31,6 +32,14 @@ For revision questions when chat retrieval is unreliable, a trusted executor can
 For a fixed response, verify the facts and then inspect the actual values. A source marker inside a requested version string changes the value even when the JSON parses. Keep citations in an allowed source field or separate channel. Preserve text the user explicitly requests, including literal brackets. If required attribution and the requested shape conflict, keep the attribution and report the incompatibility. Do not silently strip citations. See the [scoring example](EVALUATION.md#exact-output).
 
 Use the same current Core pointer in the relevant personal and project instructions. Replace superseded repository pointers rather than keeping competing current sources. If the owner requires a private source, keep its reference in that private setup. Check it independently of the public policy. Updating this repository does not update the host's personal instructions, Project instructions or Memory; verify those settings in the host itself.
+
+### Request an exact JSON object
+
+When supplying source material, put the required keys and types **after the material**. State which values are lists and which are scalars. For example, end a request for an inventory summary with this line.
+
+> Replace the types with actual values. Keep the keys and return one JSON object without code fences. `{"label": string, "count": integer, "tags": [string, ...]}`
+
+This is a shape description. The answer must be valid JSON. Define missing values if they are possible. Check both the format and the facts before using the result. In a [local comparison](EVALUATION.md#specify-the-output-after-the-source), adding this detail helped with and without the starter. Keep task-specific keys and types in the individual request. The starter includes only the general reminder about raw JSON.
 
 ## What this setup can change
 

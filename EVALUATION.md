@@ -238,15 +238,79 @@ The live key used [the observed main](https://github.com/hj94choi/Agent_Core/tre
 
 To repeat, freeze a new main observation. Ask for the commit, version, final rule ID, a pinned version and its status, an unavailable version, an exact item color and an unsupported color in another edition. Test the starter separately with a superseded order, revised quantity, savings and remainder, missing deadline and approval, a lost receipt, a failed check and a skipped check. Keep the prompt and key fixed within pairs. Record whether an index was provided and compare with an equal-evidence control before attributing a gain to instructions.
 
+## Local comparison on ten maintenance tasks
+
+The [starter before this change](https://github.com/hj94choi/Agent_Core/blob/3d6693b03420c7d20450e844611867234b3c73e1/CHATGPT.md) reduced strict accuracy on this workload. Shortening it recovered some answers but still missed one more than the control. A [raw JSON reminder](#a-reminder-for-raw-json) improved on the previous starter in a separate local test. [Ordinary ChatGPT acceptance](https://github.com/hj94choi/Agent_Core/issues/3) remains open.
+
+### Same tasks and model
+
+At [the reviewed revision](https://github.com/hj94choi/Agent_Core/tree/3d6693b03420c7d20450e844611867234b3c73e1), the first six tasks covered workflow inputs, CPU selection, a PR diff, workspace findings, import restrictions and rule history. Four new tasks covered loader limits, checkout settings, recovery options and the change in peak load. They required reading real repository excerpts and returning one JSON object. They involved no repository writes or execution of the excerpts.
+
+Each row below covers **60 jobs** on the same ten tasks. Each task ran once in each of the six possible orders of three conditions. Off omitted the system message. Full used the 1,343-character export. Short was an experimental instruction for self-contained tasks with an explicit ban on code fences. Length and wording changed together.
+
+| Instructions | Correct first / final | Scripted retries | Seconds | Range per job (s) | Input + output tokens | Tokens per success |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 8 / 8 | 52 | 69.99 | 0.37–2.69 | 46,153 + 4,434 | 6,323 |
+| Full | 2 / 4 | 58 | 110.85 | 0.48–6.31 | 86,971 + 7,217 | 23,547 |
+| Short | 7 / 7 | 53 | 76.97 | 0.44–2.78 | 59,549 + 4,893 | 9,206 |
+
+Peak load accounted for six final successes with Off, four with Full and six with Short. Off also passed loader limits twice. Short passed workflow inputs once. All other tasks failed every time. One Full response hit the output cap. Eight Full responses across both attempts had the right object inside a forbidden code fence. They still failed. Short used 31.6% fewer tokens than Full but lost the two loader successes against Off. We ruled it out because it had to match or beat both alternatives on first and final successes in each subset while saving tokens and taking no longer than Full overall.
+
+### Specify the output after the source
+
+We kept the ten tasks and keys fixed and tested a change to the **request**. After each excerpt we repeated the field names with explicit types, asked for actual values in place of type names and excluded fences. This also resolved ambiguity about scalar and list fields. Each condition ran 40 jobs. We required more first successes, no loss of final successes or individual task scores, fewer retries and lower time and token totals against Full. Four new seeds (10311, 10457, 10511, 10637) rotated the four conditions through every position and every adjacent pairing per task.
+
+| Instructions | Request | First / final correct | Scripted retries | Seconds | Range per job (s) | Input + output tokens | Tokens per success |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | Original | 5 / 5 | 35 | 53.05 | 0.38–5.68 | 30,903 + 3,385 | 6,858 |
+| Full | Original | 0 / 1 | 40 | 69.15 | 0.69–5.59 | 58,541 + 4,459 | 63,000 |
+| Off | Explicit types | 14 / 14 | 26 | 36.31 | 0.32–1.84 | 30,885 + 2,095 | 2,356 |
+| Full | Explicit types | 7 / 14 | 33 | 40.78 | 0.37–2.13 | 56,876 + 2,267 | 4,225 |
+
+With Full, specifying the output reduced request time by 41.0% and tokens by 6.1% (63,000 to 59,143), including retries. No task lost first or final successes against Full with the original request. Keep the [format example](CHATGPT.md#request-an-exact-json-object) optional and local to the task. It also helped Off. With types explicit, both arms finished 14 of 40, and Full took seven more retries and 79.3% more tokens.
+
+The savings depended on retries. First attempts alone used 879 more tokens with explicit types (29,509 to 30,388). Follow-ups used 4,736 fewer. Across 40 pairs, 33 were faster but only 13 used fewer tokens. The median change was **22 more tokens**. Six of ten task totals rose, including the workspace task, which also took 0.53 s longer.
+
+The tie hides differences. With types explicit, Full gained three checkout and one recovery success against Off but lost three workflow and one loader success. Both passed peak load four times. Neither solved the other five tasks. One original request with Off reached the generation cap. These are follow-up measurements on known tasks. They cannot isolate the effect of types from placement or the repeated format reminder.
+
+### A reminder for raw JSON
+
+We added one sentence at the end of Full, “When asked for raw JSON, omit Markdown fences.” The exported block grew from 1,343 to 1,390 characters. The rest stayed unchanged. We repeated the four-order design on the same ten tasks with four fresh seeds (11111, 11201, 11327, 11483). Each row covers 40 jobs. We required higher first and final counts, no lower counts on any task and lower total time and tokens in **both** request styles.
+
+| Request | Starter | First / final correct | Scripted retries | Seconds | Range per job (s) | Input + output tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Original | Full | 2 / 2 | 38 | 83.41 | 0.52–8.66 | 57,737 + 5,568 |
+| Original | With reminder | 3 / 3 | 37 | 61.72 | 0.54–6.38 | 57,161 + 3,857 |
+| Explicit types | Full | 5 / 11 | 35 | 43.84 | 0.33–2.16 | 58,118 + 2,483 |
+| Explicit types | With reminder | 11 / 14 | 29 | 35.53 | 0.36–1.89 | 54,785 + 1,851 |
+
+The reminder met those criteria. With original requests the gain was one loader answer. One Full response hit the cap, so the time difference is sensitive to a long failure. With types explicit, the reminder gained one final success each on loader limits, checkout and recovery. Total tokens fell from 60,601 to 56,636 and time fell by 18.9%. Tokens per final success fell from 5,509 to 4,045.
+
+The reminder still left 26 of 40 explicit requests unsolved. It did not consistently prevent wrapping. With original requests, otherwise correct fenced responses **rose from four to twelve** across all attempts. With types explicit they fell from 17 to five. This small, task-specific result supports testing the reminder on other hosts. There was no untreated arm in this last comparison.
+
+### Measurement boundaries
+
+Use fresh Korean requests with supplied source excerpts, no tools, thinking disabled and no prior chat history. This run used Ollama 0.40.25 on Windows and `qwen3.5:4b-q4_K_M` (model digest `d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04`), temperature 0.2, context 4,096 and output cap 384. The six seeds were 9117, 9249, 9351, 9477, 9567 and 9683. The scorer checked a frozen key for exact names, types, values and array order. It rejected duplicate fields and surrounding prose, ignoring whitespace and object key order. After a miss, one scripted message requested a recheck without giving the answer, using the same history and seed plus 10,000.
+
+Sum client request times and server-reported prompt and generation counts across all attempts, including failures. Divide by final successes for per-success figures. Timings exclude warm-up, scoring and coordination. Cache splits, billing and **human interventions were unobserved**. A repeated seed run on one task is still the same task. The underlying prompts and replies stay private, so the aggregates support arithmetic checks only.
+
+Before adding the four new tasks, the initial six-task comparison had no successes in 18 jobs per arm (Off 19,619 tokens in 24.09 s, Full 31,851 in 31.88 s). With new seeds, Off and Full again scored zero (19,385 and 31,660 tokens in 21.61 and 30.61 s). Short passed once (23,092 tokens in 21.85 s). The first trial used 18 scripted retries per condition. The next used 18 for Off and Full and 17 for Short. These trials informed the ten-task run above. A stopped cold pilot had one failed attempt and was excluded before the warm comparisons.
+
+One Full reply to the loader task claimed a verified read and gave `main` as a commit SHA. The model had no retrieval tool. Treat that answer as a failure. To check a claimed read, match the repository identity, resolved commit and actual file retrieval against independent evidence.
+
+The repository reader independently matched live main and the pinned specification at the reviewed revision (AOS 0.28.0). A simulated unavailable recheck returned `UNVERIFIED`. The three source checks and matched trials in fresh ordinary ChatGPT chats were **not run**. Keep them separate from these local measurements.
+
 ## Repeat the chat comparison
 
 ### Check real tasks before expanding the starter
 
 For [ordinary chat verification](https://github.com/hj94choi/Agent_Core/issues/3), choose five to ten real tasks before seeing any answers. Keep the prompts and scoring keys outside the instructions and examples. Include relevant tasks with no Core example. Use separate fresh chats, the same model, reasoning, tools and task inputs. Alternate which condition runs first. Change only the Core instructions. Score first-attempt completion against the frozen key before revealing the condition. Record corrections over the same closed interval for both arms. Count each restart once and separate necessary approvals, new requests and elapsed time.
 
-| Task and acceptance check | Condition and order | Model, effort and tools | Source evidence | First result | Corrections | Seconds to verified result |
-| --- | --- | --- | --- | --- | ---: | ---: |
-| Private case ID | With or without Core | Observed settings | Live, snapshot, missing or unnecessary | Pass, fail or unverified | Count or unknown | Measured or unknown |
+| Task and key | Condition and order | Model, effort, tools | Source | First / final | Human / scripted corrections | Seconds | Input / output tokens |
+| --- | --- | --- | --- | --- | --- | ---: | --- |
+| Private case ID | With or without Core | Observed settings | Live, snapshot, missing or unnecessary | Pass, fail or unverified | Separate counts or unknown | Measured or unknown | Measured or unknown |
+
+Keep failed attempts in the totals. Record what each timer covers and when observation ended. Divide total time and tokens by verified successes only when there is at least one. Mark hidden counts unknown. A parser can count failed responses and scripted retries. Measuring human intervention requires observing the user's follow-ups.
 
 Check live retrieval, a pinned snapshot and an unavailable source in separate trials. Keep unmatched cases visible. A host session that always injects Core cannot provide the untreated arm. Report ties, regressions and unverified cases. Keep ineffective options out of the default path pending better evidence.
 
