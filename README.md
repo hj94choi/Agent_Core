@@ -19,7 +19,7 @@ Either chat could get it right. [Check source access](CHATGPT.md#first-use-check
 
 ## Use
 
-**For a self-contained question, start with the question.** If no setup is required, skip the manual paste. Keep required instructions and sources in force. In [three paired ChatGPT trials](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks), adding the starter cost 300 visible input tokens per request with no change in accuracy. [A smaller local model behaved differently](EVALUATION.md#background-replay). For your own comparison, use [unseen tasks in matched chats](EVALUATION.md#check-real-tasks-before-expanding-the-starter).
+**For a self-contained question, start with the question.** If no setup is required, skip the manual paste. Keep required instructions and sources in force. In [three paired ChatGPT trials](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks), adding the starter cost 300 visible input tokens per request with no change in accuracy. On a smaller local model, the starter helped on [one combined request](EVALUATION.md#background-replay) but first-attempt passes fell from 5 to 0 in [18 comparisons across six project tasks](EVALUATION.md#six-project-tasks-in-local-chats). For your own comparison, use [unseen tasks in matched chats](EVALUATION.md#check-real-tasks-before-expanding-the-starter).
 
 Honor required sources and reply format from the first answer. For project work, read the [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), the project's own instructions and the [standards relevant to the task](Engineering_Standards/README.md). Identify the authorized scope and what success looks like. Run the project's checks and report what remains open. Resume from existing task records.
 
