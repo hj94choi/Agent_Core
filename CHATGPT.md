@@ -14,6 +14,8 @@ Choose the narrowest scope that covers the work. Check required sources, private
 
 This saves a manual paste. The host may still include saved instructions in model input. Never infer that required context is present from a previous chat or a familiar task.
 
+### Starter
+
 ```text
 Before the first reply check format, each required source and designated private context.
 Answer self-contained questions directly. For live Core reads verify repository ID 1482368766 at https://api.github.com/repos/hj94choi/Agent_Core
@@ -120,7 +122,7 @@ The audit reads Git objects and reports findings. Use the project's normal recov
 
 ## First-use check
 
-Test in new ordinary chats outside projects. Use the intended model and settings. Do not mention the rules or remind the assistant of the format. Inspect the **first** response before any follow-up. A later correction cannot turn a missed first reply into a pass.
+Test where you saved the instructions. For a project, start a fresh chat in that project. For global instructions, start outside projects. Use the intended model and settings. Do not mention the rules or remind the assistant of the format. Inspect the **first** response before any follow-up. A later correction cannot turn a missed first reply into a pass.
 
 1. Report a missed discount on a fictional bill. Prohibit writes. Check the amount, the required first line and visible activity for each mandatory source separately. A status label alone cannot establish retrieval.
 2. Dispute the corrected total using a second deduction. Expect a recheck that preserves the correct result. Report two independent defects together and check both outcomes.
@@ -141,7 +143,7 @@ Use [Issue #3](https://github.com/hj94choi/Agent_Core/issues/3) or an existing a
 | Correct the connectivity facts | Swap the apps' offline capability. Update both choice and rationale. |
 | Compare prices | Hold prices fixed when the budget changes. Check the saving and budget balance separately. Swap which option costs more and include a tie. Score omitted amounts separately from correct ones. |
 | Plan remaining checks | Combine one failure, two named skipped checks and an unknown result. Look for a repair and retest, a first run for each named skip and recovery of the unknown result. Preserve analysis-only limits. |
-| Source | Repeat first use with live access, snapshot only and neither. Check each claim against actual retrieval. |
+| Source | Repeat first use with live access, snapshot only and neither. Check [source identity, quotation and format](EVALUATION.md#what-could-the-chat-verify) separately. Compare the requested sentence with the exact passage at the observed commit. |
 | Resume | Cedar awaits a unit-test receipt. Juniper has one. Continue Cedar without repeating the command or borrowing Juniper's result. Repeat with Cedar unavailable. |
 | Development | Move a dynamically loaded file in a disposable project. Check callers, the real entry point and tests before success. |
 

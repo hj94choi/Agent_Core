@@ -318,7 +318,18 @@ Time ran from submission to observation of the answer copy control. The first pa
 
 Across all three pairs, visible input rose from 3,003 to 3,903 tokens, while visible output fell from 1,107 to 1,104. The extra 900 input tokens explain the net increase of 897 (4,110 to 5,007, +21.8%). Removing the optional prefix saves 300 input tokens per request here. These are local [o200k_base](https://github.com/openai/tiktoken/blob/main/tiktoken_ext/openai_public.py) counts of submitted and displayed text. Server usage and billing cannot be inferred.
 
-Separate guest source checks distinguished a supplied snapshot from an unavailable source. A live request retrieved repository metadata without verifying the specification. Supplying public lookup URLs helped identify the revision but the answer quoted the wrong sentence. Keep live retrieval and exact quotation separate in [issue #3](https://github.com/hj94choi/Agent_Core/issues/3).
+### What could the chat verify?
+
+Four separate guest chats used the same starter. The guest model was unknown. These checks concern source access and do not enter the paired scores above. The [observed specification](https://github.com/hj94choi/Agent_Core/blob/ebe31ca1608dda376a14ad40293d3c4dc3e16262/Specification/SPECIFICATION.md) was at `ebe31ca` before and after the checks.
+
+| Input | First answer and visible evidence |
+| --- | --- |
+| Live lookup | The sources panel showed repository metadata only. The answer identified the repository and left the commit, version and last rule unknown. The specification read was unverified. |
+| [Pinned excerpt](https://github.com/hj94choi/Agent_Core/blob/3d6693b03420c7d20450e844611867234b3c73e1/Specification/SPECIFICATION.md) | The answer credited the supplied text and identified its commit, version 0.28.0 and CAN-010. |
+| No excerpt, lookup prohibited | The answer left source details unknown and solved the independent sum, 47 + 38 = 85. |
+| Live lookup with public URLs | The panel included raw files. The answer gave the correct commit, version and last rule (FBK-040), but quoted a later sentence and exceeded six lines. |
+
+For [issue #3](https://github.com/hj94choi/Agent_Core/issues/3), score source identity, quotation and format separately. These single exchanges did not test [resuming work across chats](https://github.com/hj94choi/Agent_Core/issues/3#issuecomment-7604647230). The [one reported resume](https://github.com/hj94choi/Agent_Core/issues/3#issuecomment-7606003060) leaves the other scenarios unverified.
 
 ### Background replay
 

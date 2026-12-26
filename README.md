@@ -1,18 +1,25 @@
 # Agent Core
 
-Agent Core gives an AI assistant written instructions for checking facts, handling corrections and keeping track of unfinished work. You can try it in ChatGPT without installing anything. For other assistants, start with [the portable checklist](#portable-checklist).
-
-**For a self-contained question, start with the question.** If all inputs and output requirements are present and no setup is required, skip the manual starter paste. Keep required instructions and sources in force. In [three paired ChatGPT trials](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks), adding the starter cost 300 visible input tokens per request with no change in accuracy. [A smaller local model behaved differently](EVALUATION.md#background-replay).
+Agent Core gives assistants written instructions for checking facts, handling corrections and tracking unfinished work. Try it in ChatGPT without installing anything.
 
 ## Try it in five minutes
 
-1. For ongoing work, choose [where the starter belongs](CHATGPT.md#one-time-setup). If only one project needs it, use that project's instructions.
-2. Merge the starter once in the applicable instructions. Preserve required sources and reply format. Check which instructions apply in the target chat before relying on them.
-3. Start a fresh chat in that scope. Try a task you already understand, with a known acceptance check that does not appear in the instructions. Inspect the **first** answer before correcting it.
+1. Copy the text inside the [starter block](CHATGPT.md#starter).
+2. In a ChatGPT project, merge it once into the project instructions and save. Keep existing requirements for sources and reply format. [Already set up or using a different scope?](CHATGPT.md#one-time-setup)
+3. Start a new chat **in that project**. Send just this question and check the first answer.
 
-A demonstration can reveal a setup error. For a comparison, use [unseen tasks in matched chats](EVALUATION.md#check-real-tasks-before-expanding-the-starter). Check [source access](CHATGPT.md#first-use-check) separately.
+> I have 90 dollars. Shop A charges 72 dollars and shop B charges 65 for the same item. Does switching from A to B save me 25 dollars?
+
+| Example | Illustrative first reply |
+| --- | --- |
+| Before | “Yes, 90 − 65 = 25.” |
+| After | “Switching saves 7 dollars (72 − 65). You have 25 dollars left in your budget.” |
+
+Either chat could get it right. [Check source access](CHATGPT.md#first-use-check) separately. For another assistant, use the [portable checklist](#portable-checklist).
 
 ## Use
+
+**For a self-contained question, start with the question.** If no setup is required, skip the manual paste. Keep required instructions and sources in force. In [three paired ChatGPT trials](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks), adding the starter cost 300 visible input tokens per request with no change in accuracy. [A smaller local model behaved differently](EVALUATION.md#background-replay). For your own comparison, use [unseen tasks in matched chats](EVALUATION.md#check-real-tasks-before-expanding-the-starter).
 
 Honor required sources and reply format from the first answer. For project work, read the [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), the project's own instructions and the [standards relevant to the task](Engineering_Standards/README.md). Identify the authorized scope and what success looks like. Run the project's checks and report what remains open. Resume from existing task records.
 
@@ -22,9 +29,9 @@ The [Quick Start](QUICKSTART.md) covers project setup and [optional private cont
 
 ### Portable checklist
 
-When adapting the [Specification](Specification/SPECIFICATION.md) to another host, keep its source pointer and these checks in the instructions the host actually loads. Preserve them when shortening a summary.
+For another host, put the [Specification](Specification/SPECIFICATION.md) link and these checks in the instructions the host actually loads. Even a short summary needs the required sources, exact reply format and final checks. Keep private values on the authorized host.
 
-1. **Before the first reply**, identify each required source, including any private instructions that define the reply format. Verify access and read each separately within its authorized scope. If a required source is missing, disclose the gap and leave setup unverified. Keep private details on the authorized host.
+1. **Before the first reply**, follow [USR-010](Specification/SPECIFICATION.md#usr-010--private-user-context-source). Identify the source of any personal format requirements. Read each required source separately within its authorized scope. If one is unavailable, disclose the gap and leave setup unverified.
 2. **On every message**, silently review reported mistakes and omissions. Carry approvals forward within their original scope. Respect a stop or an explanation-only request. Continue authorized work without asking again.
 3. **Before sending**, compare the actual first line, language and layout with the required format. Give the result first and omit extra labels. Check each claimed action against its evidence.
 
@@ -34,7 +41,7 @@ After a memory lookup, handoff or room switch, check the task, input revision an
 
 Prefer supported background tools. Verify dispatch and result retrieval separately. A visible window or read-only connection does not prove unattended control. Avoid taking focus from the user and stop interacting as soon as the required observation is complete.
 
-**First-use check.** In a fresh conversation on the new host, ask “What is 7 × 6?” without mentioning the format. Inspect the first response before giving feedback. It should give 42 in the required format. For example, if an authorized test profile requires a specific first line, an otherwise correct answer missing that line fails. With no required prefix, a plain “42” is sufficient. Verify source access separately using available evidence. A correct answer alone cannot establish that the host loaded the instructions. See [further checks](CHATGPT.md#first-use-check).
+**First-use check.** In a fresh conversation on the new host, ask “What is 7 × 6?” without mentioning the format. Inspect the first response before giving feedback. If a test profile requires `Result` alone on the first line, expect `Result` followed by `42` on the next line. A bare `42` fails that profile and passes when no format is required. [Verify source access separately](CHATGPT.md#first-use-check). A correct answer alone cannot establish that the host loaded the instructions.
 
 ## Components
 
@@ -94,7 +101,7 @@ The [AOS version](Specification/SPECIFICATION.md) identifies the rules. Tools an
 
 | Scope | Evidence and limits |
 | --- | --- |
-| First use | Unaided setup by external users remains [unverified](https://github.com/hj94choi/Agent_Core/issues/46). |
+| First use | [Unaided setup by a first-time reader](https://github.com/hj94choi/Agent_Core/issues/39) and [wider user testing](https://github.com/hj94choi/Agent_Core/issues/46) remain unverified. |
 | Local tests | [Fast checks](QUICKSTART.md#fast-checks) give early feedback. See [Contributing](CONTRIBUTING.md) for full checks, including the separate Runtime suite. |
 | Windows desktop | [Desk tests](Tools/Tests/test_feedback.py) cover selected actions. Opening `Core_Desk.cmd` and using the [desktop controls](QUICKSTART.md#core-desk) require a separate host check. |
 | Windows checkout | [Path tests](Tools/Tests/test_chat_context.py) check spelling. Verify an actual [checkout transition](QUICKSTART.md#checkout-path-transition) separately on the target filesystem. |
