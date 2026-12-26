@@ -54,6 +54,95 @@ class SessionTests(unittest.TestCase):
         self.plan["review"] = dict(author="author", checks=["a", "b"], effects=["publish"],
                                    reviewers=["author", "lead", "integrator", "first", "second"])
 
+    def test_shared_read_reservation_preserves_limits_and_individual_receipts(self):
+        self.add("c")
+        snapshots = []
+
+        def save(old, new):
+            snapshots.append(deepcopy(new))
+            return self.save(old, new)
+
+        together = threading.Barrier(2, timeout=5)
+
+        def observe(task):
+            together.wait()
+            return self.observe(task)
+
+        result = self.drive(capacity=3, reserve_reads=True, max_calls=2, save=save,
+                            dispatch=observe)
+        self.assertEqual(result["calls_used"], 2)
+        self.assertEqual(len(snapshots), 3)
+        self.assertEqual({k: r["state"] for k, r in snapshots[0].items()},
+                         {"a": "RUNNING", "b": "RUNNING"})
+        self.assertEqual(sorted(self.calls), ["a", "b"])
+        self.assertEqual(self.drive(reserve_reads=True)["calls_used"], 1)
+        self.assertEqual(sorted(self.calls), ["a", "b", "c"])
+
+    def test_shared_reservation_conflict_and_uncertain_result(self):
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            self.drive(reserve_reads=True, save=lambda old, new: False)
+        self.assertEqual(self.calls, [])
+
+        def observe(task):
+            if task["id"] == "b":
+                raise TimeoutError()
+            return self.observe(task)
+
+        self.drive(reserve_reads=True, dispatch=observe)
+        self.assertEqual(self.rows["b"]["state"], "UNCERTAIN")
+        self.assertEqual(self.rows["a"]["state"], "PASS")
+        self.assertEqual(self.drive(reserve_reads=True)["calls_used"], 0)
+        with self.assertRaises(ValueError):
+            self.drive(reserve_reads=1)
+
+    def test_wave_settles_immediate_uncertainty_before_same_target(self):
+        from concurrent.futures import Future
+
+        self.add("b", target="a")
+        self.add("c")
+
+        def immediate(dispatch, task):
+            future = Future()
+            self.calls.append(task["id"])
+            if task["id"] == "a":
+                future.set_exception(TimeoutError())
+            else:
+                future.set_result(("PASS", "confirmed"))
+            return future
+
+        with patch("concurrent.futures.ThreadPoolExecutor.submit", side_effect=immediate):
+            self.drive(capacity=3, reserve_reads=True)
+        self.assertEqual(self.calls, ["a", "c"])
+        self.assertNotIn("b", self.rows)
+        self.assertEqual(self.rows["a"]["state"], "UNCERTAIN")
+
+    def test_wave_stop_preserves_only_submitted_and_restores_existing(self):
+        self.add("c")
+        signals = iter(["continue", "continue", "pause"])
+        report = self.drive(capacity=3, reserve_reads=True, control=lambda: next(signals))
+        self.assertEqual(report["status"], "PAUSE")
+        self.assertEqual(self.calls, ["a"])
+        self.assertEqual(list(self.rows), ["a"])
+        self.assertEqual(self.rows["a"]["state"], "PASS")
+        self.assertTrue(self.drive(capacity=3, reserve_reads=True)["deliverable"])
+        self.assertEqual(sorted(self.calls), ["a", "b", "c"])
+
+    def test_wave_never_reserves_writes_with_reads_or_bypasses_review(self):
+        self.guarded_review()
+        snapshots = []
+
+        def save(old, new):
+            snapshots.append(deepcopy(new))
+            if "publish" in new:
+                self.assertTrue(all(new[i]["state"] == "PASS" for i in ("a", "b")))
+            return self.save(old, new)
+
+        self.assertTrue(self.drive(capacity=3, writes=["publish"], reserve_reads=True,
+                                   save=save)["deliverable"])
+        self.assertEqual(set(snapshots[0]), {"a", "b"})
+        self.assertEqual(self.calls[-1], "publish")
+        self.assertNotEqual(snapshots[0]["a"]["evidence"], snapshots[0]["b"]["evidence"])
+
     def test_validate_once_per_session_invocation(self):
         self.add("a", target="reply", owner="first")
         self.add("b", target="reply", owner="second")

@@ -1,4 +1,4 @@
-# 0.26.2 retains all prior retirements. No IDs retired in this revision.
+# 0.27.0 retains all prior retirements. No IDs retired in this revision.
 # Reserved IDs from the internal pre-release development series.
 # Compact machine-readable register: retirement is necessary to prevent ID reuse.
 RETIRED_ID=ACT-005

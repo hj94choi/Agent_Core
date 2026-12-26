@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.26.2
+**Version:** 0.27.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -123,7 +123,7 @@ For repeated work, separate launch delay, time doing the work, imbalance and ver
 
 Keep the workload and batch sizes equal across worker counts. Check both execution orders. Reject apparent scaling gains from slowing the serial path. Confirm the selected change on fresh pairs.
 
-Choose concurrency from matched end-to-end times within the authorized capacity. Require a repeatable time saving over the smaller choice and check any efficiency floor before rounding. If the current control already meets the target, report that separately from the effect of the change. Distinguish reused workers from a cold start.
+Choose concurrency before assigning owners. Compare the current workload including handoff and stagger with matched end-to-end times at each available count. Expand only for repeatable savings over the last eligible count and check any efficiency floor before rounding. Prepare short assignment references together on capable hosts. Reserve independent reads together only with durable readback and a fresh stop check before each dispatch. If the current control already meets the target, report that separately from the effect of the change. Distinguish reused workers from a cold start.
 
 Use external assistants only within authorized data and cost limits. Give broad inventory work to a high-volume reviewer and reserve scarce reviews for specific code risks when useful. Check every adopted finding against the source and a test or counterexample. Keep approval and integration with the accountable owner.
 

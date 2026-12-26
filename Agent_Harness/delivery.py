@@ -244,12 +244,15 @@ def read_window(duration_ms, *, workers, rounds):
 
 
 def choose_read_schedule(costs_by_count, *, workers, start_offsets_ms, rounds=1,
-                         min_saving_ms=0):
+                         min_saving_ms=0, observed_us=None, minimum_efficiency_pct=0,
+                         handoff_ms=0):
     """Compare measured worker counts for independent reads before intake.
 
     Workers are ordered by availability, starting with the ready local owner.
     Costs include observed contention at each count. Later rounds can reuse the
-    workers after a common barrier. All estimates are advisory, in milliseconds.
+    workers after a common barrier. Include common per-round handoff separately
+    from worker offsets and service times. Optional complete, matched elapsed
+    blocks in microseconds gate each choice before owners are committed.
     """
     _require(type(rounds) is int and rounds > 0 and type(min_saving_ms) is int
              and min_saving_ms >= 0, "Invalid round count or saving threshold")
@@ -263,7 +266,10 @@ def choose_read_schedule(costs_by_count, *, workers, start_offsets_ms, rounds=1,
     offsets = [start_offsets_ms[k] for k in workers]
     _require(offsets[0] == 0 and offsets == sorted(offsets),
              "Put the ready worker first and order the others by start delay")
-    best = None
+    _require(type(handoff_ms) is int and handoff_ms >= 0, "Invalid handoff time")
+    _require(type(minimum_efficiency_pct) is int and 0 <= minimum_efficiency_pct <= 100,
+             "Invalid efficiency floor")
+    options = {}
     for n in range(1, len(workers) + 1):
         costs = costs_by_count[n]
         _require(isinstance(costs, dict) and costs.keys() == costs_by_count[1].keys(),
@@ -274,12 +280,34 @@ def choose_read_schedule(costs_by_count, *, workers, start_offsets_ms, rounds=1,
         if len(first) != n:
             continue  # Do not assume an unused worker will be warm next round.
         repeat = read_queues(costs, workers=group)
+        if observed_us is not None and n > 1:
+            from .read_capacity import _balance_pairwise
+            _balance_pairwise(first, costs, delays)
+            _balance_pairwise(repeat, costs, {})
         initial = max(delays[k] + sum(costs[i] for i in first[k]) for k in group)
         later = max(sum(costs[i] for i in queue) for queue in repeat.values())
-        elapsed = initial + (rounds - 1) * later
-        if best is None or elapsed + min_saving_ms < best["estimated_ms"]:
-            best = dict(count=n, first=first, repeat=repeat, estimated_ms=elapsed)
-    return best
+        elapsed = initial + (rounds - 1) * later + rounds * handoff_ms
+        options[n] = dict(count=n, first=first, repeat=repeat, estimated_ms=elapsed)
+
+    def fits(n, current):
+        if n not in options:
+            return False
+        elapsed = options[n]["estimated_ms"]
+        return (elapsed + min_saving_ms < options[current]["estimated_ms"]
+                and 100 * options[1]["estimated_ms"] >= minimum_efficiency_pct * n * elapsed)
+
+    chosen = 1
+    if observed_us is not None:
+        from .read_capacity import _compare_counts
+        measured = _compare_counts(observed_us, len(workers), minimum_efficiency_pct,
+                                   1000 * min_saving_ms, fits)
+        chosen = measured["count"]
+        options[chosen]["basis"] = "observations_and_estimates"
+    else:
+        for n in options:
+            if fits(n, chosen):
+                chosen = n
+    return options[chosen]
 
 
 def compare_read_scaling(baseline, candidate, *, workers):
@@ -436,11 +464,12 @@ def _session_batch(prepared, receipts, *, capacity, control, writes, attempted, 
 
 
 def run_sessions(plan, targets, *, accepted, capacity, read, save, control, dispatch,
-                 writes=(), max_calls=None, duration_ms=None):
+                 writes=(), max_calls=None, duration_ms=None, reserve_reads=False):
     """Run independent sessions through a trusted host, refilling slots as they finish.
 
     The host owns authorization, isolated targets, worker lifecycle and evidence
-    verification. Only the lead compares and swaps the complete receipt store.
+    verification. With reserve_reads, adjacent ready reads share one durable
+    reservation. Only the lead compares and swaps the complete receipt store.
     No shell or model is invoked by this adapter. A reservation survives a crash.
     """
     from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -448,6 +477,7 @@ def run_sessions(plan, targets, *, accepted, capacity, read, save, control, disp
 
     _require(max_calls is None or type(max_calls) is int and max_calls >= 0,
              "Expected a nonnegative session call limit")
+    _require(type(reserve_reads) is bool, "Expected a boolean read reservation mode")
     # Capture authority before the first host callback. Keep the private graph
     # separate from the live inputs, including lists that JSON pins as arrays.
     _require(isinstance(writes, (list, tuple, set, frozenset)), "Supply approved write IDs")
@@ -504,18 +534,36 @@ def run_sessions(plan, targets, *, accepted, capacity, read, save, control, disp
                                    writes=grants, attempted=attempted, duration_ms=estimates)
             if (batch and (max_calls is None or len(attempted) < max_calls)
                     and not any(job.done() for job in active)):
-                task = batch[0]
-                key = task["id"]
-                previous = rows
-                reserved = dict(binding=task["binding"], state="RUNNING",
-                                evidence="Reserved for " + task["owner"] + ". Verify start before retry.")
-                persist({**rows, key: reserved})
-                if signal() != "continue":
-                    persist(previous)
-                    continue
-                check()
-                active[pool.submit(dispatch, deepcopy(task))] = task
-                attempted.add(key)
+                wave = batch[:1]
+                if reserve_reads and batch[0]["kind"] == "read":
+                    limit = len(batch) if max_calls is None else max_calls - len(attempted)
+                    for task in batch[1:limit]:
+                        if task["kind"] != "read":
+                            break
+                        wave.append(task)
+                prior = rows
+                pending = {}
+                for task in wave:
+                    pending[task["id"]] = dict(
+                        binding=task["binding"], state="RUNNING",
+                        evidence="Reserved for " + task["owner"] + ". Verify start before retry.")
+                persist({**rows, **pending})
+                submitted = {}
+                for task in wave:
+                    if signal() != "continue":
+                        # Only unsubmitted slots are known safe to restore.
+                        persist({**prior, **submitted})
+                        break
+                    check()
+                    if reserve_reads and any(job.done() for job in active):
+                        # A completed result can block a sibling on this target.
+                        # Settle it before selecting any still-unsent work.
+                        persist({**prior, **submitted})
+                        break
+                    active[pool.submit(dispatch, deepcopy(task))] = task
+                    key = task["id"]
+                    attempted.add(key)
+                    submitted[key] = pending[key]
             elif active:
                 done, _ = wait(active, return_when=FIRST_COMPLETED)
                 for future in done:
