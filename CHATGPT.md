@@ -1,20 +1,27 @@
 # Use Agent Core in ChatGPT
 
-Use this entry point for ordinary ChatGPT conversations and project chats. The public [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md) is the canonical rule source for Core-governed work. Honor required startup sources and formatting first. When no such requirement applies, use the concise instructions below and the sources the question needs. ChatGPT can read it through GitHub in supported chats or through available web access. A GitHub connection is optional for the public Core.
+Use the starter to make recurring requests easier to check. For example, when you ask whether a change is ready, look for the checks that ran and any missing evidence. Start with one project so you can see how the instructions affect your own work.
 
-For a different chat host, use the [portable checklist and first-use check](README.md#portable-checklist). The settings below apply to ChatGPT.
+[Choose a scope](#one-time-setup) → [Copy the starter](#starter) → [Check the first reply](#first-use-check) · [Other assistants](README.md#portable-checklist)
 
 ## One-time setup
 
-Choose the narrowest scope that covers the work. Check required sources, private context and reply format first.
+**Copy only the text inside the [Starter](#starter) box.** Keep a copy of your existing instructions and merge the parts you need. Preserve required sources, language and reply format. Leave private details out of shared instructions.
 
-- **One self-contained request.** If the task supplies the evidence, operation and output requirements, and no Core setup or outside check is required, send that request directly. For example, give the rows to total, units and required fields. [The measured request](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks) already specified the JSON shape and ordering.
-- **Ongoing project.** Merge the block once into the applicable project instructions. Project instructions take precedence over global custom instructions. Use **Settings → Personalization → Custom Instructions** only for guidance you want across chats.
-- **Existing setup.** Check the active instructions. Keep one current copy in the applicable scope. Leave it out of the message body. If the task requires Core and the setup is missing or uncertain, verify it or supply the required context before relying on it. Keep an authorized snapshot available for offline work.
+| Where you want it | Where to put the text |
+| --- | --- |
+| One conversation, without changing settings | Paste it once at the start of a new chat, followed by your task. |
+| One ChatGPT project | Open the project, choose **⋯ → Project settings → Instructions** and save your changes. Project instructions override global custom instructions in that project. |
+| Across chats on web or desktop | Open **Settings → Personalization → Custom instructions → ChatGPT**. Enable custom instructions if prompted, edit **ChatGPT instructions** and select **Save**. |
+| Across chats on iOS or Android | Open **Settings → Customize ChatGPT**, enable customization and edit **Custom Instructions**. |
 
-This saves a manual paste. The host may still include saved instructions in model input. Never infer that required context is present from a previous chat or a familiar task.
+Start a fresh chat in the chosen scope and [check the first reply](#first-use-check). For a single conversation, check the reply in that conversation. To undo a saved change, restore your previous text in the same place and check a fresh chat.
+
+**Already set up?** Keep one current copy in the active scope. Skip the repeated paste. Saved instructions may still count toward model input. If the task supplies everything and no outside check or setup is required, [ask directly](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks).
 
 ### Starter
+
+The block includes a link to the public [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), the rule source for Core work. The Korean sentence asks the assistant to name each skipped test that still needs its first run, even in a one-line answer.
 
 ```text
 Before the first reply check format, each required source and designated private context.
@@ -31,17 +38,32 @@ Fix and retest failures. Run each skipped test for the first time. 한 줄이어
 When asked for raw JSON, omit Markdown fences.
 ```
 
+**After you paste it**, try the [price question](README.md#try-it-in-five-minutes). Look for the difference between savings and money left, then [check the evidence](#first-use-check). If you only need a chat setup, you can stop there.
+
 [ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
+
+### If something looks wrong
+
+| Symptom | What to check |
+| --- | --- |
+| The first reply ignores my format | Check the active scope, any project override and the source of the required format. Test again in a fresh chat without prompting for the format. |
+| The assistant says it read Core | Compare the claimed revision with a visible lookup or an authorized snapshot. A correct answer alone leaves retrieval unverified. |
+| The assistant cannot open the link | Use supported web or GitHub access, or provide an [authorized snapshot](#export-or-check-a-snapshot). A GitHub connection is optional for public content. Keep inaccessible facts unknown. |
+| The response repeats instructions or includes extra labels | Look for duplicate or conflicting copies. Check the requested fields against the [exact output example](#request-an-exact-json-object). |
+
+Updating this repository leaves your saved instructions and Memory unchanged. Use one current Core pointer in each applicable scope. Verify required private sources separately, in their authorized setting.
+
+### Verify a revision
 
 For a live check, confirm the [repository identity](https://api.github.com/repos/hj94choi/Agent_Core), resolve the [current commit](https://api.github.com/repos/hj94choi/Agent_Core/commits/main) and read the raw file at that SHA. Use a verified snapshot if permitted and label its limits. Do not present it as a live read.
 
 For revision questions when chat retrieval is unreliable, a trusted executor can run `python -B Tools/core.py prepare --live --index` at the time of the request. Give the chat only the verified public index it needs. A successful index records the observation time, full commit, file and blob, version and ordered rule IDs. Treat it as source data for that observation. It cannot prove an independent read by the chat or replace the full specification for policy questions. Recheck if freshness matters. On failure, keep missing facts unknown. Do not pass errors, private context or local paths as evidence.
 
-For a fixed response, verify the facts and then inspect the actual values. A source marker inside a requested version string changes the value even when the JSON parses. Keep citations in an allowed source field or separate channel. Preserve text the user explicitly requests, including literal brackets. If required attribution and the requested shape conflict, keep the attribution and report the incompatibility. Do not silently strip citations. See the [scoring example](EVALUATION.md#exact-output).
-
-Use the same current Core pointer in the relevant personal and project instructions. Replace superseded repository pointers rather than keeping competing current sources. If the owner requires a private source, keep its reference in that private setup. Check it independently of the public policy. Updating this repository does not update the host's personal instructions, Project instructions or Memory; verify those settings in the host itself.
+Use the [source and verification table](#source-and-verification) to decide which claims the available evidence supports.
 
 ### Request an exact JSON object
+
+For a fixed response, verify the facts and then inspect the actual values. A source marker inside a requested version string changes the value even when the JSON parses. Keep citations in an allowed source field or separate channel. Preserve text the user explicitly requests, including literal brackets. If required attribution and the requested shape conflict, keep the attribution and report the incompatibility. Do not silently strip citations. See the [scoring example](EVALUATION.md#exact-output).
 
 When supplying source material, put the required keys and types **after the material**. State which values are lists and which are scalars. For example, end a request for an inventory summary with this line.
 
