@@ -1,18 +1,31 @@
 # Quick Start
 
-| Task | Start here |
+**Here for chat instructions?** [Choose where to save the starter](CHATGPT.md#one-time-setup) and [check the first reply](CHATGPT.md#first-use-check). You can stop there. The rest of this guide covers projects and optional tools.
+
+| What are you doing? | Jump to |
 | --- | --- |
-| Ordinary question or writing | [Chat guidance](CHATGPT.md). Answer directly. |
-| Project work | [Rules](Specification/SPECIFICATION.md), actual project instructions and relevant [standards](Engineering_Standards/README.md). |
-| Diagnose, verify or recover with buttons | [Core Desk](#core-desk) and [local observations](#learn-from-project-work). |
-| Check or protect work | [Project change](#review-a-project-change) or [Core verification](#verify-agent-core-changes). |
-| Web, integrations or build speed | [Responsive web](Engineering_Standards/UI_STANDARD.md#responsive-web-design), [MCP and APIs](Engineering_Standards/AI_TOOL_ADOPTION.md#tools-mcp-and-api-calls), [build time](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time). |
+| Adding Core to a repository | [Start in an AI host](#start-in-an-ai-host) · [Private context](#optional-private-user-context) |
+| Planning a change | [Coordinate work](#coordinate-a-substantial-change) · [Parallel sessions](#parallel-sessions) |
+| Reviewing a result or resuming work | [Review a project change](#review-a-project-change) · [Reconcile delivery](#reconcile-delivery) |
+| Diagnosing a problem | [Respond to corrections](#respond-to-corrections) · [Local observations](#learn-from-project-work) · [Core Desk](#core-desk) |
+| Testing Core itself | [Fast checks](#fast-checks) · [Verify Agent Core changes](#verify-agent-core-changes) |
+| Working on UI, integrations or builds | [Responsive web](Engineering_Standards/UI_STANDARD.md#responsive-web-design) · [MCP and APIs](Engineering_Standards/AI_TOOL_ADOPTION.md#tools-mcp-and-api-calls) · [Build time](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time) |
 
 ## Start in an AI host
 
-Point the host to the current rules or a verified copy and the actual project entry point. Provide the goal, exclusions and observable result. Check what the host really loaded. Keep simple tasks local. Use [parallel sessions](#parallel-sessions) when useful independent work and authorized workers are available.
+1. **Choose the scope.** In [Codex](https://developers.openai.com/codex/guides/agents-md/), edit the project's existing `AGENTS.md` for shared guidance. Check for a more specific file or override in the working directory. For other hosts, use the project instructions they actually load.
+2. **Adapt the [project example](Specification/Examples/AGENTS.md).** Keep your project's protected files, existing commands and acceptance criteria. Point to the [rules](Specification/SPECIFICATION.md) or a verified copy. Select the [standards](Engineering_Standards/README.md) that apply. Keep personal preferences in your private setup.
+3. **Try a read-only task.** Start a fresh session in the project. Provide the goal, exclusions and a result you can check. For example, ask the following question.
 
-For substantial work, update the existing authorized task record with scope, revision, effects, open checks and recovery point. Verify persistence. Resume only the same task after reconciling current source and effects. Keep optional tools optional. A missing mandatory check blocks its dependent action.
+> Which command checks this project? Show where it is defined. Do not run it or change any files.
+
+Compare the answer with the actual project documentation or build configuration. Check the source read separately. If the command is missing, expect the assistant to say so. An invented command or a claim that the check passed would fail this trial.
+
+### When work spans sessions
+
+Keep simple tasks local. For substantial work, update the existing authorized task record with scope, revision, effects, open checks and recovery point. Verify persistence. Resume only the same task after reconciling current source and effects. A missing mandatory check blocks its dependent action. Use [parallel sessions](#parallel-sessions) only for authorized independent work.
+
+### When the remembered rules differ
 
 If remembered rules conflict, run `python -B Tools/core.py prepare --live --recheck --ref VERIFIED_SHA` with the full commit from the last verified source. The optional check verifies the GitHub repository ID, owner, name and main commit. It reads validated local Git text only for an exact match (`LOCAL_COMMIT`) and otherwise fetches the pinned file (`GITHUB_MAIN`). Apply only a `READY` result. Compare `previous_commit` and `main_commit` using `revision` (`UNCHANGED`, `CHANGED` or `UNKNOWN`). On `UNVERIFIED` (exit 2), keep any authorized fallback labeled as such. The check returns no stale text and leaves memory unchanged.
 
