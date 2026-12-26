@@ -46,6 +46,57 @@ A follow-up froze the new queue placement before rechecking the same test IDs. T
 
 The workers were already available before activation. Each short block used distinct readers at each count. Raw session and machine logs remain private. These small samples do not isolate a model effect or establish an optimal count across hosts. A host can reproduce the comparison with frozen examples, matched test identities and rotated count order. Compare supported first answers and successful, complete receipts before timing. Report activation, handoff and collection separately.
 
+### Why relative efficiency fell
+
+The two historical series above used different numbers of blocks. Per block, one worker went from 157.873 to 93.581 seconds (40.7% less time) and three went from 74.590 to 56.141 seconds (24.7% less time). The ratio of serial to three times parallel elapsed fell by 14.99 percentage points. The faster serial baseline accounts for the apparent reversal.
+
+For the last response in each three-worker trial, the mean time from first assignment to that worker's test start rose from 17.963 to 19.296 seconds. Its tests fell from 53.058 to 31.576 seconds and the remaining time to receipt rose from 3.569 to 5.268 seconds. Together, preparation and return took 28.9% then 43.8% of elapsed time. Across all three queues the longest test duration exceeded the mean by 0.787 then 2.995 seconds. These are overlapping views of the same time. The historical runs cannot isolate a placement effect from changes in service time and host conditions.
+
+### Independent batches
+
+Use [one assignment per worker](QUICKSTART.md#reuse-sessions-across-different-batches) when repeated activations cost time and all batches are independent. Keep an existing compact assignment for a single suite.
+
+On one Windows host, three available assistant sessions took turns executing local tests. The lead coordinated only. Each study used two fresh blocks in opposite orders, rotating the first worker. Sum each wave from the first assignment to the last worker reply, including stagger, process startup and worker verification. Workers checked the pinned source, successful outcomes and exact test IDs before replying. The lead checked receipt digests and coverage separately. The clock excludes preplanning, between-wave reissue gaps and that final audit. For each row divide total one-worker seconds by three times total three-worker seconds.
+
+| Work and assignment | One worker, seconds by block | Three workers, seconds by block | Efficiency |
+| --- | --- | --- | ---: |
+| Two suites, separate activations | 105.085, 101.386 | 70.277, 69.870 | 49.11% |
+| Two suites, continuous queues | 92.523, 91.567 | 53.068, 54.980 | 56.79% |
+| Same 124 IDs, one compact suite | 94.547, 89.597 | 51.168, 51.581 | 59.74% |
+
+The two suites split the previous 124 tests into 31 project verification cases and 93 other cases. Each suite kept a fresh process per assigned worker. Continuous queues reduced three-worker time by 22.90% and serial time by 10.84% against separate activations. Mean time outside the union of active three-worker test intervals fell from 22.032 to 10.381 seconds per block. Including the gap to reissue the second suite, the parallel saving was 25.90%. The compact reference reused the earlier 50, 47 and 27 case assignment. It beat the continuous split in both blocks. Splitting an already combined suite would lose time here.
+
+### Two complete suites
+
+Two further blocks repeated the full compact suite twice per condition. Each run covered 248 distinct pairs of round and test ID. Both policies used the same observed service times and first assignment. The control used the [existing planner](https://github.com/hj94choi/Agent_Core/tree/ef3d4ab2df7b40182e98c63df3fd6457bfb15f4e) for each activation. The candidate carried estimated finish times into the second assignment. Both launched a fresh test process per worker per round. The change combines placement and activation reuse.
+
+| Policy | One worker, seconds by block | Three workers, seconds by block | Efficiency |
+| --- | --- | --- | ---: |
+| Separate activations | 183.666, 197.065 | 101.831, 105.455 | 61.22% |
+| Continuous queues | 170.931, 180.507 | 89.261, 89.265 | 65.62% |
+
+Three-worker time fell by 13.87% and serial time by 7.69%. Efficiency rose by 4.39 percentage points using unrounded totals. Both blocks improved. Mean elapsed time outside all active test intervals fell from 25.368 to 12.013 seconds. Total worker test time per block rose from 209.572 to 214.945 seconds. The gain came mainly from reducing idle time between dispatch and receipt. Including reissue gaps, the control took 105.922 and 108.756 seconds with three workers and the saving was 16.84%.
+
+To repeat either study, use the [test source](https://github.com/hj94choi/Agent_Core/tree/788991bad5c0b68831fc0e59c979434dfd4308f5) with Python 3.12 and the modules below under `Tools.Tests`. Collect timings before freezing the plans. For the complete suites, use mean per-test durations from two compact three-worker runs with observed offsets of 0, 2,900 and 6,376 ms on this host. Compare each control and candidate with [paired scaling](QUICKSTART.md#compare-equal-batches). Require both parallel and efficiency wins in both blocks, at least 5% aggregate parallel saving and no aggregate serial slowdown.
+
+```text
+test_command_routing test_delivery test_delivery_startup test_feedback_hook
+test_parallel_review test_project_unittest test_read_queues test_session_order test_sessions
+```
+
+These small samples use warmed sessions on one machine. Neither study reached 90% efficiency. Timing logs remain private, so the table supports arithmetic checks but cannot independently authenticate the runs. The measurements do not establish model throughput, provider charges, fewer user corrections or improved ordinary chat answers.
+
+### Worker token use
+
+A retrospective check matched 56 measured worker replies to their session usage counters across both studies. Each row below aggregates the two three-worker blocks of the complete-suite study, or 496 verified test outcomes. Subtract each worker's pre-turn counters from its final counters, then sum the changes. Cached input is part of input. Output includes any reported reasoning. The total is input plus output.
+
+| Policy | Worker turns | Cached input | Uncached input | Output | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Separate activations | 12 | 1,035,778 | 3,620 | 660 | 1,040,058 |
+| Continuous queues | 6 | 513,196 | 4,339 | 320 | 517,855 |
+
+Total worker tokens per outcome fell from 2,097 to 1,044, mainly through less cached input. Uncached input rose by 19.86% and output fell by 51.52%. Uncached input plus output rose from 4,280 to 4,659. These figures exclude the coordinating lead, prior setup and subsequent review. Cache conditions were uncontrolled. Neither full-task token savings nor a billing reduction is established. See [accounting boundaries](Engineering_Standards/PERFORMANCE.md#token-use-per-verified-outcome).
+
 ## Ordinary chat
 
 The [0.18.0 starter](https://github.com/hj94choi/Agent_Core/tree/c735eb86118ff115f26c1fa517e666452eb46f2f) was tested in fresh ordinary chats. The six-question exercise used 16 scoring criteria per conversation, repeated three times per condition. The 48 possible points share context within each conversation. The separate tasks below used their own denominators.
@@ -188,6 +239,20 @@ The live key used [the observed main](https://github.com/hj94choi/Agent_Core/tre
 To repeat, freeze a new main observation. Ask for the commit, version, final rule ID, a pinned version and its status, an unavailable version, an exact item color and an unsupported color in another edition. Test the starter separately with a superseded order, revised quantity, savings and remainder, missing deadline and approval, a lost receipt, a failed check and a skipped check. Keep the prompt and key fixed within pairs. Record whether an index was provided and compare with an equal-evidence control before attributing a gain to instructions.
 
 ## Repeat the chat comparison
+
+### Check real tasks before expanding the starter
+
+For [ordinary chat verification](https://github.com/hj94choi/Agent_Core/issues/3), choose five to ten real tasks before seeing any answers. Keep the prompts and scoring keys outside the instructions and examples. Include relevant tasks with no Core example. Use separate fresh chats, the same model, reasoning, tools and task inputs. Alternate which condition runs first. Change only the Core instructions. Score first-attempt completion against the frozen key before revealing the condition. Record corrections over the same closed interval for both arms. Count each restart once and separate necessary approvals, new requests and elapsed time.
+
+| Task and acceptance check | Condition and order | Model, effort and tools | Source evidence | First result | Corrections | Seconds to verified result |
+| --- | --- | --- | --- | --- | ---: | ---: |
+| Private case ID | With or without Core | Observed settings | Live, snapshot, missing or unnecessary | Pass, fail or unverified | Count or unknown | Measured or unknown |
+
+Check live retrieval, a pinned snapshot and an unavailable source in separate trials. Keep unmatched cases visible. A host session that always injects Core cannot provide the untreated arm. Report ties, regressions and unverified cases. Keep ineffective options out of the default path pending better evidence.
+
+### Practice cases
+
+These public exercises check specific behaviors. Exclude them from the real-task comparison. For the price example, savings = reference price − new price. Budget left = budget − cost. Verify both against the original inputs.
 
 This is a proposed five-prompt test for future runs. It is separate from the historical six-question exercise above.
 

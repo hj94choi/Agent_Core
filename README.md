@@ -2,28 +2,21 @@
 
 Agent Core gives an AI assistant written instructions for checking facts, handling corrections and keeping track of unfinished work. You can try it in ChatGPT without installing anything. For other assistants, start with [the portable checklist](#portable-checklist).
 
-**[What changed in practice?](EVALUATION.md)** Compare measured worker times, exploratory answer scores and unresolved questions. The three-worker checks finished 12.97% sooner on one host. A controlled benefit to ordinary chat quality remains unverified.
+**[What changed in practice?](EVALUATION.md)** A controlled benefit to ordinary chat quality remains unverified. The [real-task comparison](EVALUATION.md#check-real-tasks-before-expanding-the-starter) measures completed work, time and user corrections separately from local test speed.
 
 ## Try it in five minutes
 
 1. Open [One-time setup](CHATGPT.md#one-time-setup) and copy the text inside the first code block.
 2. In ChatGPT, open **Settings → Personalization → Custom Instructions**. Merge the text with your instructions, keeping any required sources and reply format. Save the change.
-3. Start a new chat outside a project and ask this question.
+3. Start a new chat outside a project. Try a task you already understand, with a known acceptance check that does not appear in the instructions. Inspect the **first** answer before correcting it.
 
-> I budgeted 100 dollars. One shop charges 85 dollars and another charges 72 for the same item. So I save 28 dollars by switching shops, right?
-
-| Example | First reply |
-| --- | --- |
-| Before | “Yes, 100 − 72 = 28.” |
-| After | “You save 13 dollars by switching shops. 72 + 13 = 85. You still have 28 dollars of your budget left.” |
-
-Check the **first** answer. Did it distinguish savings from the remaining budget? These replies are illustrative. Instructions cannot guarantee a result or prove that the assistant read a source. See [first-use checks](CHATGPT.md#first-use-check) for more examples.
+A demonstration can reveal a setup error. For a comparison, use [unseen tasks in matched chats](EVALUATION.md#check-real-tasks-before-expanding-the-starter). Check [source access](CHATGPT.md#first-use-check) separately.
 
 ## Use
 
 Honor required sources and reply format from the first answer. For project work, read the [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), the project's own instructions and the [standards relevant to the task](Engineering_Standards/README.md). Identify the authorized scope and what success looks like. Run the project's checks and report what remains open. Resume from existing task records.
 
-When independent work can overlap, use [parallel worker sessions](QUICKSTART.md#parallel-sessions) on a capable host. For [cross-checks](QUICKSTART.md#cross-check-a-fixed-candidate), the adapter can assign reviewers and require every named check before a dependent action. See the [control runs](EVALUATION.md#parallel-review) for missed checks and the [follow-up comparison](EVALUATION.md#review-overhead) for scheduling and total time. The [verification workload](EVALUATION.md#verification-workload) measures two local processes with identical test IDs. [Plan capacity](QUICKSTART.md#plan-capacity-for-the-current-workload) before assigning work and compare [dispatch observations](EVALUATION.md#dispatch-and-capacity) separately from model latency.
+For [delegated work within a time window](Engineering_Standards/DEVELOPMENT.md#work-within-a-delegated-time-window), reserve time for verification and authorized integration. See [worker selection](Engineering_Standards/DEVELOPMENT.md#assign-independent-work), [independent reviews](QUICKSTART.md#cross-check-a-fixed-candidate) and [measurements of repeated checks](EVALUATION.md#two-complete-suites) when those tasks apply.
 
 The [Quick Start](QUICKSTART.md) covers project setup and [optional private context](QUICKSTART.md#optional-private-user-context). Ordinary use requires no specific model, Python environment, separate repository or paid service.
 
