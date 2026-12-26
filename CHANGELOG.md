@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Avoid unnecessary starter text in ordinary chat
+
+- [Chat setup](CHATGPT.md#one-time-setup) now starts with the scope of the request. Self-contained questions can go straight to the task when permitted. Apply ongoing guidance once in the relevant scope. [Paired observations and a local replay](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks) explain why the full export remains unchanged. No host settings change automatically.
+
 ### Clarify raw JSON responses
 
 - The [chat starter](CHATGPT.md#one-time-setup) now asks for raw JSON without code fences when requested. The guide shows how to specify field types after the source. [Local results on ten tasks](EVALUATION.md#local-comparison-on-ten-maintenance-tasks) include failures, retries and token costs. Existing host settings do not change automatically.
