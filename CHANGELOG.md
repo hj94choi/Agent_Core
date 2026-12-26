@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Clarify raw JSON responses
+
+- The [chat starter](CHATGPT.md#one-time-setup) now asks for raw JSON without code fences when requested. The guide shows how to specify field types after the source. [Local results on ten tasks](EVALUATION.md#local-comparison-on-ten-maintenance-tasks) include failures, retries and token costs. Existing host settings do not change automatically.
+
 ### Focus the default instructions and reuse workers
 
 - AOS 0.28.0 covers delegated time windows and worker selection. The starter scopes live lookups to applicable requests. Scheduling details and example-specific calculations move out of the default rules. [Ordinary chat evaluation](EVALUATION.md#check-real-tasks-before-expanding-the-starter) remains open.

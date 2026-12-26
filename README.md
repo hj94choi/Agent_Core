@@ -2,7 +2,7 @@
 
 Agent Core gives an AI assistant written instructions for checking facts, handling corrections and keeping track of unfinished work. You can try it in ChatGPT without installing anything. For other assistants, start with [the portable checklist](#portable-checklist).
 
-**[What changed in practice?](EVALUATION.md)** A controlled benefit to ordinary chat quality remains unverified. The [real-task comparison](EVALUATION.md#check-real-tasks-before-expanding-the-starter) measures completed work, time and user corrections separately from local test speed.
+**[What changed in practice?](EVALUATION.md)** On [ten local tasks](EVALUATION.md#local-comparison-on-ten-maintenance-tasks), the previous starter reduced accuracy. A [raw JSON reminder](EVALUATION.md#a-reminder-for-raw-json) improved on that baseline. Adding [field names and types to the request](CHATGPT.md#request-an-exact-json-object) helped with and without the starter. A controlled benefit in [ordinary ChatGPT](EVALUATION.md#check-real-tasks-before-expanding-the-starter) remains unverified.
 
 ## Try it in five minutes
 
