@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.28.0 | AUT-080 covers delegated time, worker selection and tokens per verified outcome. Scheduling details and the NUM-010 price example move to optional guidance. No IDs added or retired. |
 | 0.27.0 | AUT-080 checks workload size and observed time together and permits shared read reservations with per-task control. No IDs added or retired. |
 | 0.26.2 | AUT-080 targets the critical path and balances independent checks with exact coverage. No IDs added or retired. |
 | 0.26.1 | AUT-080 reuses assignments within one run and checks authority across host callbacks. FBK-040 compares closed observation windows separately from scripted recovery. No IDs added or retired. |

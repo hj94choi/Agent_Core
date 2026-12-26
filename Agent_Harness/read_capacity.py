@@ -82,6 +82,29 @@ def _balance_pairwise(queues, costs, offsets):
             b.sort(key=costs.get, reverse=True)
 
 
+def read_batches(batches, *, workers, start_offsets_ms):
+    """Plan one activation per owner across up to four independent read batches.
+
+    Keep batch names and read IDs separate. Carry each estimated finish time
+    into the next assignment without waiting for the slowest queue. The host
+    selects capacity first and pins and verifies each (batch, read) separately.
+    """
+    from .delivery import read_queues
+
+    _require(isinstance(batches, dict) and 1 <= len(batches) <= 4 and all(map(_text, batches)),
+             "Supply one to four named independent batches")
+    _require(isinstance(start_offsets_ms, dict), "Supply observed start delays")
+    available = start_offsets_ms.copy()
+    assignments = {}
+    for name, costs in batches.items():
+        queues = read_queues(costs, workers=workers, start_offsets_ms=available)
+        _balance_pairwise(queues, costs, available)
+        for owner, queue in queues.items():
+            assignments.setdefault(owner, {})[name] = queue
+            available[owner] += sum(costs[key] for key in queue)
+    return {owner: assignments[owner] for owner in workers if owner in assignments}
+
+
 def balance_read_window(duration_ms, *, workers, rounds, worker_ms):
     """Refine an unbound read window using per-worker observations.
 

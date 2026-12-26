@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Focus the default instructions and reuse workers
+
+- AOS 0.28.0 covers delegated time windows and worker selection. The starter scopes live lookups to applicable requests. Scheduling details and example-specific calculations move out of the default rules. [Ordinary chat evaluation](EVALUATION.md#check-real-tasks-before-expanding-the-starter) remains open.
+- The optional `read_batches` planner carries estimated finish times across different sets of checks. Hosts can send one assignment per worker while verifying each batch separately. Existing capacity selection, reservations and required reviews remain unchanged. See the [session comparison](EVALUATION.md#independent-batches).
+
 ### Plan read capacity and reduce dispatch gaps
 
 - AOS 0.27.0 compares staggered queue estimates with matched end-to-end observations. Optional grouped reservations reduce store round trips for ready reads. Each task keeps its own control check and receipt.

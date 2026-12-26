@@ -122,9 +122,12 @@ class ChatContextTests(unittest.TestCase):
                                    "request matching records", "pending without rerunning",
                                    "safe rejections if authorized"):
                         self.assertIn(phrase, finish)
-                with self.subTest(section="prices"):
-                    self.assertIn("savings = reference price − new price", finish)
-                    self.assertIn("Budget left = budget − cost", finish)
+                with self.subTest(section="scope"):
+                    self.assertIn("Answer self-contained questions directly", intro)
+                    self.assertIn("For live Core reads verify repository ID", intro)
+                    self.assertIn("Check units and baselines separately", finish)
+                    self.assertNotIn("savings =", text)
+                    self.assertNotIn("Budget left =", text)
                 with self.subTest(section="checks"):
                     self.assertIn("Fix and retest failures", finish)
                     self.assertIn("Run each skipped test for the first time", finish)

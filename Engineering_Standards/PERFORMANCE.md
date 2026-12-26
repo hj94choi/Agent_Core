@@ -23,6 +23,12 @@ Make the result discoverable from the project entry point. Include the denominat
 
 Test passes establish behavior under the exercised conditions. To assess an assistant's effect on replies, compare matched first attempts with and without the intervention and count later user corrections separately. See [the worked comparison and scoring plan](../EVALUATION.md).
 
+### Token use per verified outcome
+
+Keep quality and required checks fixed. Compare elapsed time and tokens per accepted result, including retries, rejected attempts and coordination. Use measured usage deltas for the same boundaries. Separate the lead and workers, cached and uncached input, and output. Do not count cached input or reasoning twice when included in larger totals. State which parts are unobserved. Report an increase in uncached input even when total tokens fall. Without applicable rates and billing evidence, leave the cost difference unknown.
+
+Avoid resending whole histories when a short reference and the necessary evidence suffice. Reuse matching reads, request focused results and retain detailed evidence at the source. Confirm that the recipient can resolve the reference. Treat shorter text as a size observation until token usage is measured.
+
 ## Optimization sequence
 
 Select the techniques that fit the affected paths and measured bottleneck.

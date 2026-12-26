@@ -377,6 +377,24 @@ When checks across rounds are independent and no intermediate sign-off is requir
 
 Authorize all reads in advance. Pin each round with a distinct ID, owners and targets. Reserve each worker once, check stop and source validity between reads and verify each receipt before continuing locally. Keep uncertain work on hold. Reconcile all results before any dependent action. Retain the ordinary round barrier for dependencies, changing inputs, writes, required independent reviews or hosts that cannot honor these controls.
 
+### Reuse sessions across different batches
+
+For one to four independent batches with different work, [select capacity](#plan-capacity-for-the-current-workload) first. If workers can remain available without a shared barrier, pass the selected workers and their initial delays to `read_batches`. Supply positive integer milliseconds per read under comparable load. The planner uses the caller's batch order and carries each worker's estimated finish time forward. Omitted workers have no assignment.
+
+```python
+from Agent_Harness.read_capacity import read_batches
+
+queues = read_batches(
+    {"source": {"scan": 8}, "examples": {"scan": 4, "links": 3}},
+    workers=["first", "second"], start_offsets_ms={"first": 0, "second": 5})
+assert queues == {"first": {"source": ["scan"], "examples": ["links"]},
+                  "second": {"examples": ["scan"]}}
+```
+
+The second worker can start the examples at 5 ms while the first finishes the source scan at 8 ms. Batch order sets local priority only. Include both the batch name and the read ID in each unique pinned step. Reserve each owner's queue once and use the [independent round controls](#independent-rounds-without-a-shared-barrier) for every read. Verify exact coverage across all owners before accepting the series. If later work depends on earlier results, keep the barrier.
+
+The planner does not dispatch work or predict whether reuse will win. Compare end-to-end times with [matched controls](EVALUATION.md#independent-batches). Keep an already efficient single assignment when no separate batch receipts are needed.
+
 ### Account for uneven worker speeds
 
 When the same workers repeatedly finish at different speeds on the same reads, compare estimates by worker before binding ownership. For small independent batches, `balance_read_window` starts with `read_window` and tries exchanging two reads within each round. It preserves every round's active workers and queue sizes. Use recent observations under comparable load. Without them, keep the original plan.
