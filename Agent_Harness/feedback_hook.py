@@ -1,5 +1,4 @@
 """Route trusted local prompt/stop events to FBK-040. No chat log, model or network."""
-import argparse
 import json
 import os
 from pathlib import Path
@@ -164,12 +163,8 @@ def configuration(root, repo, store):
     return dict(hooks={name: [dict(hooks=[handler])] for name in ("UserPromptSubmit", "Stop")})
 
 
-def main(argv, root):
-    parser = argparse.ArgumentParser(prog="core.py " + argv[0], allow_abbrev=False)
-    parser.add_argument("--repo", type=Path, required=True)
-    parser.add_argument("--observations", type=Path, required=True)
-    args = parser.parse_args(argv[1:])
-    generate = argv[0] == "feedback-hooks"
+def main(args, root):
+    generate = args.mode == "feedback-hooks"
     event = None
     try:
         repo = args.repo.resolve(strict=True)

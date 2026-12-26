@@ -5,13 +5,17 @@ import sys
 import time
 
 
-def _plain_request(argv):
-    return len(argv) == 1 and argv[0] in ("delivery", "orchestrate")
+def direct_request(argv):
+    """Recognize only the JSON invocations that must start without argparse or pathlib."""
+    if len(argv) == 1 and argv[0] in ("delivery", "orchestrate"):
+        return argv[0], None
+    if (len(argv) == 3 and argv[:2] == ["delivery", "--accepted"]
+            and len(argv[2]) == 64 and all(c in "0123456789abcdef" for c in argv[2])):
+        return "delivery", argv[2]
+    return None
 
 
-# Delivery options also operate only on JSON. No path arguments are accepted.
-# Keep the Path-valued ROOT for library callers and all other commands.
-if __name__ == "__main__" and (sys.argv[1:2] == ["delivery"] or _plain_request(sys.argv[1:])):
+if __name__ == "__main__" and direct_request(sys.argv[1:]):
     from os.path import dirname, realpath
     ROOT = dirname(dirname(realpath(__file__)))
 else:
@@ -58,20 +62,11 @@ def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()
     return int(result["status"] == "HOLD")
 
 
-def local_copy(argv):
-    import argparse
+def local_copy(args):
     from Agent_Harness.workspace import recovery_copy
-    parser = argparse.ArgumentParser(description=recovery_copy.__doc__, allow_abbrev=False)
-    parser.add_argument("mode", choices=("protect", "recover"))
-    parser.add_argument("--repo", type=Path, required=True)
-    parser.add_argument("--backup", type=Path, required=True)
-    parser.add_argument("--allow-path", action="append", required=True)
-    parser.add_argument("--sha256", required=argv[0] == "recover")
-    args = parser.parse_args(argv)
-    if args.mode == "protect" and args.sha256 is not None:
-        parser.error("Only recover accepts a receipt digest")
+    digest = args.sha256 if args.mode == "recover" else None
     try:
-        print(json.dumps(recovery_copy(args.repo, args.backup, args.allow_path, restore=args.sha256)))
+        print(json.dumps(recovery_copy(args.repo, args.backup, args.allow_path, restore=digest)))
     except (OSError, SourceError, ValueError) as error:
         print(f"Agent Core: {error}", file=sys.stderr)
         return 2
@@ -102,99 +97,178 @@ def review_evidence(args, kind, findings, started):
         print(json.dumps(result))
 
 
-def main(argv=None, *, root=ROOT):
-    argv = sys.argv[1:] if argv is None else list(argv)
-    if _plain_request(argv):
-        return coordinate(argv[0])
+SOURCE_COMMANDS = {
+    "instructions": "Print the starter instructions from a local commit.",
+    "snapshot": "Export the instructions and specification for offline use.",
+    "check": "Validate the committed Core context.",
+    "prepare": "Prepare a local or live Core context as JSON.",
+    "paths": "Check the spelling of tracked paths in the current checkout.",
+    "audit": "Review committed changes and optionally run scoped project tests.",
+    "verify": "Verify Core changes or inspect a project workspace or test receipt.",
+}
 
-    # A single canonical commitment is unambiguous. Keep the binding check in
-    # delivery and let argparse handle every other spelling or combination.
-    if (len(argv) == 3 and argv[:2] == ["delivery", "--accepted"]
-            and len(argv[2]) == 64 and all(c in "0123456789abcdef" for c in argv[2])):
-        return coordinate("delivery", accepted=argv[2])
 
-    import argparse
-    if argv and argv[0] == "delivery":
-        parser = argparse.ArgumentParser(prog="core.py delivery", allow_abbrev=False)
-        parser.add_argument("--accepted", help="Commitment saved at intake, independent of receipts")
-        parser.add_argument("--sessions", type=int, help="Plan assignments for 0 to 4 total host slots")
-        parser.add_argument("--duration-ms", action="append", nargs=2, default=[],
-                            metavar=("STEP", "MS"), help="Estimated duration of an independent read")
-        parser.add_argument("--write-id", action="append", default=[],
-                            help="Include this independently authorized isolated step in the plan")
-        options = parser.parse_args(argv[1:])
-        return coordinate("delivery", accepted=options.accepted,
-                          sessions=options.sessions, write_ids=options.write_id, durations=options.duration_ms)
-    if argv and argv[0] in ("protect", "recover"):
-        return local_copy(argv)
-    if argv and argv[0] in ("feedback-hook", "feedback-hooks"):
-        from Agent_Harness.feedback_hook import main as hook
-        return hook(argv, ROOT)
-    if argv and argv[0] == "feedback":
-        parser = argparse.ArgumentParser(description="Read local project observations without running checks.")
-        parser.add_argument("--repo", action="append", type=Path, required=True)
-        parser.add_argument("--observations", type=Path, required=True)
-        args = parser.parse_args(argv[1:])
-        try:
-            from Agent_Harness.feedback import review_projects
-            print(json.dumps(review_projects(args.repo, args.observations)))
-        except Exception as error:
-            print(json.dumps(dict(status="UNVERIFIED", reason=type(error).__name__)))
-            return 2
-        return 0
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Use delivery with JSON on stdin to reconcile goals. Use feedback --help to review local observations.")
-    parser.add_argument("mode", choices=("instructions", "snapshot", "check", "audit", "verify", "prepare", "paths", "orchestrate", "protect", "recover"))
-    parser.add_argument("--ref", help="Local ref (default: HEAD); explicit fallback for prepare --live")
-    parser.add_argument("--live", action="store_true", help="Read the current public GitHub main for prepare")
-    parser.add_argument("--index", action="store_true",
-                        help="Return public provenance and ordered rule IDs for prepare --live only")
-    parser.add_argument("--recheck", action="store_true",
-                        help="Compare prepare --live with an accepted full --ref commit, without stale fallback")
-    parser.add_argument("--base-ref", help="Reviewed comparison baseline for audit or verify")
-    parser.add_argument("--repo", type=Path, help="Review a project. Plain verify --repo checks working files only.")
-    parser.add_argument("--observations", type=Path, help="Save compact project outcomes in a chosen local directory")
-    parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
+def source_options(parser, mode):
+    # None describes the union of options accepted before a command by older callers.
+    parser.add_argument("--ref", help="Local commit or ref (default: HEAD)")
+    if mode in (None, "instructions", "snapshot"):
+        parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
+    if mode in (None, "prepare"):
+        parser.add_argument("--live", action="store_true",
+                            help="Read public GitHub main, using an explicit --ref as fallback")
+        parser.add_argument("--index", action="store_true",
+                            help="Return public provenance and ordered rule IDs for --live only")
+        parser.add_argument("--recheck", action="store_true",
+                            help="Compare --live with an accepted full --ref commit without fallback")
+    if mode not in (None, "audit", "verify"):
+        return
+    parser.add_argument("--base-ref", help="Reviewed comparison baseline")
+    parser.add_argument("--repo", type=Path, help="Project root. Plain verify --repo checks working files only.")
+    parser.add_argument("--observations", type=Path, help="Save compact project outcomes in a local directory")
     parser.add_argument("--reviewed-move", nargs=2, action="append", default=[], metavar=("OLD", "NEW"),
                         help="Reviewed one-to-one edited move with exact commit IDs and matching file types")
     parser.add_argument("--allow-path", action="append", default=[], metavar="PATH",
-                        help="Check exact committed file scope in audit; repeat per allowed path")
-    parser.add_argument("--unit-test", action="append", default=[], metavar="SELECTOR",
-                        help="Run reviewed finite unittest selectors after exact scope audit; repeat per selector")
-    parser.add_argument("--expected-tests", type=int, help="Exact required test count for --unit-test")
-    parser.add_argument("--test-timeout", type=int, metavar="SECONDS",
-                        help="Project test runner timeout in seconds (default 1800, maximum 86400)")
-    parser.add_argument("--require-test", action="append", default=[], metavar="ID",
-                        help="Require this exact test ID in the selected suite. Repeat for each required case.")
+                        help="Check exact committed file scope. Repeat per allowed path.")
     parser.add_argument("--baseline-receipt", type=Path, metavar="JSON",
                         help="Keep the reviewed baseline test IDs and compare their outcomes.")
+    parser.add_argument("--test-timeout", type=int, metavar="SECONDS",
+                        help="Project test runner timeout in seconds (default 1800, maximum 86400)")
+    if mode == "verify":
+        # Receipt replay fills the audit selection from the receipt, never from CLI selectors.
+        parser.set_defaults(unit_test=None, expected_tests=None, require_test=(), role_review=(),
+                            role_review_sha256=())
+        return
+    parser.add_argument("--unit-test", action="append", default=[], metavar="SELECTOR",
+                        help="Run reviewed finite unittest selectors after exact scope audit. Repeat per selector.")
+    parser.add_argument("--expected-tests", type=int, help="Exact required test count for --unit-test")
+    parser.add_argument("--require-test", action="append", default=[], metavar="ID",
+                        help="Require this exact test ID in the selected suite. Repeat for each required case.")
     parser.add_argument("--role-review", type=Path, action="append", default=[], metavar="JSON",
                         help="Reconcile a pinned cross-role review with freshly observed unit tests.")
     parser.add_argument("--role-review-sha256", action="append", default=[], metavar="SHA256",
                         help="Independently reviewed SHA-256 of --role-review.")
-    args = parser.parse_args(argv)
-    if args.index and (args.mode != "prepare" or not args.live or args.ref is not None or args.recheck):
-        parser.error("--index requires prepare --live without --ref or --recheck")
-    if args.recheck and args.mode != "prepare":
-        parser.error("--recheck is only for prepare")
-    if args.observations and (not args.repo or not (args.mode == "verify" or args.mode == "audit" and args.unit_test)):
-        parser.error("--observations needs project verification or a scoped project test run")
-    if args.mode in ("protect", "recover"):
-        parser.error("Put protect or recover before the options")
-    if args.mode == "orchestrate":
-        parser.error("orchestrate reads a JSON request from stdin and takes no options")
 
-    from Agent_Harness.context import SPECIFICATION_URL, live_index, prepare_context, read_context
+
+def command_first(argv):
+    """Keep legacy leading options in order, even when a value is a command name."""
+    if not argv or not argv[0].startswith("-") or argv[0] in ("-h", "--help"):
+        return argv
+    import argparse
+    prefix = argparse.ArgumentParser()
+    source_options(prefix, None)
+    prefix.add_argument("tail", nargs=argparse.REMAINDER)
+    tail = prefix.parse_args(argv).tail
+    if not tail or tail[0] not in SOURCE_COMMANDS:
+        prefix.error("Put the command before its options")
+    return [tail[0], *argv[:-len(tail)], *tail[1:]]
+
+
+def command_parser():
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="mode", required=True, title="commands", metavar="COMMAND")
+
+    def command(name, description, *, allow_abbrev=False):
+        return commands.add_parser(name, help=description, description=description, allow_abbrev=allow_abbrev)
+
+    for name, description in SOURCE_COMMANDS.items():
+        source_options(command(name, description, allow_abbrev=True), name)
+
+    command("orchestrate", "Plan the next stage from a JSON request on stdin.")
+    delivery = command("delivery", "Reconcile a plan and its receipts from JSON on stdin.")
+    delivery.add_argument("--accepted", help="Commitment saved at intake, independent of receipts")
+    delivery.add_argument("--sessions", type=int, help="Plan assignments for 0 to 4 total host slots")
+    delivery.add_argument("--duration-ms", action="append", nargs=2, default=[],
+                          metavar=("STEP", "MS"), help="Estimated duration of an independent read")
+    delivery.add_argument("--write-id", action="append", default=[],
+                          help="Include this independently authorized isolated step in the plan")
+
+    protect = command("protect", "Save selected project files to a new private directory.")
+    recover = command("recover", "Restore missing files without replacing existing paths.")
+    for sub in (protect, recover):
+        sub.add_argument("--repo", type=Path, required=True, help="Project root")
+        sub.add_argument("--backup", type=Path, required=True, help="Private backup directory")
+        sub.add_argument("--allow-path", action="append", required=True, help="Exact project path. Repeat per file.")
+    recover.add_argument("--sha256", required=True, help="Digest from the original protection receipt")
+
+    feedback = command("feedback", "Read local project observations without running checks.", allow_abbrev=True)
+    feedback.add_argument("--repo", action="append", type=Path, required=True, help="Repeat per project root.")
+    event = command("feedback-hook", "Process one local hook event from JSON on stdin.")
+    config = command("feedback-hooks", "Print local hook configuration without installing it.")
+    for sub in (event, config):
+        sub.add_argument("--repo", type=Path, required=True, help="Trusted project root")
+    for sub in (feedback, event, config):
+        sub.add_argument("--observations", type=Path, required=True, help="Private observation directory")
+    return parser
+
+
+def main(argv=None, *, root=ROOT):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    request = direct_request(argv)
+    if request:
+        mode, accepted = request
+        return coordinate(mode, accepted=accepted)
+
+    parser = command_parser()
+    args = parser.parse_args(command_first(argv))
+    if args.mode == "delivery":
+        return coordinate(args.mode, accepted=args.accepted, sessions=args.sessions,
+                          write_ids=args.write_id, durations=args.duration_ms)
+    if args.mode == "orchestrate":
+        return coordinate(args.mode)
+    if args.mode in ("protect", "recover"):
+        return local_copy(args)
+    if args.mode in ("feedback-hook", "feedback-hooks"):
+        from Agent_Harness.feedback_hook import main as hook
+        return hook(args, ROOT)
+    if args.mode == "feedback":
+        return feedback(args)
+    if args.mode in ("audit", "verify"):
+        return review(args, root, parser)
+    if args.mode == "prepare":
+        return prepare(args, root, parser)
+    return local_context(args, root)
+
+
+def feedback(args):
+    try:
+        from Agent_Harness.feedback import review_projects
+        print(json.dumps(review_projects(args.repo, args.observations)))
+    except Exception as error:
+        print(json.dumps(dict(status="UNVERIFIED", reason=type(error).__name__)))
+        return 2
+    return 0
+
+
+def prepare(args, root, parser):
+    from Agent_Harness.context import live_index, prepare_context
+    if args.index and (not args.live or args.ref is not None or args.recheck):
+        parser.error("--index requires prepare --live without --ref or --recheck")
+    try:
+        if args.index:
+            result = live_index()
+        else:
+            result = prepare_context(root, args.live, args.ref, recheck=args.recheck)
+    except (SourceError, OSError, UnicodeError) as error:
+        print(json.dumps({"status": "UNVERIFIED", "reason": str(error)}))
+        return 2
+    print(json.dumps(result, ensure_ascii=True))
+    return 0 if result["status"] == "READY" else 2
+
+
+def review(args, root, parser):
     from Agent_Harness.verification import (PROJECT_TEST_TIMEOUT, audit_files, baseline_outcomes,
-                                            baseline_receipt, checked_outcomes,
-                                            check_context, check_checkout_paths, compare_outcomes,
+                                            baseline_receipt, checked_outcomes, compare_outcomes,
                                             read_role_review, verify_core, verify_project_unittest)
 
+    if args.observations and (not args.repo or args.mode == "audit" and not args.unit_test):
+        parser.error("--observations needs project verification or a scoped project test run")
     previous = None
     if args.mode == "verify" and args.repo:
         try:
             if not args.baseline_receipt:
-                if args.expected_tests is not None or args.test_timeout is not None or any(
-                        v for k, v in vars(args).items() if k not in {"mode", "repo", "observations"}):
+                if (args.ref is not None or args.base_ref is not None or args.test_timeout is not None
+                        or args.allow_path or args.reviewed_move):
                     parser.error("Plain verify --repo accepts only the project root")
                 from Agent_Harness.workspace import audit_workspace
                 started = time.monotonic_ns()
@@ -202,8 +276,7 @@ def main(argv=None, *, root=ROOT):
                 attach_observations(args, result, started)
                 print(json.dumps(result))
                 return int(bool(result["findings"]))
-            if (not args.ref or not args.allow_path or args.unit_test or args.expected_tests is not None
-                    or args.base_ref or args.require_test or args.role_review or args.role_review_sha256):
+            if not args.ref or not args.allow_path or args.base_ref:
                 parser.error("Receipt replay needs --ref and --allow-path. Use audit for a changed test plan.")
             prior, digest = baseline_receipt(args.baseline_receipt)
             if not isinstance(prior, dict) or prior.get("role_review") is not None:
@@ -228,77 +301,70 @@ def main(argv=None, *, root=ROOT):
             parser.error("Project tests require audit, exact refs, --allow-path, --unit-test and --expected-tests")
     if args.allow_path and (args.mode != "audit" or not args.ref):
         parser.error("--allow-path requires audit with explicit --base-ref and --ref")
-    if args.reviewed_move and (args.mode not in {"audit", "verify"} or not args.ref):
+    if args.reviewed_move and not args.ref:
         parser.error("--reviewed-move requires audit or verify with explicit --base-ref and --ref")
-    if args.mode not in {"instructions", "snapshot"} and args.output:
-        parser.error("--output is only for instructions and snapshot")
-    if (args.mode in {"audit", "verify"}) != bool(args.base_ref):
-        parser.error("--base-ref is required for audit and verify only")
-    if args.mode != "audit" and args.repo:
-        parser.error("--repo is available for project audit and verification")
-    if args.mode != "prepare" and args.live:
-        parser.error("--live is only for prepare")
-    if args.mode == "prepare":
-        try:
-            if args.index:
-                result = live_index()
-            else:
-                result = prepare_context(root, args.live, args.ref, recheck=args.recheck)
-        except (SourceError, OSError, UnicodeError) as error:
-            print(json.dumps({"status": "UNVERIFIED", "reason": str(error)}))
-            return 2
-        print(json.dumps(result, ensure_ascii=True))
-        return 0 if result["status"] == "READY" else 2
+    if not args.base_ref:
+        parser.error("--base-ref is required for audit and verify")
     ref = args.ref or "HEAD"
     try:
         if args.mode == "verify":
             return verify_core(root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
-        if args.mode == "audit":
+        started = time.monotonic_ns()
+        if args.allow_path:
+            changed, outside = check_change_scope(args.repo or root, args.base_ref, ref, args.allow_path)
+            print(f"{'REVIEW' if outside else 'PASS'} {args.base_ref}..{ref} | committed path scope | {len(changed)} changed", flush=True)
+            for path in outside:
+                print(f"OUTSIDE_SCOPE {json.dumps(path)}", flush=True)
+            if outside:
+                review_evidence(args, "scope", outside, started)
+                return 1
+        output, status = audit_files(args.repo or root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
+        sys.stdout.buffer.write(output.encode("utf-8"))
+        sys.stdout.flush()
+        if status:
+            review_evidence(args, "source", [line for line in output.splitlines()
+                                            if line.startswith(("REMOVED ", "SHRUNK "))], started)
+        if not status and args.unit_test:
+            if args.role_review:
+                review = read_role_review(args.role_review[0], args.role_review_sha256[0],
+                                          args.base_ref, ref, changed, args.require_test)
+            required = list(args.require_test)
+            if args.baseline_receipt:
+                before, digest = previous or baseline_outcomes(args.baseline_receipt, args.base_ref)
+                required.extend(name for name in before if name not in args.require_test)
             started = time.monotonic_ns()
-            if args.allow_path:
-                changed, outside = check_change_scope(args.repo or root, args.base_ref, ref, args.allow_path)
-                print(f"{'REVIEW' if outside else 'PASS'} {args.base_ref}..{ref} | committed path scope | {len(changed)} changed", flush=True)
-                for path in outside:
-                    print(f"OUTSIDE_SCOPE {json.dumps(path)}", flush=True)
-                if outside:
-                    review_evidence(args, "scope", outside, started)
-                    return 1
-            output, status = audit_files(args.repo or root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
-            sys.stdout.buffer.write(output.encode("utf-8"))
-            sys.stdout.flush()
-            if status:
-                review_evidence(args, "source", [line for line in output.splitlines()
-                                                if line.startswith(("REMOVED ", "SHRUNK "))], started)
-            if not status and args.unit_test:
-                if args.role_review:
-                    review = read_role_review(args.role_review[0], args.role_review_sha256[0],
-                                              args.base_ref, ref, changed, args.require_test)
-                required = list(args.require_test)
-                if args.baseline_receipt:
-                    before, digest = previous or baseline_outcomes(args.baseline_receipt, args.base_ref)
-                    required.extend(name for name in before if name not in args.require_test)
-                started = time.monotonic_ns()
-                receipt, status = verify_project_unittest(
-                    args.repo or root, ref, args.unit_test, args.expected_tests,
-                    required_tests=required,
-                    timeout=PROJECT_TEST_TIMEOUT if args.test_timeout is None else args.test_timeout)
-                if args.baseline_receipt:
-                    receipt.update(baseline_receipt_sha256=digest,
-                                   comparison=compare_outcomes(before, receipt))
-                receipt.update(base=args.base_ref, allowed_paths=args.allow_path,
-                               changed_paths=list(changed), selectors=args.unit_test,
-                               check="scoped_unittest", completion="NOT_RUN")
-                if args.role_review:
-                    # Only this invocation's checked child results can satisfy the pinned IDs.
-                    outcomes = receipt.get("outcomes", {})
-                    absent = "NOT_RUN" if receipt.get("stage") == "selection" else "UNVERIFIED"
-                    for finding in review["findings"]:
-                        finding["proof"] = {name: outcomes.get(name, absent) for name in finding["proof"]}
-                    review["status"] = "CONSISTENT" if status == 0 else "BLOCKED"
-                    receipt["role_review"] = review
-                attach_observations(args, receipt, started)
-                print(json.dumps(receipt), flush=True)
-            return status
+            receipt, status = verify_project_unittest(
+                args.repo or root, ref, args.unit_test, args.expected_tests,
+                required_tests=required,
+                timeout=PROJECT_TEST_TIMEOUT if args.test_timeout is None else args.test_timeout)
+            if args.baseline_receipt:
+                receipt.update(baseline_receipt_sha256=digest,
+                               comparison=compare_outcomes(before, receipt))
+            receipt.update(base=args.base_ref, allowed_paths=args.allow_path,
+                           changed_paths=list(changed), selectors=args.unit_test,
+                           check="scoped_unittest", completion="NOT_RUN")
+            if args.role_review:
+                # Only this invocation's checked child results can satisfy the pinned IDs.
+                outcomes = receipt.get("outcomes", {})
+                absent = "NOT_RUN" if receipt.get("stage") == "selection" else "UNVERIFIED"
+                for finding in review["findings"]:
+                    finding["proof"] = {name: outcomes.get(name, absent) for name in finding["proof"]}
+                review["status"] = "CONSISTENT" if status == 0 else "BLOCKED"
+                receipt["role_review"] = review
+            attach_observations(args, receipt, started)
+            print(json.dumps(receipt), flush=True)
+        return status
+    except (SourceError, OSError, UnicodeError) as error:
+        print(f"Agent Core: {error}", file=sys.stderr)
+        return 2
+
+
+def local_context(args, root):
+    from Agent_Harness.context import SPECIFICATION_URL, read_context
+    from Agent_Harness.verification import check_context, check_checkout_paths
+
+    ref = args.ref or "HEAD"
+    try:
         if args.mode == "paths":
             commit = resolve_commit(root, ref)
             if resolve_commit(root, "HEAD") != commit:
@@ -321,14 +387,14 @@ def main(argv=None, *, root=ROOT):
             )
         else:
             output = instructions + "\n"
-        if args.output:
+        if args.mode in ("instructions", "snapshot") and args.output:
             with args.output.open("xb") as destination:
                 destination.write(output.encode("utf-8"))
         else:
             sys.stdout.buffer.write(output.encode("utf-8"))
     except (SourceError, OSError, UnicodeError) as error:
         print(f"Agent Core: {error}", file=sys.stderr)
-        return 2 if args.mode in {"audit", "verify"} else 1
+        return 1
     return 0
 
 
