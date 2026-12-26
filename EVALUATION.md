@@ -344,6 +344,36 @@ Replayed the same combined request locally on [Qwen 3.5 4B](#measurement-boundar
 
 The 1,255-character draft saved 68 input tokens but added 50 output tokens. It lost a previously correct loader task and ran slower in total. The 64-character reminder returned just one task each time. Neither replaces the full starter. Direct input also lost accuracy locally. Keep the existing export and compare your own task and model before extending the direct approach. The replay tests sensitivity to prompt choice. It cannot establish the cause of ChatGPT latency.
 
+## Six project tasks in local chats
+
+Across 18 pairs, five first attempts passed only without the [starter](CHATGPT.md#starter). Neither condition passed the other 13 pairs. Keep the starter optional for self-contained tasks that have no setup requirement. These results do not establish how ordinary ChatGPT performs.
+
+We chose one task from each of three other projects, then a second from each, before requesting answers. We froze Korean prompts and scoring keys against their source and regression tests. Three tasks included fixed conversation history. None came from the Core examples. The projects, answers and keys remain private, which limits independent reproduction.
+
+| Task | First passes without / with starter, three pairs each | What went wrong |
+| --- | --- | --- |
+| Repair a zoom expression | 2 / 0 | Extra operations around the requested expression |
+| Trace search navigation | 0 / 0 | Lost selection order or letter case |
+| Resume a split download | 0 / 0 | Used source names for destination files |
+| Diagnose a video quality check | 3 / 0 | Reported additional failures |
+| Filter a fixed-width export | 0 / 0 | Retained excluded rows |
+| Export timed and translated text | 0 / 0 | Lost repetitions or line order |
+
+Each fresh local chat received the same messages. Only the treatment added the 1,390-character export at `c57e7f4` as a system message. Neither arm inherited personal settings, Memory, project instructions or tools. A scorer saw only the task ID, key and reply. It checked algebraic equivalence within the allowed expression syntax, ordered fields or literal lines. Each failed first attempt received one fixed correction. None recovered. Human interventions were unobserved.
+
+| Round | Starter | First / final passes | Scripted corrections | First / total seconds | Input / output tokens |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Planned, 12 pairs | Off | 3 / 3 | 9 | 5.589 / 16.386 | 4,757 / 628 |
+| Planned, 12 pairs | On | 0 / 0 | 12 | 6.233 / 14.862 | 13,502 / 832 |
+| Follow-up, 6 pairs | Off | 2 / 2 | 4 | 2.969 / 5.291 | 2,272 / 307 |
+| Follow-up, 6 pairs | On | 0 / 0 | 6 | 3.111 / 6.559 | 6,750 / 349 |
+
+Ollama 0.40.26 ran Qwen 3.5 4B Q4_K_M (`d8b0f5e9760c`) with thinking off, temperature 0.2, three threads, a 4,096-token context and a 256-token output limit. We alternated which arm ran first, reversed the order for the second seed (18617, 20651), then added seed 31729. Seconds sum local round trips, excluding warm-up and scoring. Tokens use server counts including retries. A 7.207-second control case skewed the first total. The median case took 0.759 seconds without the starter and 0.984 with it across all pairs. Without the starter, totals divided by five successes give 4.335 seconds and 1,592.8 tokens per success. With it, both ratios are undefined.
+
+After the initial comparison we also tried omitting just the prescribed Korean wording for reporting skipped tests. This variant passed 0/18 tasks and 0/9 source checks. It recovered none of the five losses. Two retries reached the output limit and counted as failures. This comparison gives no reason to move that wording or expand the starter.
+
+**Separate source checks.** The reader verified live main (`c57e7f4`) and a pinned snapshot (`335891c`) against the same specification blob. A missing ref returned `UNVERIFIED`. Given those receipts, chats correctly reported source and revision in 3/3, 0/3 and 3/3 cases respectively without the starter and 0/3, 0/3 and 1/3 with it. These were one-shot classifications. The model did not fetch the sources.
+
 ## Repeat the chat comparison
 
 ### Check real tasks before expanding the starter
