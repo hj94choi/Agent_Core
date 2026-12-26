@@ -298,7 +298,40 @@ Before adding the four new tasks, the initial six-task comparison had no success
 
 One Full reply to the loader task claimed a verified read and gave `main` as a commit SHA. The model had no retrieval tool. Treat that answer as a failure. To check a claimed read, match the repository identity, resolved commit and actual file retrieval against independent evidence.
 
-The repository reader independently matched live main and the pinned specification at the reviewed revision (AOS 0.28.0). A simulated unavailable recheck returned `UNVERIFIED`. The three source checks and matched trials in fresh ordinary ChatGPT chats were **not run**. Keep them separate from these local measurements.
+The repository reader independently matched live main and the pinned specification at the reviewed revision (AOS 0.28.0). A simulated unavailable recheck returned `UNVERIFIED`. The local run excluded ordinary ChatGPT. The follow-up below records it separately.
+
+## Ordinary chat on ten maintenance tasks
+
+For a self-contained request that already specifies its output, [skip the optional manual paste](CHATGPT.md#one-time-setup). Preserve mandatory context. This decision concerns message text only. No installed instructions were changed.
+
+Six fresh temporary chats used the same ten redacted maintenance tasks in one Korean request per chat. Each requested a single JSON object with specified keys, types and array order. Only the prefixed arm added the [1,390-character starter](https://github.com/hj94choi/Agent_Core/blob/ebe31ca1608dda376a14ad40293d3c4dc3e16262/CHATGPT.md) and two line breaks. All six submitted texts matched the planned inputs. The picker showed GPT-6.2 Instant before and after each response. No external tools were requested or observed. Backend routing, caching and pre-existing personalization were unobserved.
+
+| Pair | First arm | Correct tasks, direct / prefixed | Seconds, direct / prefixed |
+| --- | --- | --- | --- |
+| 1 | Direct | 10 / 10 | Both unavailable |
+| 2 | Prefixed | 10 / 10 | 6.427 / 8.025 |
+| 3 | Direct | 10 / 10 | 6.904 / 10.899 |
+
+Score the first answer only against the frozen key. Reject extra prose, duplicate keys, wrong values or types and reordered arrays. Ignore whitespace and object key order. Five answers had identical text. Each chat had one request and one response, with no scripted or human corrections before the observation closed. Later editing needs are unknown. The ten tasks share context and repeat across pairs.
+
+Time ran from submission to observation of the answer copy control. The first pair changed page address before the timer could follow the response. Exclude both timings and keep both scores. The remaining pairs totaled 13.331 s direct and 18.924 s prefixed (+42.0%). Both differences were positive (+1.598 s and +3.995 s). Two pairs cannot isolate input processing from network, queue, generation or polling delays.
+
+Across all three pairs, visible input rose from 3,003 to 3,903 tokens, while visible output fell from 1,107 to 1,104. The extra 900 input tokens explain the net increase of 897 (4,110 to 5,007, +21.8%). Removing the optional prefix saves 300 input tokens per request here. These are local [o200k_base](https://github.com/openai/tiktoken/blob/main/tiktoken_ext/openai_public.py) counts of submitted and displayed text. Server usage and billing cannot be inferred.
+
+Separate guest source checks distinguished a supplied snapshot from an unavailable source. A live request retrieved repository metadata without verifying the specification. Supplying public lookup URLs helped identify the revision but the answer quoted the wrong sentence. Keep live retrieval and exact quotation separate in [issue #3](https://github.com/hj94choi/Agent_Core/issues/3).
+
+### Background replay
+
+Replayed the same combined request locally on [Qwen 3.5 4B](#measurement-boundaries). Use one warm-up, 6,144 context tokens, a 1,200-token output cap, three threads, temperature 0.2, no tools, no thinking and no retries. Run the rows in order with seed 18617, then in reverse with 20651. Each attempt starts a fresh chat. Missing tasks score zero. Local input and output counts come from the model server.
+
+| Prefix | Correct tasks of 20 | Input | Output | Seconds by seed |
+| --- | ---: | ---: | ---: | --- |
+| Full | 6 | 2,692 | 1,516 | 11.2450 / 8.9205 |
+| Shorter draft | 7 | 2,624 | 1,566 | 9.0968 / 11.3974 |
+| Format reminder only | 2 | 2,074 | 116 | 1.0597 / 0.8893 |
+| Direct | 3 | 2,044 | 1,004 | 7.3211 / 5.8881 |
+
+The 1,255-character draft saved 68 input tokens but added 50 output tokens. It lost a previously correct loader task and ran slower in total. The 64-character reminder returned just one task each time. Neither replaces the full starter. Direct input also lost accuracy locally. Keep the existing export and compare your own task and model before extending the direct approach. The replay tests sensitivity to prompt choice. It cannot establish the cause of ChatGPT latency.
 
 ## Repeat the chat comparison
 

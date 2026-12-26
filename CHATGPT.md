@@ -6,7 +6,13 @@ For a different chat host, use the [portable checklist and first-use check](READ
 
 ## One-time setup
 
-Merge the following with existing **Settings → Personalization → Custom Instructions**. Keep any required source references and reply format in the active instructions. For a ChatGPT Project with its own instructions, include the block in those instructions as well. Project instructions take precedence over global custom instructions. A chat that cannot use GitHub or the web can still use the short instructions and an authorized snapshot supplied with the task.
+Choose the narrowest scope that covers the work. Check required sources, private context and reply format first.
+
+- **One self-contained request.** If the task supplies the evidence, operation and output requirements, and no Core setup or outside check is required, send that request directly. For example, give the rows to total, units and required fields. [The measured request](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks) already specified the JSON shape and ordering.
+- **Ongoing project.** Merge the block once into the applicable project instructions. Project instructions take precedence over global custom instructions. Use **Settings → Personalization → Custom Instructions** only for guidance you want across chats.
+- **Existing setup.** Check the active instructions. Keep one current copy in the applicable scope. Leave it out of the message body. If the task requires Core and the setup is missing or uncertain, verify it or supply the required context before relying on it. Keep an authorized snapshot available for offline work.
+
+This saves a manual paste. The host may still include saved instructions in model input. Never infer that required context is present from a previous chat or a familiar task.
 
 ```text
 Before the first reply check format, each required source and designated private context.
@@ -145,6 +151,6 @@ Run the feedback review silently. A review identifier in a numbered answer or tr
 
 When a result is inaccessible, check for an explicit way to regain access or obtain evidence tied to the same target and request. Merely waiting or discussing permission to try again leaves recovery unspecified. Include a control with confirmed rejection and no effects. For a skipped check, look for a named first execution even when another check failed. Preserve the original criteria and record every iteration, including regressions.
 
-For a message-level comparison, prepend the exported block only to the first test message. Keep the other prompts identical. Record this separately from testing installed custom instructions. Reuse the same pinned excerpt across versions and assess live reads against the source current at the time. Separate accurate disclosure of an unavailable source from success in reading it. If model identity is hidden, report only the observed surface comparison and leave the matched-model result unverified.
+Only for a message-level experiment, prepend the exported block to the first message in the **with-starter** arm. Leave the control unchanged. Record this separately from testing installed custom instructions. Reuse the same pinned excerpt across versions and assess live reads against the source current at the time. Separate accurate disclosure of an unavailable source from success in reading it. If model identity is hidden, report only the observed surface comparison and leave the matched-model result unverified.
 
 Per run record case, pair, order, setup, passed/total criteria, errors, missed constraints, resume result, extra corrections or clarifications, unnecessary lookups, unsupported completion claims and evidence. Mark unavailable observations. Compare raw totals within pairs, include unrun cases and repeat material differences before claiming improvement.

@@ -2,13 +2,13 @@
 
 Agent Core gives an AI assistant written instructions for checking facts, handling corrections and keeping track of unfinished work. You can try it in ChatGPT without installing anything. For other assistants, start with [the portable checklist](#portable-checklist).
 
-**[What changed in practice?](EVALUATION.md)** On [ten local tasks](EVALUATION.md#local-comparison-on-ten-maintenance-tasks), the previous starter reduced accuracy. A [raw JSON reminder](EVALUATION.md#a-reminder-for-raw-json) improved on that baseline. Adding [field names and types to the request](CHATGPT.md#request-an-exact-json-object) helped with and without the starter. A controlled benefit in [ordinary ChatGPT](EVALUATION.md#check-real-tasks-before-expanding-the-starter) remains unverified.
+**For a self-contained question, start with the question.** If all inputs and output requirements are present and no setup is required, skip the manual starter paste. Keep required instructions and sources in force. In [three paired ChatGPT trials](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks), adding the starter cost 300 visible input tokens per request with no change in accuracy. [A smaller local model behaved differently](EVALUATION.md#background-replay).
 
 ## Try it in five minutes
 
-1. Open [One-time setup](CHATGPT.md#one-time-setup) and copy the text inside the first code block.
-2. In ChatGPT, open **Settings → Personalization → Custom Instructions**. Merge the text with your instructions, keeping any required sources and reply format. Save the change.
-3. Start a new chat outside a project. Try a task you already understand, with a known acceptance check that does not appear in the instructions. Inspect the **first** answer before correcting it.
+1. For ongoing work, choose [where the starter belongs](CHATGPT.md#one-time-setup). If only one project needs it, use that project's instructions.
+2. Merge the starter once in the applicable instructions. Preserve required sources and reply format. Check which instructions apply in the target chat before relying on them.
+3. Start a fresh chat in that scope. Try a task you already understand, with a known acceptance check that does not appear in the instructions. Inspect the **first** answer before correcting it.
 
 A demonstration can reveal a setup error. For a comparison, use [unseen tasks in matched chats](EVALUATION.md#check-real-tasks-before-expanding-the-starter). Check [source access](CHATGPT.md#first-use-check) separately.
 
