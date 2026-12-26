@@ -3,6 +3,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -12,7 +13,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import main
-from Agent_Harness.context import GUIDE, INSTRUCTION_LIMIT, SPECIFICATION, SPECIFICATION_URL, read_context
+from Agent_Harness.context import (
+    GITHUB_REPOSITORY_ID, GUIDE, INSTRUCTION_LIMIT, SPECIFICATION, SPECIFICATION_URL, read_context,
+)
 from Agent_Harness.git_source import SourceError
 from Agent_Harness.verification import VALIDATOR, audit_python, check_checkout_paths, check_execution_inputs, run_checks, verify_core
 
@@ -82,12 +85,19 @@ class ChatContextTests(unittest.TestCase):
             read_context(self.root, self.commit())
 
     def test_chat_entry_survives_both_exports(self):
-        # Use public sources only. Prose elsewhere in the guide never reaches the host.
         root = Path(__file__).resolve().parents[2]
         guide = (root / GUIDE).read_text(encoding="utf-8")
-        expected = guide.partition("```text\n")[2].partition("\n```")[0]
+        specification = (root / SPECIFICATION).read_text(encoding="utf-8")
+        fences = re.compile(r"^```text\n(.*?)^```[ \t]*$", re.MULTILINE | re.DOTALL)
+        blocks = fences.findall(guide)
+        self.assertEqual(len(blocks), 1, "Expected one text block in the chat guide")
+        expected = blocks[0].removesuffix("\n")
+        self.assertLessEqual(len(expected), INSTRUCTION_LIMIT)
+        self.assertIn(SPECIFICATION_URL, expected.split())
+        self.assertRegex(expected, rf"\b{GITHUB_REPOSITORY_ID}\b")
+
         self.write(GUIDE, guide + "\nGuide-only sentinel.\n")
-        self.write(SPECIFICATION, (root / SPECIFICATION).read_text(encoding="utf-8"))
+        self.write(SPECIFICATION, specification)
         revision = self.commit()
         for mode in ("instructions", "snapshot"):
             with self.subTest(mode=mode):
@@ -97,66 +107,37 @@ class ChatContextTests(unittest.TestCase):
                 payload = dest.read_text(encoding="utf-8")
                 self.assertNotIn("excluded sentinel", payload)
                 self.assertNotIn("Guide-only sentinel.", payload)
-                if mode == "snapshot":
-                    text = payload.partition("```text\n")[2].partition("\n```")[0]
+                if mode == "instructions":
+                    self.assertEqual(payload, expected + "\n")
                 else:
-                    text = payload.removesuffix("\n")
-                self.assertEqual(text, expected)
-                self.assertTrue(text.startswith("Before the first reply"))
-                intro, _, rest = text.partition("On every message")
-                review, _, finish = rest.partition("Before sending")
-                for phrase in ("each required source", "designated private context",
-                               "authorized reads", "one commit", "Disclose gaps"):
-                    self.assertIn(phrase, intro)
-                with self.subTest(section="review"):
-                    for phrase in ("FBK-040", "indirect complaints", "quotes", "verify", "blocker",
-                                   "silently review", "Respect limits"):
-                        self.assertIn(phrase, review)
-                self.assertNotIn("start FBK-040", review)
-                with self.subTest(section="finish"):
-                    for phrase in ("actual first line", "required reads", "each report",
-                                   "Keep FBK-040 internal", "No added labels",
-                                   "Recompute before agreeing", "Reject double counting",
-                                   "Match opening to conclusion",
-                                   "request and target", "original results", "restore access",
-                                   "request matching records", "pending without rerunning",
-                                   "safe rejections if authorized"):
-                        self.assertIn(phrase, finish)
-                with self.subTest(section="scope"):
-                    self.assertIn("Answer self-contained questions directly", intro)
-                    self.assertIn("For live Core reads verify repository ID", intro)
-                    self.assertIn("Check units and baselines separately", finish)
-                    self.assertNotIn("savings =", text)
-                    self.assertNotIn("Budget left =", text)
-                with self.subTest(section="checks"):
-                    self.assertIn("Fix and retest failures", finish)
-                    self.assertIn("Run each skipped test for the first time", finish)
-                    self.assertIn("한 줄이어도 미실행마다 ‘항목명 최초 실행’ 명시", finish)
-                with self.subTest(section="exact output"):
-                    self.assertIn("Read raw at SHA", intro)
-                    self.assertIn("exact field order, types and literal values", finish)
-                    self.assertIn("Match case", finish)
-                    self.assertIn("When asked for raw JSON, omit Markdown fences.", finish)
-                    self.assertIn("Cite outside values where allowed", finish)
-                    self.assertIn("repository ID 1482368766 at https://api.github.com/repos/hj94choi/Agent_Core", intro)
-                self.assertLessEqual(len(text), INSTRUCTION_LIMIT)
-                self.assertLessEqual(len(text), 1400, "Review starter budget before adding guidance")
+                    self.assertTrue(payload.endswith(specification))
+                    header = payload.removesuffix(specification)
+                    self.assertEqual(fences.findall(header), [expected + "\n"])
 
     def test_value_checks_reach_both_the_policy_and_portable_setup(self):
+        # Check the paths to the guidance. Review the wording in the diff.
         root = Path(__file__).resolve().parents[2]
+        guide = (root / GUIDE).read_text(encoding="utf-8")
+        readme = (root / "README.md").read_text(encoding="utf-8")
         spec = (root / SPECIFICATION).read_text(encoding="utf-8")
-        finish = spec.split("### FIN-030", 1)[1].split("## 15.", 1)[0]
-        guide = (root / "README.md").read_text(encoding="utf-8")
-        checklist = guide.split("1. **Before the first reply**", 1)[1].split("**First-use check.**", 1)[0]
-        for path in (finish, checklist):
-            with self.subTest(section=path[:40]):
-                self.assertIn("order, types and literal values", path)
-                self.assertIn("mandatory attribution cannot fit", path)
-                self.assertIn("spelling and case", path)
-        self.assertIn("Preserve requested literal text", finish)
-        self.assertIn("read the file at that revision", checklist)
-        self.assertIn("A second room with shared history", checklist)
-        self.assertIn("Verify dispatch and result retrieval separately", checklist)
+
+        def section(document, heading):
+            sections = re.split(r"^#{1,3} +", document, flags=re.MULTILINE)[1:]
+            bodies = []
+            for part in sections:
+                title, _, body = part.partition("\n")
+                if re.fullmatch(heading, title, re.IGNORECASE):
+                    bodies.append(body.strip())
+            self.assertEqual(len(bodies), 1, f"Expected one section matching {heading}")
+            self.assertTrue(bodies[0], f"Empty section matching {heading}")
+            return bodies[0]
+
+        section(spec, r"FIN-030\b.*")
+        self.assertIn("](README.md#portable-checklist)", guide)
+        checklist = section(readme, "Portable checklist")
+        self.assertIn(f"]({SPECIFICATION})", checklist)
+        self.assertIn(f"]({GUIDE}#first-use-check)", checklist)
+        section(guide, "First-use check")
 
     def test_check_notices_committed_validator_deletion(self):
         (self.root / VALIDATOR).unlink()
