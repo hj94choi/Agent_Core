@@ -39,6 +39,66 @@ class Duration:
 
 
 @dataclass(frozen=True)
+class ClockTime:
+    """A same-day wall clock reading, distinct from elapsed time."""
+
+    minutes: int
+
+    def render(self):
+        if not _integer(self.minutes) or not 0 <= self.minutes < 24 * 60:
+            raise ValueError("Clock reading outside the supplied day")
+        return f"{self.minutes // 60:02d}:{self.minutes % 60:02d}"
+
+
+def _quantity(value):
+    if not _integer(value) or value < 0:
+        raise ValueError("Expected a bounded nonnegative integer")
+    return value
+
+
+def _pair(row):
+    if type(row) is not list or len(row) != 2:
+        raise ValueError("Expected an integer pair")
+    return _quantity(row[0]), _quantity(row[1])
+
+
+def source_fields(source):
+    """Build two fields from complete, single-unit inputs supplied by the host.
+
+    Never use a draft subtotal as evidence. Validate the entire object before
+    returning any field. The caller must check units, completeness and freshness.
+    """
+    if type(source) is not dict or len(source) > 4 or any(type(k) is not str for k in source):
+        raise ValueError("Expected source data")
+    if source.keys() == {"start", "minutes"}:
+        hour, minute = _pair(source["start"])
+        stages = source["minutes"]
+        if hour >= 24 or minute >= 60 or type(stages) is not list or not 2 <= len(stages) <= 64:
+            raise ValueError("Expected a valid start and 2 to 64 consecutive stages")
+        end = hour * 60 + minute + sum(_quantity(t) for t in stages)
+        if end >= 24 * 60:
+            raise ValueError("Ambiguous day boundary")
+        return ClockTime(end - stages[-1]), ClockTime(end)
+
+    rows = source.get("items")
+    if type(rows) is not list or not 1 <= len(rows) <= 64:
+        raise ValueError("Expected 1 to 64 line items")
+    subtotal = _quantity(sum(count * unit for count, unit in map(_pair, rows)))
+    if source.keys() == {"items", "shipping"}:
+        total = _quantity(subtotal + _quantity(source["shipping"]))
+        return Number(subtotal), Number(total)
+    if source.keys() in ({"items", "capacity"}, {"items", "capacity", "used", "removed"}):
+        capacity = _quantity(source["capacity"])
+        used = _quantity(source.get("used", 0))
+        removed = _quantity(source.get("removed", 0))
+        final = used - removed + subtotal
+        if not removed <= used <= capacity or final > capacity:
+            raise ValueError("Inconsistent capacity or removal")
+        return Number(final), Number(capacity - final)
+    raise ValueError("Unsupported or incomplete source data")
+
+
+@dataclass(frozen=True)
 class FileMeasure:
     """Measure bytes from an authorized snapshot. No path is opened."""
 
@@ -105,7 +165,7 @@ def verify_output(draft, contract=None, *, current):
         return unavailable
     values = []
     for item in contract.fields:
-        if type(item) not in (Number, Duration, FileMeasure, ExitStatus):
+        if type(item) not in (Number, Duration, ClockTime, FileMeasure, ExitStatus):
             return unavailable
         try:
             values.append(item.render())

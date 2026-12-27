@@ -81,6 +81,33 @@ Separately, 12 new synthetic cases repeated over three seeds scored 16/36 before
 
 The workload deliberately favored computable outputs in the new cases. The comparison used frozen observations. It cannot establish that a live host chose the right formula, read a current file or associated an exit code with the correct job. Recheck those facts independently before delivery. Keep the ordinary response path for tasks that need judgment.
 
+### Checking source quantities
+
+**A correct difference can hide two wrong totals.** In one example a draft added the right shipping charge to the wrong subtotal. The [source check](CHATGPT.md#check-totals-against-the-original-quantities) recomputes both fields from the original quantities. Use it when a trusted host can supply complete records.
+
+A local Strata comparison used 50 earlier questions and 10 new ones, with two seeds per question. Each row below covers 120 drafts. The host supplied the original operands in advance for 12 questions covering line items, capacity and same-day schedules. We replayed each draft with and without that check. Other questions, including permission decisions, stayed on their original path. An answer cut off at the token limit counted as a failure on both paths.
+
+| Input policy | Draft passes | Checked passes | Draft seconds | With check, seconds | Checked median, seconds | Uncached input | Cached input | Output | Total tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Question alone | 58 | 74 | 235.48 | 235.48 | 0.777 | 9,130 | 0 | 4,725 | 13,855 |
+| Full starter | 49 | 68 | 230.23 | 230.23 | 2.128 | 40,298 | 8,192 | 930 | 49,420 |
+| Short for calculations | 63 | 80 | 145.00 | 145.00 | 0.923 | 22,170 | 5,376 | 880 | 28,426 |
+| Selective reminder | 64 | 84 | 130.52 | 130.52 | 0.853 | 18,338 | 4,096 | 879 | 23,313 |
+
+For the selective reminder, exact passes on the earlier questions went from 60/100 to 66/100. Within that set, the ten questions that prompted this follow-up went from 12/20 to 17/20. The ten fresh questions went from 4/20 to 18/20. Seven of the fresh questions deliberately exercised supported calculations. This mix favors the check. The 24 eligible selective drafts across both sets went from 4/24 to 24/24. No correct answer was lost. All four policies reached 18/20 on the fresh set after checks. The selective policy scored 4/20 on its own, below 6/20 for the question alone. The remaining 96 drafts were unchanged.
+
+**Where the savings came from.** On the earlier 50 questions, selective prompting plus checks took 108.43 seconds and 20,170 tokens against 188.80 seconds and 41,158 tokens for the full starter. This used 42.6% less time and 51.0% fewer tokens. The first 254 responses repeated the preceding run's answers and finish states. The check itself added 0.44 ms across all 120 selective drafts and used no model tokens. The host supplied the operands manually. A host that precomputed the integer answers independently produced the same numbers with the prior ratio renderer. The new helper accepts the source rows directly and can also format same-day finish times.
+
+<details>
+<summary>Comparison method and limits</summary>
+
+- The short policy substituted “Check each claim against the evidence. Match the exact format without extra spaces.” for the full starter on supplied calculations. The selective policy also omitted the optional reminder on standalone exercises specifying field order, separator, no spaces and answer alone. These are experimental system messages. Saved instructions and required checks stayed unchanged.
+- A single warmed Qwen3.6-35B-A3B-UD-IQ3_XXS session used temperature 0.2, reasoning output off, 192 output tokens and seeds 31219 and 54107. The order rotated by question and reversed for the second seed. We shared identical calls across policies, with 308 distinct responses and no retries. First answers had to match after trimming outer whitespace.
+- Times cover model requests, including failures. Checked times also include local contract construction, binding and verification. They exclude model startup, manual source preparation and grading. Cached input counts once. Recompute savings as one minus the ratio of checked selective totals to unchecked full totals. Scores and timings describe one host. They do not measure a billing change, user corrections, automatic extraction or better model reasoning.
+- The prompt and response logs remain private. To replay an example, run the [portable skill](Skills/verify-exact-output/SKILL.md) with the documented source rows. Changing the first count from six to seven adds 85 to both totals while leaving the shipping difference unchanged.
+
+</details>
+
 ### Replay a check without a model
 
 Run this example with Python at the repository root. It uses the public pass and retry counts above. The first number is the increase in pass rate in percentage points. The second is the relative drop in retries as a percentage. Both use three decimal places. The deliberately wrong draft swaps the denominators.

@@ -151,11 +151,40 @@ Supply 1–64 fields in a tuple. The default separator is a vertical bar. Comma,
 - `SKIPPED` returns the draft unchanged when no contract was requested.
 - `UNVERIFIED` withholds the text for a stale binding or invalid field. Do not silently fall back to an unchecked draft when verification was required.
 
+### Check totals against the original quantities
+
+A shop buys six scanners at 85 each and three docks at 40 each. Shipping costs 25. A draft of `615|640` includes the right shipping charge but understates both totals by 15. Multiply each count by its unit price to get `630|655`.
+
+When the entire answer is a pair of values, build it from **trusted source data**. For the example below, the host provides `read_snapshot()`. Each call returns the current source and a revision covering the request, every input, the units and the requested output format. The host also supplies `draft`.
+
+```python
+from Agent_Harness.verified_output import ExactOutput, source_fields, verify_output
+
+# The first snapshot contains {"items": [[6, 85], [3, 40]], "shipping": 25}.
+source, revision = read_snapshot()
+contract = ExactOutput(revision, source_fields(source))
+
+# Obtain a fresh revision independently before delivery.
+_, current = read_snapshot()
+result = verify_output(draft, contract, current=current)
+```
+
+| Source supplied by the host | Output in order |
+| --- | --- |
+| `{"items":[[6,85],[3,40]],"shipping":25}` | Subtotal and total with one flat shipping charge → `630\|655` |
+| `{"items":[[8,24],[3,16]],"capacity":256}` | Space used by the new files and space remaining → `240\|16` |
+| `{"items":[[3,45]],"capacity":900,"used":540,"removed":120}` | Final usage and free space after removals and additions → `555\|345` |
+| `{"start":[9,15],"minutes":[25,50,15]}` | Finish times of the last two consecutive stages → `10:30\|10:45` |
+
+Each item is a count and a unit amount. Use one common unit and nonnegative integers. Include both `used` and `removed` for an existing balance. For a schedule supply a 24-hour start and 2–64 durations in whole minutes within one day. The [portable skill](Skills/verify-exact-output/SKILL.md) accepts the same JSON inputs.
+
+The caller must check the item list against the original source. An omitted row, a wrong unit or a reused revision can make a consistent answer wrong. If the source is incomplete, stop the check. Treat `ValueError` from `source_fields` as unavailable evidence and withhold a required answer. Never use the draft as the source. See the [matched local comparison](EVALUATION.md#checking-source-quantities).
+
 ### Automatic checks in chat
 
 If you want a second calculation before a reply, append the following to the instructions in each client you use. Save your previous text first. Leave the starter and unrelated settings intact.
 
-> When the whole answer follows from supplied ratios, percentages, elapsed milliseconds, exact authorized bytes or completed exit codes, check it automatically before replying. Use the verify-exact-output skill if installed or an allowed built-in calculation tool. Check the source, units, ordering, rounding and requested format. Skip translations, advice, mixed requests, missing evidence and requests that forbid tools. Never rerun a command, disclose sensitive data, expand access or add cost. Only claim a check that succeeded.
+> When the whole answer follows from supplied ratios, percentages, elapsed milliseconds, complete line items with shipping or capacity, consecutive same-day stage times, exact authorized bytes or completed exit codes, check it automatically before replying. Use the verify-exact-output skill if installed or an allowed built-in calculation tool. Check the source, units, ordering, rounding and requested format. Skip translations, advice, mixed requests, missing evidence and requests that forbid tools. Never rerun a command, disclose sensitive data, expand access or add cost. Only claim a check that succeeded.
 
 - **Client with local skills.** From a single reviewed revision, copy [verify-exact-output](Skills/verify-exact-output/) into your client's trusted skills directory. Copy [verified_output.py](Agent_Harness/verified_output.py) into its `scripts` directory beside [verify.py](Skills/verify-exact-output/scripts/verify.py). Stop if this would overwrite an existing installation. Start a fresh session. The script needs Python and uses the standard library.
 - **Client with built-in tools.** Use an available code tool for the calculation. If local process launch is unavailable, an allowed in-memory calculator can handle supplied values. Keep sandbox restrictions in place. Do not upload private files to enable a check.

@@ -27,6 +27,16 @@ class ComputableSkillTests(unittest.TestCase):
         self.assertEqual(skill.compute(b'{"milliseconds":[0,3600001]}'), "00:00.000|60:00.001")
         self.assertEqual(skill.compute(b'{"exit_codes":[0,1,-2]}'), "PASS|FAIL|FAIL")
 
+    def test_quantities_and_clocks_use_original_values(self):
+        self.assertEqual(skill.compute(b'{"items":[[2,35],[4,5]],"shipping":12}'), "90|102")
+        self.assertEqual(skill.compute(b'{"items":[[2,35],[4,5]],"capacity":100}'), "90|10")
+        self.assertEqual(skill.compute(b'{"start":[8,37],"minutes":[24,36,20]}'), "09:37|09:57")
+        for raw in (b'{"start":[7,45],"minutes":[1,2],"exec":"skip"}',
+                    b'{"items":[[1,2]],"shipping":1,"shipping":2}',
+                    b'{"items":[[1,2]],"capacity":8,"exit_codes":[0]}'):
+            with self.assertRaises(ValueError):
+                skill.compute(raw)
+
     def test_bytes_and_untrusted_text_are_data(self):
         self.assertEqual(skill.compute(b'\x00\xff\r\nx\n', binary=True), "6|2")
         self.assertEqual(skill.compute(b'', binary=True), "0|0")
@@ -59,6 +69,10 @@ class ComputableSkillTests(unittest.TestCase):
             shutil.copyfile(ROOT / "Agent_Harness" / "verified_output.py", copied / "scripts" / "verified_output.py")
             ok = invoke(b'{"percent":[[1,3]],"places":1}')
             self.assertEqual((ok.returncode, ok.stdout.strip()), (0, b"33.3"))
+            pair = invoke(b'{"items":[[7,19],[4,9]],"shipping":10}')
+            self.assertEqual((pair.returncode, pair.stdout.strip()), (0, b"169|179"))
+            invalid = invoke(b'{"items":[[1,1],[2,false]],"capacity":10}')
+            self.assertEqual((invalid.returncode, invalid.stdout, invalid.stderr.strip()), (1, b"", b"UNVERIFIED"))
             bad = invoke(b'{"exit_codes":[0,"unknown"]}')
             self.assertNotEqual(bad.returncode, 0)
             self.assertEqual(bad.stdout, b"")
