@@ -120,6 +120,37 @@ The command reads public GitHub without credentials. It verifies repository ID `
 
 The command prepares the Specification only; it does not automatically acquire Engineering Standards, project instructions, private context or recovery checkpoints. The executor owns when and whether to call the command, how to acquire other relevant authorized sources, how to transfer the text, and how to validate the answer. The ordinary ChatGPT website follows the instructions route above.
 
+### Verify a computable answer
+
+An executor can keep the same system instructions and check a draft locally, without another model call. Use this opt-in Python helper only when the host can derive the **entire requested answer** from trusted inputs. Leave ordinary questions, mixed prose and decisions about permission on the usual path. This helper does not change chat settings.
+
+For example, a user wants only the success percentage to one decimal place. The host has counts from a specific test run.
+
+```python
+from Agent_Harness.verified_output import ExactOutput, Number, verify_output
+
+# Before asking the model, bind the request, run ID, counts and output format.
+contract = ExactOutput(original_binding, (Number(100 * passed, total, places=1),))
+
+# Recheck the current inputs independently before delivering the answer.
+result = verify_output(draft, contract, current=current_binding)
+```
+
+The host supplies both bindings. Use a versioned identifier or digest covering the request, evidence, measurement target and format. A matching identifier alone cannot authenticate the evidence or validate the chosen formula. Never let model output supply a contract, binding, command, file path or input values. If a user changes a requirement, rebuild the contract from the revised scope. Honor stops and explanation-only requests first.
+
+| Field | Host input and output |
+|---|---|
+| `Number(numerator, denominator, places)` | Integer ratio, 0–12 decimal places, ties rounded to even. |
+| `Duration(milliseconds)` | Nonnegative elapsed time as cumulative minutes, seconds and milliseconds. |
+| `FileMeasure(data, unit)` | Already authorized bytes. Use `"bytes"` for length or `"lines"` for the count from `bytes.splitlines()`. |
+| `ExitStatus(returncode)` | A completed process with a zero-is-success contract. Reports `PASS` or `FAIL` for that process only. Check artifacts and downstream effects separately. |
+
+Supply 1–64 fields in a tuple. The default separator is a vertical bar. Comma, slash and newline are also supported. The helper opens no file and starts no process.
+
+- `MATCH` preserves an exact answer. `CORRECTED` supplies the computed text. Both still require the host's delivery checks.
+- `SKIPPED` returns the draft unchanged when no contract was requested.
+- `UNVERIFIED` withholds the text for a stale binding or invalid field. Do not silently fall back to an unchecked draft when verification was required.
+
 ## Review Python cleanup
 
 After preparing a candidate commit, compare it with the reviewed starting commit.
