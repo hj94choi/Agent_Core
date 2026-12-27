@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Restore automatic checks in the Windows CLI
+
+- 2026-12-27 · [Windows troubleshooting guide](https://github.com/hj94choi/Agent_Core/commit/dda020d95f1de1b386c34bcfb6b145dfc3529905). The [native procedure](CHATGPT.md#restore-native-checks-on-windows) covers compatible Windows devices where the CLI cannot start the calculator. In a [read-only comparison](EVALUATION.md#native-windows-checks), successful calculations rose from zero to three. All three answers were correct in both runs. This documentation change leaves client settings and the optional caller check unchanged.
+
 ### Check structured CLI drafts in the caller
 
 - 2026-12-27 · [Optional client helper](https://github.com/hj94choi/Agent_Core/commit/da047ba18c6d4a087c097ca9eef9a36c5f147a18). A read-only CLI client can now [check supplied data before delivery](CHATGPT.md#check-a-read-only-cli-reply) without launching a calculator in the CLI. In a [small paired comparison](EVALUATION.md#checking-in-the-cli-caller), six checks succeeded and elapsed time fell 26.5%. Existing CLI commands, security settings and starter instructions are unchanged.
