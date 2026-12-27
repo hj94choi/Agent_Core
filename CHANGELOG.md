@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Check computable replies automatically in supported clients
+
+- 2026-12-27 · [Optional chat skill](https://github.com/hj94choi/Agent_Core/commit/9b9c112e15d9a3c753edea559f723f52f03a3b47). Clients can now [select a calculation tool](CHATGPT.md#automatic-checks-in-chat) when the entire answer is computable. The [client comparison](EVALUATION.md#automatic-checks-in-chat) found one corrected byte count and increased tool use. A read-only CLI could not start the check. Existing starter text and executor behavior stay unchanged.
+
 ### Check fully computable text answers
 
 - 2026-12-27 · [Executor helper](https://github.com/hj94choi/Agent_Core/commit/5323b3d5b91d7e3472f25e9efbcba80dad5fd8d9). Hosts can now [verify a draft locally](CHATGPT.md#verify-a-computable-answer) using trusted numbers, file bytes or completed process results. A [paired comparison](EVALUATION.md#computable-answers) found gains on three preselected tasks. The helper leaves other drafts unchanged when no check is requested. Existing instructions, CLI calls and host settings stay the same.
