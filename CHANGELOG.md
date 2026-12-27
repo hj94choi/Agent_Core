@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Verify totals from original quantities
+
+- 2026-12-27 UTC · [Computation update](https://github.com/hj94choi/Agent_Core/commit/a4438c1f619b7acc3bafa5ed2461631d4971891a). The [optional check](CHATGPT.md#check-totals-against-the-original-quantities) now accepts counts and unit amounts, removals, a flat charge or a same-day schedule. Existing ratio and duration inputs still work. On [120 local drafts](EVALUATION.md#checking-source-quantities) the selective policy went from 64 exact answers to 84 with host checks. The host supplied the inputs for 24 drafts. The starter and installed clients are unchanged.
+
 ### Compare the measured effects of the starter
 
 - 2026-12-27 · [Evaluation update](https://github.com/hj94choi/Agent_Core/commit/8f256940f46e20a9030f3eee24018be02f728f27). [Paired counts](EVALUATION.md#where-first-answers-changed) show which tasks improved or regressed with the current starter. The [time and usage comparison](EVALUATION.md#time-and-usage-for-the-same-72-pairs) includes automatic retries. A [four-case example](EVALUATION.md#replay-a-check-without-a-model) lets readers check the optional host calculation locally. Instructions and runtime behavior are unchanged.
