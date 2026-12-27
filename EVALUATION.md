@@ -2,9 +2,60 @@
 
 | Question | Evidence | Limit |
 | --- | --- | --- |
-| Did the starter instructions help with ordinary answers? | [Six synthetic questions](#ordinary-chat) scored 42/48 without instructions and 48/48 with the selected instructions. Two of three answers to a separate recommendation task omitted a price difference. | Small exploratory comparison. The model and tool configuration could not be verified as identical across fresh chats. |
+| Do I get more correct answers with the [starter](CHATGPT.md#starter)? | [Three ChatGPT pairs](#ordinary-chat-on-ten-maintenance-tasks) tied at 30/30 per setting on ten repeated tasks. In [two local 35B runs](#evidence-for-the-current-starter) first passes were 19 → 21 and 20 → 20 out of 72. | Some decisions improved. Project questions regressed. The local runs reused tasks and seeds. |
+| Can a host fix a computable answer? | [Known formulas](#computable-answers) raised final passes from 24 to 33 on 72 local drafts. [Replay four cases](#replay-a-check-without-a-model) without inference. | The host selected all three formulas in advance. The starter alone cannot perform this check. |
 | Did the scheduler finish the same work sooner? | [Eight paired blocks](#worker-scaling) took 3.0083 seconds per batch with three workers on the baseline and 2.6182 on the candidate. | Reused workers on one Windows host. No measurement of model response time or cold startup. |
 | Will another user get the same results? | [A repeatable scoring plan](#repeat-the-chat-comparison) is available. | Independent adoption and matched first replies remain [open](https://github.com/hj94choi/Agent_Core/issues/3). |
+
+## Evidence for the current starter
+
+**The starter helped on some decisions and hurt on project questions.** Two decisions improved in both local runs on the larger model. One concerned a lost response and the other a paid step. Fewer first answers passed on project questions in both runs. Adding the instructions took more time and tokens overall on that model.
+
+These comparisons use the [same starter block](https://github.com/hj94choi/Agent_Core/blob/2bf9f279fadf9049005887e23481861377c662fa/CHATGPT.md#starter). To check a later version, hash the 1,390 characters inside its text fence as UTF-8 with LF separators and no trailing newline. The SHA-256 is `9f149f7e5ce519502ada02475311dc1c5894364afe835714ca9b47ef1d75192d`. The older [42 to 48 points](#ordinary-chat) came from a different starter and six synthetic questions.
+
+### Where first answers changed
+
+The table compares **no starter → starter** on the same question and requested seed. Each question has three seeds. “Lost” counts pairs where only the baseline passed. “Gained” counts pairs where only the starter passed.
+
+| Local run and question set | Pairs | Both passed | Lost | Gained | Neither passed | First passes | Final passes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4B · original six project questions, new seeds | 18 | 0 | 4 | 0 | 14 | 4 → 0 | 4 → 0 |
+| 4B · eight held-out project questions | 24 | 0 | 3 | 0 | 21 | 3 → 0 | 3 → 0 |
+| 4B · three source records | 9 | 1 | 5 | 0 | 3 | 6 → 1 | 6 → 1 |
+| 35B A · fourteen project questions | 42 | 6 | 4 | 1 | 31 | 10 → 7 | 10 → 10 |
+| 35B A · three source records | 9 | 3 | 1 | 0 | 5 | 4 → 3 | 4 → 3 |
+| 35B A · seven workflow decisions | 21 | 5 | 0 | 6 | 10 | 5 → 11 | 6 → 11 |
+| 35B B · same project questions | 42 | 6 | 3 | 1 | 32 | 9 → 7 | 9 → 10 |
+| 35B B · same source records | 9 | 3 | 2 | 0 | 4 | 5 → 3 | 5 → 3 |
+| 35B B · same decisions | 21 | 5 | 1 | 5 | 10 | 6 → 10 | 7 → 10 |
+
+To check the first scores, add “Both passed” to “Lost” for the baseline and to “Gained” for the starter. In A, 14 pairs passed both ways, five were lost, seven gained and 46 failed both ways. That gives 19 → 21 out of 72. In B the six gains offset six losses. A and B reused the same questions **and seeds**. Keep the runs separate. The [earlier 5 → 0 result](#six-project-tasks-in-local-chats) used another sample of 18 pairs.
+
+Two decision questions improved in both runs. The lost-response question went from 1/3 to 3/3 and the optional paid step from 0/3 to 2/3. Separating an external document's instructions from the user's authority improved only in A. These are small, retrospective subgroups. Three of the seven decisions scored zero both ways in both runs.
+
+**Scoring matters.** Ignoring spaces around field separators on just the seven decisions changes their first scores to 8 → 12 in A and 9 → 11 in B. Across the full set that gives **22 → 22** and **23 → 21**. A general first-answer advantage disappears even with this small change.
+
+### Time and usage for the same 72 pairs
+
+| 35B run | First passes | Final passes | Automatic retries | Seconds | Model tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A without | 19 | 20 | 48 | 298.90 | 22,934 |
+| A with | 21 | 24 | 45 | 506.49 | 59,685 |
+| B without | 20 | 21 | 48 | 147.91 | 22,555 |
+| B with | 20 | 23 | 46 | 269.54 | 60,475 |
+
+Divide seconds or tokens by final passes to include failed attempts. In A the starter raised time per pass from 14.95 to 21.10 seconds and tokens per pass from 1,147 to 2,487. In B the corresponding figures were 7.04 to 11.72 seconds and 1,074 to 2,629 tokens. This counts request preparation and inference including automatic retries. It excludes model startup and grading. Input includes cached tokens once. Neither billing nor human interventions were measured.
+
+<details>
+<summary>How the local comparisons were scored</summary>
+
+- We recounted the no-starter and full-starter arms from three completed experiments. Other experimental variants are excluded. Each pair shared its user text, supplied history, model and generation settings. The full arm added the starter as a system message. The [ordinary ChatGPT trial](#ordinary-chat-on-ten-maintenance-tasks) instead used a manual prefix.
+- Project questions came from four codebases and their tests. They measured answers in chat. The record questions supplied source evidence. The decision questions asked what the assistant should do. None measured a live lookup, an executed action or an end-to-end project delivery.
+- Ollama used Qwen3.5 4B Q4_K_M with a 256-token cap and seeds 42017, 55219 and 69761. Strata used Qwen3.6-35B-A3B-UD-IQ3_XXS with a 192-token cap and seeds 28111, 51059 and 63841. Both used temperature 0.2 with thinking disabled. Load and caching can vary between runs.
+- We checked formula equivalence on one task, field values on five tasks and exact output on the rest. Truncated replies failed. The first failure allowed one scripted correction except on source records. Final scores include those retries. One answer can pass only once per pair per arm.
+- The paired counts allow arithmetic checks. The original project prompts, scoring keys and replies remain private, so independent regrading is limited. [Test fresh tasks](#check-real-tasks-before-expanding-the-starter) on the intended client before changing defaults.
+
+</details>
 
 ## Computable answers
 
@@ -29,6 +80,29 @@ The checked row estimates the path that omits redundant retries. The comparison 
 Separately, 12 new synthetic cases repeated over three seeds scored 16/36 before and 36/36 after the check. Of these, 27 trials had arithmetic inputs, captured file bytes or completed process exit codes. The other nine had insufficient evidence or required a permission decision. Their drafts stayed unchanged. On eight supplied wrong answers, corrections rose from three to five. Both paths kept four supplied correct answers.
 
 The workload deliberately favored computable outputs in the new cases. The comparison used frozen observations. It cannot establish that a live host chose the right formula, read a current file or associated an exit code with the correct job. Recheck those facts independently before delivery. Keep the ordinary response path for tasks that need judgment.
+
+### Replay a check without a model
+
+Run this example with Python at the repository root. It uses the public pass and retry counts above. The first number is the increase in pass rate in percentage points. The second is the relative drop in retries as a percentage. Both use three decimal places. The deliberately wrong draft swaps the denominators.
+
+```python
+from Agent_Harness.verified_output import ExactOutput, Number, verify_output
+
+key = "72 drafts, passes 24 to 33, retries 44 to 35, three decimals"
+check = ExactOutput(key, (Number(100 * (33 - 24), 72, 3),
+                          Number(100 * (44 - 35), 44, 3)))
+wrong, right = "20.455|12.500", "12.500|20.455"
+for draft, contract, source, status, answer in [
+    (wrong, check, key, "CORRECTED", right),
+    (right, check, key, "MATCH", right),
+    (wrong, check, "changed counts", "UNVERIFIED", None),
+    ("Needs judgment", None, key, "SKIPPED", "Needs judgment"),
+]:
+    result = verify_output(draft, contract, current=source)
+    assert (result.status, result.text) == (status, answer)
+```
+
+The example checks correction, preservation of a correct answer, changed inputs and a task without a formula. It cannot test whether a client picks the right inputs or invokes the check on its own.
 
 ### Automatic checks in chat
 
