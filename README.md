@@ -1,8 +1,10 @@
 # Agent Core
 
-Agent Core is a set of instructions you can give an AI assistant. It helps you ask for work you can check, spot mistakes in an answer and pick up unfinished tasks. You can try it in a chat without installing anything.
+Agent Core gives an AI assistant instructions for checking answers, reporting evidence and resuming unfinished work. You can try it in a chat without installing anything.
 
 [Copy the starter](CHATGPT.md#starter) · [Choose where to save it](CHATGPT.md#one-time-setup) · [Set up a coding project](QUICKSTART.md#start-in-an-ai-host) · [Find a rule](Specification/README.md#find-a-rule)
+
+**What improved in tests?** On seven workflow decisions, the [starter](EVALUATION.md#where-first-answers-changed) raised first passes from 5 to 11 out of 21 in one local run and from 6 to 10 in a repeat. On fourteen project questions, first passes fell in both runs. [ChatGPT tied](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks) on ten bundled tasks. These results do not establish a general speed or accuracy gain.
 
 ## What do I get?
 
@@ -41,7 +43,12 @@ For project work, follow the [Agent Operations Specification (AOS)](Specificatio
 
 ### Does it save time or improve accuracy?
 
-Results depend on the model and the task. In [three paired ChatGPT trials](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks), pasting the starter added 300 visible input tokens per request with no change in accuracy. On a smaller local model it helped on [one combined request](EVALUATION.md#background-replay), while first-attempt passes fell from 5 to 0 in [18 comparisons across six project tasks](EVALUATION.md#six-project-tasks-in-local-chats).
+| What you use | What the comparisons showed |
+| --- | --- |
+| [Starter in ChatGPT](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks) | Both settings scored 30/30 over three repeats. Pasting the starter added 300 visible input tokens per request. Only two pairs had usable timings. |
+| [Starter on a local 35B model](EVALUATION.md#evidence-for-the-current-starter) | Across 72 pairs, first passes changed from 19 to 21. A repeat scored 20 both ways. [Time and tokens per final pass](EVALUATION.md#time-and-usage-for-the-same-72-pairs) increased in both runs. |
+| [Starter on a local 4B model](EVALUATION.md#six-project-tasks-in-local-chats) | First passes fell from 5 to 0 in 18 pairs. [Eight held-out questions](EVALUATION.md#where-first-answers-changed) also regressed. |
+| [Optional host calculation](EVALUATION.md#computable-answers) | With three formulas supplied in advance, final passes rose from 24 to 33 on 72 drafts. [Replay the check locally](EVALUATION.md#replay-a-check-without-a-model) without a model. |
 
 Try [unseen tasks in matched chats](EVALUATION.md#check-real-tasks-before-expanding-the-starter) before expanding your setup. For [delegated work within a time window](Engineering_Standards/DEVELOPMENT.md#work-within-a-delegated-time-window), reserve time for verification and authorized integration. See [worker selection](Engineering_Standards/DEVELOPMENT.md#assign-independent-work), [independent reviews](QUICKSTART.md#cross-check-a-fixed-candidate) and [measurements of repeated checks](EVALUATION.md#two-complete-suites) when applicable.
 

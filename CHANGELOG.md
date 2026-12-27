@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Compare the measured effects of the starter
+
+- 2026-12-27 · [Evaluation update](https://github.com/hj94choi/Agent_Core/commit/8f256940f46e20a9030f3eee24018be02f728f27). [Paired counts](EVALUATION.md#where-first-answers-changed) show which tasks improved or regressed with the current starter. The [time and usage comparison](EVALUATION.md#time-and-usage-for-the-same-72-pairs) includes automatic retries. A [four-case example](EVALUATION.md#replay-a-check-without-a-model) lets readers check the optional host calculation locally. Instructions and runtime behavior are unchanged.
+
 ### Restore automatic checks in the Windows CLI
 
 - 2026-12-27 · [Windows troubleshooting guide](https://github.com/hj94choi/Agent_Core/commit/dda020d95f1de1b386c34bcfb6b145dfc3529905). The [native procedure](CHATGPT.md#restore-native-checks-on-windows) covers compatible Windows devices where the CLI cannot start the calculator. In a [read-only comparison](EVALUATION.md#native-windows-checks), successful calculations rose from zero to three. All three answers were correct in both runs. This documentation change leaves client settings and the optional caller check unchanged.
