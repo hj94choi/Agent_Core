@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Check fully computable text answers
+
+- 2026-12-27 · [Executor helper](https://github.com/hj94choi/Agent_Core/commit/5323b3d5b91d7e3472f25e9efbcba80dad5fd8d9). Hosts can now [verify a draft locally](CHATGPT.md#verify-a-computable-answer) using trusted numbers, file bytes or completed process results. A [paired comparison](EVALUATION.md#computable-answers) found gains on three preselected tasks. The helper leaves other drafts unchanged when no check is requested. Existing instructions, CLI calls and host settings stay the same.
+
 ### Avoid unnecessary starter text in ordinary chat
 
 - [Chat setup](CHATGPT.md#one-time-setup) now starts with the scope of the request. Self-contained questions can go straight to the task when permitted. Apply ongoing guidance once in the relevant scope. [Paired observations and a local replay](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks) explain why the full export remains unchanged. No host settings change automatically.

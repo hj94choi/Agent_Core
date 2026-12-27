@@ -6,6 +6,21 @@
 | Did the scheduler finish the same work sooner? | [Eight paired blocks](#worker-scaling) took 3.0083 seconds per batch with three workers on the baseline and 2.6182 on the candidate. | Reused workers on one Windows host. No measurement of model response time or cold startup. |
 | Will another user get the same results? | [A repeatable scoring plan](#repeat-the-chat-comparison) is available. | Independent adoption and matched first replies remain [open](https://github.com/hj94choi/Agent_Core/issues/3). |
 
+## Computable answers
+
+The [optional executor check](CHATGPT.md#verify-a-computable-answer) is useful when the host already knows how to calculate the whole answer. A local comparison covered 24 text tasks with three seeds each. The host supplied formulas for three tasks before inference. These covered elapsed time, counts under overlapping conditions and changes in failure rates. The other 21 tasks had no contract.
+
+| Same drafts, different delivery paths | Final passes | Automatic retries | Model tokens | Time |
+|---|---:|---:|---:|---:|
+| Fixed system instructions | 24/72 | 44 | 28,272 | 134.79 s |
+| Same instructions with the host check | 33/72 | 35 | 25,695 | 126.91 s |
+
+All nine gains came from the three preselected tasks. Each gained once per seed. The remaining 63 answers stayed unchanged. An empty draft yielded the same computed values. The benefit comes from the host formulas. This experiment provides no evidence of better model reasoning or automatic identification of eligible tasks.
+
+The run used a local Qwen3.6-35B-A3B quantization, temperature 0.2, a 192-token output limit and one warmed session. Both paths shared the same generated drafts and frozen system inputs. The host prepared each contract from source facts before receiving the draft. Most tasks allowed one automatic retry after a grading failure. Three source-record tasks allowed none. The scorer had no role in selecting a formula.
+
+The checked row estimates the path that omits redundant retries. The comparison actually ran those retries for the control. Time includes request preparation, local inference and, on the checked path, about 3 ms total for contract preparation and checking. It excludes model startup, manual formula design, input collection and scoring. Token counts include cached input once. These are local task results, with no billing or user-intervention estimate. Hosts that can compute the whole answer can also render it directly.
+
 ## Dispatch and capacity
 
 Use [workload planning](QUICKSTART.md#plan-capacity-for-the-current-workload) before reserving eligible reads. A small improvement inside the adapter can be much smaller than host scheduling delays.
