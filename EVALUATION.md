@@ -17,9 +17,18 @@ The [optional executor check](CHATGPT.md#verify-a-computable-answer) is useful w
 
 All nine gains came from the three preselected tasks. Each gained once per seed. The remaining 63 answers stayed unchanged. An empty draft yielded the same computed values. The benefit comes from the host formulas. This experiment provides no evidence of better model reasoning or automatic identification of eligible tasks.
 
-The run used a local Qwen3.6-35B-A3B quantization, temperature 0.2, a 192-token output limit and one warmed session. Both paths shared the same generated drafts and frozen system inputs. The host prepared each contract from source facts before receiving the draft. Most tasks allowed one automatic retry after a grading failure. Three source-record tasks allowed none. The scorer had no role in selecting a formula.
+One warmed local Strata session ran Qwen3.6-35B-A3B-UD-IQ3_XXS at temperature 0.2 with a 192-token output limit and seeds 28111, 51059 and 63841. The two paths shared each generated draft. Eight system templates varied by task and stayed fixed throughout each pair. The host selected formulas manually for known tasks and prepared contracts from source facts before receiving the draft. Most tasks allowed one automatic retry after a grading failure. Three source-record tasks allowed none. The scorer had no role in selecting a formula.
+
+| Per path across three rounds | Median seconds per round (range) | Uncached input | Cached input | Output |
+|---|---:|---:|---:|---:|
+| Fixed | 43.18 (42.56–49.06) | 15,438 | 11,224 | 1,610 |
+| Checked | 40.64 (40.00–46.27) | 15,033 | 9,208 | 1,454 |
 
 The checked row estimates the path that omits redundant retries. The comparison actually ran those retries for the control. Time includes request preparation, local inference and, on the checked path, about 3 ms total for contract preparation and checking. It excludes model startup, manual formula design, input collection and scoring. Token counts include cached input once. These are local task results, with no billing or user-intervention estimate. Hosts that can compute the whole answer can also render it directly.
+
+Separately, 12 new synthetic cases repeated over three seeds scored 16/36 before and 36/36 after the check. Of these, 27 trials had arithmetic inputs, captured file bytes or completed process exit codes. The other nine had insufficient evidence or required a permission decision. Their drafts stayed unchanged. On eight supplied wrong answers, corrections rose from three to five. Both paths kept four supplied correct answers.
+
+The workload deliberately favored computable outputs in the new cases. The comparison used frozen observations. It cannot establish that a live host chose the right formula, read a current file or associated an exit code with the correct job. Recheck those facts independently before delivery. Keep the ordinary response path for tasks that need judgment.
 
 ## Dispatch and capacity
 
