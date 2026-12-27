@@ -32,7 +32,10 @@ def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()
         if len(data) > 1_048_576:
             raise ValueError("Goal request exceeds 1 MiB")
         request = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
-        if mode == "delivery":
+        if mode == "outcome":
+            from Agent_Harness.outcome import assess
+            result = assess(request, accepted)
+        elif mode == "delivery":
             from Agent_Harness.delivery import delivery, session_batch
             if not isinstance(request, dict) or set(request) != {"plan", "targets", "receipts", "control"}:
                 raise ValueError("Expected plan, targets, receipts and control")
@@ -57,6 +60,8 @@ def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()
         print(json.dumps(dict(status="INVALID", reason=str(error))))
         return 2
     print(json.dumps(result))
+    if mode == "outcome":
+        return int(result["status"] != "VERIFIED")
     if mode == "delivery":
         return int(result["status"] != "COMPLETE")
     return int(result["status"] == "HOLD")
@@ -175,6 +180,8 @@ def command_parser():
         source_options(command(name, description, allow_abbrev=True), name)
 
     command("orchestrate", "Plan the next stage from a JSON request on stdin.")
+    outcome = command("outcome", "Assess one project result and its corrections from JSON on stdin.")
+    outcome.add_argument("--accepted", required=True, help="Original delivery commitment saved at intake")
     delivery = command("delivery", "Reconcile a plan and its receipts from JSON on stdin.")
     delivery.add_argument("--accepted", help="Commitment saved at intake, independent of receipts")
     delivery.add_argument("--sessions", type=int, help="Plan assignments for 0 to 4 total host slots")
@@ -216,6 +223,8 @@ def main(argv=None, *, root=ROOT):
                           write_ids=args.write_id, durations=args.duration_ms)
     if args.mode == "orchestrate":
         return coordinate(args.mode)
+    if args.mode == "outcome":
+        return coordinate(args.mode, accepted=args.accepted)
     if args.mode in ("protect", "recover"):
         return local_copy(args)
     if args.mode in ("feedback-hook", "feedback-hooks"):

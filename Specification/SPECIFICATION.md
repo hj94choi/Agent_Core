@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.28.0
+**Version:** 0.28.1
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -169,7 +169,9 @@ When a report identifies a missed check, perform that check and revisit the orig
 
 Correct proven mistakes in the original scope. Distinguish rule gaps, noncompliance, code defects and environmental limits; do not add duplicate rules or speculative gates. Reproduce consequential defects and test affected behavior when feasible. Evaluate changes by real completion, errors, user interventions, time and context, not rule/test counts. Stop expanding Core when useful operation is established.
 
-During normal project milestones reuse the existing checks, recoveries and corrections. In the authorized project record keep the source, workload, observed failure or success, intervention count and timing when available. Separate actual use, simulation and unknowns. Count each receipt once. Match each reported restart or correction to its turn and preceding result. Count a mixed turn once and separate new scope, deliberate pauses, required approvals and unobserved intervals. Compare interventions over matched, closed observation windows. Separate scripted recovery from human correction. A blocked result does not prove that an earlier effect was withheld. Send only permitted minimal references for shared review. Similar symptoms across projects warrant investigation. Confirm a common cause before changing shared behavior. Avoid extra user work, test reruns and mandatory tracking just to collect feedback.
+At the first usable project result, reuse normal checks to assess the requested behavior and what must still work. Keep the source and Core revisions, workload, artifact, check evidence, intervention count and available timing in the existing authorized record. Count each task and receipt once. Preserve the first result and failures, reopen on correction and check the revised outcome. Separate delivery, observed use, simulation and unknowns. A single delivery cannot establish a Core benefit.
+
+Match each user restart or correction to its turn and preceding result. Count a mixed turn once. Separate new scope, deliberate pauses, required approvals, scripted recovery and unobserved intervals. Compare interventions over matched, closed windows. A blocked result does not prove that an earlier effect was withheld. Share only permitted minimal references. Investigate similar symptoms across projects and confirm a common cause before changing shared behavior. Avoid extra user work, test reruns and mandatory tracking just to collect feedback.
 
 Recheck the original outcome after correction. Give the result and evidence, or explain a supported disagreement. For unresolved work, state what remains unverified, the precise dependency and the next permitted step. Continue independent work. An apology, plan, record, passing unrelated test or successful input hook alone cannot close a correction.
 
