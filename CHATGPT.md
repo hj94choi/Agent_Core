@@ -164,6 +164,22 @@ Try “Give 3/8 as a percentage to one decimal place.” Look for a successful c
 
 This is a model-selected check. The script computes from the data it receives. It cannot authenticate a copied result or confirm that a job ran. A correct answer or a tool icon alone cannot establish which code executed. For independently bound evidence use the [executor check](#verify-a-computable-answer). See [observed coverage and overhead](EVALUATION.md#automatic-checks-in-chat).
 
+### Restore native checks on Windows
+
+If `codex exec` answers correctly but cannot launch the [installed skill](#automatic-checks-in-chat), check the sandbox first. The following probe uses the read-only profile and includes managed requirements. Run it in PowerShell with a compatible CLI (0.162.0 or later).
+
+```powershell
+codex -c windows.sandbox=mxc sandbox --include-managed-config --permission-profile :read-only -- cmd.exe /d /c echo MXC_OK
+$LASTEXITCODE
+```
+
+1. Look for `MXC_OK` and exit code `0`. This tests startup only. If it fails, keep the existing policy and follow the [official Windows guide](https://learn.chatgpt.com/docs/windows/windows-sandbox).
+2. Check compatibility first. With managed networking, Microsoft Execution Containers (MXC) require local binding, permit host loopback and remove extra private network destination checks. Stop if this conflicts with your restrictions. MXC also stops remaining children when commands exit and evaluates deny-read patterns at process startup.
+3. If authorized, set `prefer_mxc = true` under the existing `[features]` table in the user's `config.toml` (create the table only if absent). Keep the approved legacy fallback, permission profile and approval policy. This preference can affect other projects. Restore the previous value or remove the added key to undo it.
+4. Start a fresh `codex exec --sandbox read-only` session with the same instructions. Repeat the percentage and translation examples above within the allowed budget. Check that the installed `verify.py` actually exits successfully with the expected result and that translation skips it. Verify the required write and network restrictions independently.
+
+The preference selects MXC where supported and permitted. A successful run leaves the health of the legacy fallback unproven. See the [Windows comparison](EVALUATION.md#native-windows-checks).
+
 ### Check a read-only CLI reply
 
 If a CLI cannot start a calculator, an approved caller can check the final text in its own process. Use [check_cli](Agent_Harness/cli_check.py) in a one-shot text client that already has permission and budget for the request. No installation in the CLI, hook, new tool permission or change to the sandbox is required.
