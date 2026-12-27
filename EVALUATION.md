@@ -30,6 +30,23 @@ Separately, 12 new synthetic cases repeated over three seeds scored 16/36 before
 
 The workload deliberately favored computable outputs in the new cases. The comparison used frozen observations. It cannot establish that a live host chose the right formula, read a current file or associated an exit code with the correct job. Recheck those facts independently before delivery. Keep the ordinary response path for tasks that need judgment.
 
+### Automatic checks in chat
+
+Three questions asked for exact answers from percentages, a UTF-8 string with mixed line endings and completed exit codes with misleading output. A fourth asked for a translation mentioning file size and an unfinished process. None of the questions requested a tool. The [optional instruction](CHATGPT.md#automatic-checks-in-chat) was added to existing guidance. Each pair used the same four question texts in the same client.
+
+| Client | Exact first replies before → after | Evidence on the three eligible questions |
+|---|---|---|
+| ChatGPT, separate temporary chats | 2/3 → 3/3 | Visible Python calculations rose from 1 to 3. The byte count changed from 30 to 31. |
+| Dot, same conversation | 3/3 → 3/3 | Calculator indicators rose from 2 to 3. The underlying code was unavailable for inspection. |
+| Codex desktop, separate agent sessions | 3/3 → 3/3 | Agents reported one calculation in the reconstructed control and three successful skill runs with the instruction. |
+| Codex CLI, isolated read-only sessions | 3/3 → 3/3 | The three skill attempts encountered a process launch failure. No successful program check was confirmed. |
+
+The desktop control asked agents to omit only the new instruction and skill after installation. Other tools remained available. The other clients ran before setup and again after setup. No calculation was observed for the translation. Dot retained conversation history. Six fresh percentage results in a follow-up also matched an independent computation. Correct answers alone cannot establish tool execution.
+
+On the CLI, four prompts took 58.68 s before setup and 126.88 s after setup. A follow-up with a fallback instruction took 90.29 s. The execution problem persisted. Reported input tokens (including cached input) were 167,605 (85,285 cached), 628,632 (522,865 cached) and 366,692 (267,275 cached), respectively. Output tokens were 586, 1,936 and 1,473. These totals include context and tool overhead. No comparable server timings or token counts were available across clients.
+
+This small check shows one corrected answer and increased use of calculation tools on supported clients. It establishes neither a general accuracy gain nor a speedup. Keep the check optional and confirm successful execution in the target environment.
+
 ## Dispatch and capacity
 
 Use [workload planning](QUICKSTART.md#plan-capacity-for-the-current-workload) before reserving eligible reads. A small improvement inside the adapter can be much smaller than host scheduling delays.
