@@ -151,6 +151,19 @@ Supply 1–64 fields in a tuple. The default separator is a vertical bar. Comma,
 - `SKIPPED` returns the draft unchanged when no contract was requested.
 - `UNVERIFIED` withholds the text for a stale binding or invalid field. Do not silently fall back to an unchecked draft when verification was required.
 
+### Automatic checks in chat
+
+If you want a second calculation before a reply, append the following to the instructions in each client you use. Save your previous text first. Leave the starter and unrelated settings intact.
+
+> When the whole answer follows from supplied ratios, percentages, elapsed milliseconds, exact authorized bytes or completed exit codes, check it automatically before replying. Use the verify-exact-output skill if installed or an allowed built-in calculation tool. Check the source, units, ordering, rounding and requested format. Skip translations, advice, mixed requests, missing evidence and requests that forbid tools. Never rerun a command, disclose sensitive data, expand access or add cost. Only claim a check that succeeded.
+
+- **Client with local skills.** From a single reviewed revision, copy [verify-exact-output](Skills/verify-exact-output/) into your client's trusted skills directory. Copy [verified_output.py](Agent_Harness/verified_output.py) into its `scripts` directory beside [verify.py](Skills/verify-exact-output/scripts/verify.py). Stop if this would overwrite an existing installation. Start a fresh session. The script needs Python and uses the standard library.
+- **Client with built-in tools.** Use an available code tool for the calculation. If local process launch is unavailable, an allowed in-memory calculator can handle supplied values. Keep sandbox restrictions in place. Do not upload private files to enable a check.
+
+Try “Give 3/8 as a percentage to one decimal place.” Look for a successful calculation and `37.5%`. Then ask for a translation containing the same numbers. It should skip the calculation. To undo setup, restore the previous instructions and remove only the skill you added.
+
+This is a model-selected check. The script computes from the data it receives. It cannot authenticate a copied result or confirm that a job ran. A correct answer or a tool icon alone cannot establish which code executed. For independently bound evidence use the [executor check](#verify-a-computable-answer). See [observed coverage and overhead](EVALUATION.md#automatic-checks-in-chat).
+
 ## Review Python cleanup
 
 After preparing a candidate commit, compare it with the reviewed starting commit.
