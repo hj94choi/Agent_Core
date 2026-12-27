@@ -1,6 +1,6 @@
 """One private project outcome, using the existing delivery plan and host evidence."""
 from .contracts import _fields, _require, _source, _text
-from .delivery import delivery
+from .delivery import _validate, delivery
 
 
 def _check(event):
@@ -65,12 +65,16 @@ def assess(request, accepted):
     closed = window == "closed"
     linked = False
     if latest and core:
+        # A guarded effect also depends on its assigned reviews and their inputs.
+        steps = record["plan"]["steps"]
+        if "review" in record["plan"]:
+            _, steps = _validate(record["plan"], record["targets"])
         tags = ("core=", "artifact=", "proof=")
         expected = ["core=" + core, "artifact=" + latest["artifact"], "proof=" + latest["proof"]]
         for key in state["passed"]:
             tokens = record["receipts"][key]["evidence"].split()
             if (sorted(t for t in tokens if t.startswith(tags)) == sorted(expected)
-                    and _covers_writes(record["plan"]["steps"], key)):
+                    and _covers_writes(steps, key)):
                 linked = True
                 break
 

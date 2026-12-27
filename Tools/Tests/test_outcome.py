@@ -120,6 +120,25 @@ class ProjectOutcomeTests(unittest.TestCase):
         rows["review"]["evidence"] = "Separate files only"
         self.assertEqual(self.score()["status"], "UNVERIFIED")
 
+    def test_guarded_effect_includes_review_dependencies(self):
+        plan = self.record["plan"]
+        steps = plan["steps"]
+        self.record["targets"]["data"] = "e" * 40
+        steps["prepare"] = dict(steps["export"], target="data", action="Build input")
+        for name in ("accuracy", "usability"):
+            steps[name] = dict(steps["export"], kind="read", after=["prepare"], action=name)
+        plan["review"] = dict(author="maker", reviewers=["A", "B"],
+                              checks=["accuracy", "usability"], effects=["export"])
+        self.pin = commitment(plan, self.record["targets"])
+        rows = self.record["receipts"]
+        rows.clear()
+        for key in ("prepare", "accuracy", "usability", "export"):
+            step = next(t for t in delivery(**self.record)["next"] if t["id"] == key)
+            rows[key] = dict(self.row, binding=step["binding"],
+                             evidence=self.row["evidence"] if key == "export" else "Checked")
+        self.assertEqual(self.score()["delivery"], "COMPLETE")
+        self.assertEqual(self.score()["status"], "VERIFIED")
+
     def test_gates_and_missing_checks(self):
         for control in ("pause", "stop"):
             self.record["control"] = control
