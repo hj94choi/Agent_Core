@@ -164,6 +164,28 @@ Try “Give 3/8 as a percentage to one decimal place.” Look for a successful c
 
 This is a model-selected check. The script computes from the data it receives. It cannot authenticate a copied result or confirm that a job ran. A correct answer or a tool icon alone cannot establish which code executed. For independently bound evidence use the [executor check](#verify-a-computable-answer). See [observed coverage and overhead](EVALUATION.md#automatic-checks-in-chat).
 
+### Check a read-only CLI reply
+
+If a CLI cannot start a calculator, an approved caller can check the final text in its own process. Use [check_cli](Agent_Harness/cli_check.py) in a one-shot text client that already has permission and budget for the request. No installation in the CLI, hook, new tool permission or change to the sandbox is required.
+
+1. Pass the original prompt and a completion function. The function receives the unchanged prompt and an optional [response schema](Agent_Harness/cli_reply.schema.json).
+2. Make one normal read-only request. With Codex, add `--output-schema PATH` when given a path. Keep arguments separate and send the unchanged prompt on standard input. Buffer the reply until the command and turn succeed. Return only that turn's final text. Raise an error on transport failure. Do not stream unchecked drafts or retry a failed job.
+3. Inspect the result before delivery. `AGREES` means the draft matches the computation. `SKIPPED` carries an ordinary, unchecked answer. `UNVERIFIED` has no answer. Withhold it and explain the discrepancy. If checking is mandatory, require `AGREES`.
+
+This offline example simulates the callback without starting a model.
+
+```python
+from Agent_Harness.cli_check import check_cli
+
+prompt = "Ratios to 2 decimal places, ties to even, joined by |. 1/8, 3/8"
+reply = check_cli(prompt, lambda text, schema: '{"answer":"0.12|0.38","check":"ratios"}')
+assert (reply.status, reply.text) == ("AGREES", "0.12|0.38")
+```
+
+The selector recognizes a limited set of English and Korean requests for a pipe-separated answer. Put the data last, after whitespace. Use a comma-separated list of integer fractions with explicit precision and ties to even, a complete UTF-8 JSON string for bytes then lines, or a JSON array of completed `[exit code, stdout]` pairs where zero means PASS and all other values mean FAIL. The caller reads the values from this text. The model can decline the check.
+
+Selection is heuristic. Review the requested meaning and handle prohibitions before invoking any client. A match cannot establish the origin of copied data or the success of an external job. Existing CLI invocations do not acquire this behavior automatically. See [the paired comparison](EVALUATION.md#checking-in-the-cli-caller).
+
 ## Review Python cleanup
 
 After preparing a candidate commit, compare it with the reviewed starting commit.
