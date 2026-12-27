@@ -47,6 +47,27 @@ On the CLI, four prompts took 58.68 s before setup and 126.88 s after setup. A f
 
 This small check shows one corrected answer and increased use of calculation tools on supported clients. It establishes neither a general accuracy gain nor a speedup. Keep the check optional and confirm successful execution in the target environment.
 
+### Native Windows checks
+
+When the Windows sandbox reported `updateRequired`, the CLI could answer but could not start the skill. The [native Windows procedure](CHATGPT.md#restore-native-checks-on-windows) enabled the documented MXC preference. Both the standalone and bundled clients then reported `ready`. Legacy setup had failed and its registration remained stale. The CLI listed this preference as under development.
+
+We ran the four questions above once before and once after the change. Both runs used the same installed skill, instructions, model, reasoning setting, working directory and unmodified CLI 0.171.0. Each question started a fresh `codex exec --sandbox read-only --ephemeral` process. No caller check or per-run feature override was used.
+
+| Four prompts per run | Before | With MXC preferred |
+|---|---:|---:|
+| Correct computable answers | 3/3 | 3/3 |
+| Successful skill calculations | 0/3 | 3/3 |
+| Calculations on translation | 0/1 | 0/1 |
+| Provisioning errors on skill startup | 3 | 0 |
+| Total elapsed time | 121.80 s | 112.12 s |
+| Cached input tokens | 339,009 | 218,465 |
+| Other input tokens | 75,932 | 99,583 |
+| Output tokens | 1,744 | 996 |
+
+A calculation counted only when the command referenced the installed skill's `verify.py`, exited successfully and returned the independently expected text. Other startup error events were present in both runs (8 and 12). Their causes were not captured. Timing includes process startup and shutdown. Cache use varied and uncached input increased. This small, fixed-order sample demonstrates restored execution on one machine. It cannot establish a general speed, cost or accuracy improvement.
+
+A separate read-only probe read the skill, ran the calculator, failed to create a file and timed out connecting to a loopback listener reachable from the host before and after the probe. These checks cover that profile and endpoint only. Managed networking and other profiles need their own validation.
+
 ### Checking in the CLI caller
 
 The [one-shot client](CHATGPT.md#check-a-read-only-cli-reply) was compared with the existing automatic skill instruction. Both used the same installed CLI (0.171.0), model and reasoning setting, read-only sandbox, working directory, user text and per-request isolated sessions. The client supplied an output schema for eligible prompts and checked each draft locally. No security settings changed.
