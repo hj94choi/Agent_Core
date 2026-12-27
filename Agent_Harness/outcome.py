@@ -15,6 +15,18 @@ def _check(event):
     return "UNVERIFIED" if "UNVERIFIED" in results else "PASS"
 
 
+def _covers_writes(steps, key):
+    """Only a write or dependent check can attest to the resulting artifact."""
+    remaining = [key]
+    seen = set()
+    while remaining:
+        step = remaining.pop()
+        if step not in seen:
+            seen.add(step)
+            remaining.extend(steps[step]["after"])
+    return all(k in seen or step["kind"] != "write" for k, step in steps.items())
+
+
 def assess(request, accepted):
     """Project an ordered history. Do not run checks, infer a comparator or change delivery."""
     _fields(request, ("delivery", "origin", "core", "window", "events"))
@@ -45,7 +57,7 @@ def assess(request, accepted):
             _require(checks[proof] == event, "Conflicting results for one receipt")
             continue
         if not checks:
-            first = result if not corrections else "UNVERIFIED"
+            first = result
         checks[proof] = event
         latest = event
 
@@ -57,7 +69,8 @@ def assess(request, accepted):
         expected = ["core=" + core, "artifact=" + latest["artifact"], "proof=" + latest["proof"]]
         for key in state["passed"]:
             tokens = record["receipts"][key]["evidence"].split()
-            if sorted(t for t in tokens if t.startswith(tags)) == sorted(expected):
+            if (sorted(t for t in tokens if t.startswith(tags)) == sorted(expected)
+                    and _covers_writes(record["plan"]["steps"], key)):
                 linked = True
                 break
 

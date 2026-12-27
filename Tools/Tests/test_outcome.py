@@ -85,6 +85,41 @@ class ProjectOutcomeTests(unittest.TestCase):
         self.row["binding"] = "e" * 64
         self.assertEqual(self.score()["status"], "UNVERIFIED")
 
+    def test_first_check_after_a_correction_is_still_recorded(self):
+        self.events[:0] = [{"turn": "T"}, dict(self.check, proof="f" * 64, target="FAIL")]
+        result = self.score()
+        self.assertEqual((result["first"], result["latest"], result["interventions"]),
+                         ("FAIL", "PASS", 1))
+
+    def test_output_must_cover_writes_even_if_preflight_passed(self):
+        steps = self.record["plan"]["steps"]
+        steps["preview"] = dict(steps["export"], kind="read", action="Preview")
+        steps["export"]["after"] = ["preview"]
+        self.pin = commitment(self.record["plan"], self.record["targets"])
+        rows = self.record["receipts"]
+        rows.clear()
+        rows["preview"] = dict(self.row, binding=delivery(**self.record)["next"][0]["binding"])
+        rows["export"] = dict(self.row, binding=delivery(**self.record)["next"][0]["binding"],
+                              evidence="Replaced output artifact=" + "f" * 64)
+        self.assertEqual(self.score()["delivery"], "COMPLETE")
+        self.assertEqual(self.score()["status"], "UNVERIFIED")
+        rows["export"]["evidence"] = self.row["evidence"]
+        self.assertEqual(self.score()["status"], "VERIFIED")
+
+    def test_unordered_writes_require_evidence_covering_both(self):
+        steps = self.record["plan"]["steps"]
+        steps["copy"] = dict(steps["export"], action="Save second format")
+        steps["review"] = dict(steps["export"], kind="read", after=["export", "copy"])
+        self.pin = commitment(self.record["plan"], self.record["targets"])
+        rows = self.record["receipts"]
+        rows.clear()
+        for key in ("export", "copy", "review"):
+            step = next(t for t in delivery(**self.record)["next"] if t["id"] == key)
+            rows[key] = dict(self.row, binding=step["binding"])
+        self.assertEqual(self.score()["status"], "VERIFIED")
+        rows["review"]["evidence"] = "Separate files only"
+        self.assertEqual(self.score()["status"], "UNVERIFIED")
+
     def test_gates_and_missing_checks(self):
         for control in ("pause", "stop"):
             self.record["control"] = control
