@@ -47,6 +47,30 @@ On the CLI, four prompts took 58.68 s before setup and 126.88 s after setup. A f
 
 This small check shows one corrected answer and increased use of calculation tools on supported clients. It establishes neither a general accuracy gain nor a speedup. Keep the check optional and confirm successful execution in the target environment.
 
+### Checking in the CLI caller
+
+The [one-shot client](CHATGPT.md#check-a-read-only-cli-reply) was compared with the existing automatic skill instruction. Both used the same installed CLI (0.171.0), model and reasoning setting, read-only sandbox, working directory, user text and per-request isolated sessions. The client supplied an output schema for eligible prompts and checked each draft locally. No security settings changed.
+
+Two rounds ran the same four questions above, first with the existing path followed by the client, then in reverse order. Timing includes process startup, shutdown and the client check.
+
+| Eight requests per path | Existing path | Caller check |
+|---|---:|---:|
+| Correct computable answers | 6/6 | 6/6 |
+| Successful program checks | 0/6 | 6/6 |
+| Calculations on translations | 0/2 | 0/2 |
+| First round | 102.24 s | 75.08 s |
+| Second round | 109.54 s | 80.48 s |
+| Total | 211.78 s | 155.56 s |
+| Cached input tokens | 482,015 | 145,068 |
+| Other input tokens | 197,056 | 196,711 |
+| Output tokens | 2,735 | 1,609 |
+
+The existing path recorded seven failed tool launches. The process helper and a fallback calculation tool reported the same unavailable Windows provisioning service. On the six affected requests, 10.85–29.63 seconds elapsed between the first failure and turn completion. Both paths also logged two unclassified error items per request. The successful final answers were checked against the CLI's separate final-message output.
+
+Total time fell 26.5% in this sample. The client avoided the failed tool turns. A changed response format, caching and service variation could also affect timing. Most input savings were cached tokens. No broader speed, accuracy or billing improvement follows from this test. The Windows service failure remains possible in an ordinary CLI invocation.
+
+One earlier diagnostic translation ended with an empty message and was excluded from both timed rounds. After the timed comparison we tightened eligibility for tool bans, reversed field order and exceptional exit policies. Replaying the same drafts through the tightened selector preserved all decisions. Three fresh questions then passed live checks and an additional translation skipped calculation.
+
 ## Dispatch and capacity
 
 Use [workload planning](QUICKSTART.md#plan-capacity-for-the-current-workload) before reserving eligible reads. A small improvement inside the adapter can be much smaller than host scheduling delays.

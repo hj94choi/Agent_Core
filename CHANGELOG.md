@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Check structured CLI drafts in the caller
+
+- 2026-12-27 · [Optional client helper](https://github.com/hj94choi/Agent_Core/commit/da047ba18c6d4a087c097ca9eef9a36c5f147a18). A read-only CLI client can now [check supplied data before delivery](CHATGPT.md#check-a-read-only-cli-reply) without launching a calculator in the CLI. In a [small paired comparison](EVALUATION.md#checking-in-the-cli-caller), six checks succeeded and elapsed time fell 26.5%. Existing CLI commands, security settings and starter instructions are unchanged.
+
 ### Check computable replies automatically in supported clients
 
 - 2026-12-27 · [Optional chat skill](https://github.com/hj94choi/Agent_Core/commit/9b9c112e15d9a3c753edea559f723f52f03a3b47). Clients can now [select a calculation tool](CHATGPT.md#automatic-checks-in-chat) when the entire answer is computable. The [client comparison](EVALUATION.md#automatic-checks-in-chat) found one corrected byte count and increased tool use. A read-only CLI could not start the check. Existing starter text and executor behavior stay unchanged.
