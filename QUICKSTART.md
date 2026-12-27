@@ -149,6 +149,8 @@ Only keyed item fingerprints, anonymous conversation and turn identifiers, and r
 
 Use existing results when an ordinary task exposes a failure, repeated manual step or missed target. Record the smallest permitted reference with the observed scope and compare the next relevant outcome. Keep private and local-only material within its authorized boundary. One report cannot establish a common cause.
 
+For one deliverable with a known acceptance check, [assess the project result](#assess-a-project-result). For recurring problems across revisions, use the local observer below.
+
 The optional [local observer](Agent_Harness/feedback.py) runs without a model or network. Without a selected folder, the normal project commands write no observation database. With a folder connected, Desk records subsequent diagnoses, commit checks and recovery outcomes. For an existing scoped unit audit or project verification, the executor can add `--observations PRIVATE_DIR` once to its invocation. A storage problem is reported separately from the original outcome. Read the summary before the next related change without rerunning checks.
 
 ```sh
@@ -231,6 +233,32 @@ Pin the lowercase SHA-256 of the reviewed bytes in the task record, **not** from
 All four roles must contribute and review. Each finding needs a unique ID (1–64 ASCII letters, digits, dots, underscores or hyphens), a rationale and no open conflict. At least one finding and every mandatory finding must be `accepted`. Assign each accepted finding one or more distinct explicit `--require-test` IDs; do not reuse an ID across findings. Optional `deferred` and `rejected` findings use `proof: []`. See the [complete fixture](Tools/Tests/test_project_unittest.py) (`role_plan`).
 
 An invalid review stops before project imports. The final scoped test receipt adds `role_review` with the pin, finding IDs, decisions and current case outcomes in input order. Require exit zero and `CONSISTENT`; a failing or incomplete suite cannot satisfy the review. A prior receipt adds obligations only. The pin detects substitution, not authorship, independent agents or relevance of assertions. Provenance stays `UNVERIFIED` and completion stays `NOT_RUN`. This offline check does not dispatch agents, enforce chat behavior, establish performance gains or native acceptance, or authorize integration, publication or deployment. Keep quantitative benchmarks and real-host checks separate.
+
+## Assess a project result
+
+**Start at the first output someone can actually use.** For a spreadsheet, reopen the saved workbook, check the requested calculation against source data and confirm an existing formula still works. For a bug fix, reproduce the failure, try the fixed path and exercise an unaffected path. A build alone cannot answer those questions. If deployment, installation or user acceptance was requested, keep it in the original plan until observed.
+
+Keep one private record per task. Use existing checks and include failed attempts. Save the [original delivery commitment](#reconcile-delivery) before work. Record what makes the output usable, which behavior must survive and when follow-up observation ends. A later correction reopens the same case, even after a successful merge.
+
+### Optional local check
+
+Pass the following fields as one UTF-8 JSON object on stdin to `python -I -B Tools/core.py outcome --accepted DIGEST`. Use the intake commitment as `DIGEST`. The command reads the supplied record only. Save the result with that case in the existing authorized project record and verify the saved copy.
+
+| Field | What to provide |
+| --- | --- |
+| `delivery` | The current full [delivery object](#reconcile-delivery), including receipts and control. |
+| `core` | Full Core revision actually used, or `null` if unknown. |
+| `origin` | `live` for an observed project task, `retrospective` for reconstructed history or `simulation` for a rehearsal. |
+| `window` | `closed` only after observing the agreed interval from the first usable output through the endpoint. Use `open` while watching, or `unknown` for gaps. |
+| `events` | Checks and corrective user turns, oldest first. |
+
+Each check has four fields. Use the exact output commit or file digest as `artifact` and a separate SHA-256 digest of the private check record as `proof`. Use lowercase hex. Both `target` and `control` take `PASS`, `FAIL` or `UNVERIFIED`. They describe the requested behavior and the preservation check, respectively. Include an unverified entry when the first attempt lacks evidence. The first check is not necessarily the first model response.
+
+For a live task, include three space-separated tokens in the receipt that verifies the final output. Use `core=HEX artifact=HEX proof=HEX` with the actual identifiers. Keep the evidence reference alongside them. That step must cover all planned writes, either itself or through dependencies including assigned reviews. A preview cannot verify a later export. For several outputs use an existing final review and identify the checked set with a manifest digest. Changing a receipt invalidates dependent bindings. Never backfill old evidence or repeat effects to obtain a score.
+
+Add `{"turn":"T2"}` for a correction or user restart. Use the same anonymous ID for the same turn. Exclude approvals, new requests, intentional pauses and scripted retries. Keep those separately in the project record. A fresh check must follow a correction. Replaying a prior proof cannot close it.
+
+The [worked tests](Tools/Tests/test_outcome.py) show a successful check, reopened work and a verified repair. Exit 0 means `VERIFIED` under the supplied evidence. Exit 1 means inspect the status and fields. Exit 2 means invalid input. The host still checks the referenced evidence and any required approvals. The command cannot authenticate receipts or infer a [Core benefit](EVALUATION.md#using-real-project-results).
 
 ## Reconcile delivery
 

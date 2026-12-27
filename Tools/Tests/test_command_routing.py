@@ -50,6 +50,7 @@ class CommandRoutingTests(unittest.TestCase):
             "verify": "--baseline-receipt", "orchestrate": "--help", "delivery": "--accepted",
             "protect": "--backup", "recover": "--sha256", "feedback": "--repo",
             "feedback-hook": "--observations", "feedback-hooks": "--observations",
+            "outcome": "--accepted",
         }
         top = self.help_text()
         for name, option in commands.items():

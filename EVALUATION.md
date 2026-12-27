@@ -7,6 +7,23 @@
 | Did the scheduler finish the same work sooner? | [Eight paired blocks](#worker-scaling) took 3.0083 seconds per batch with three workers on the baseline and 2.6182 on the candidate. | Reused workers on one Windows host. No measurement of model response time or cold startup. |
 | Will another user get the same results? | [A repeatable scoring plan](#repeat-the-chat-comparison) is available. | Independent adoption and matched first replies remain [open](https://github.com/hj94choi/Agent_Core/issues/3). |
 
+## Using real project results
+
+Keep the first usable output and its later repairs under the same [task commitment](QUICKSTART.md#assess-a-project-result). A change can improve a deliverable even when its first attempt failed. Preserve both observations.
+
+| Evidence available | How to use it |
+| --- | --- |
+| A file was created or a PR merged | Record the milestone. Keep the intended use unverified until exercised. |
+| The requested path failed or an existing path regressed | Retain the failure. Record the affected version and actual symptom. A new check after repair can change the latest result. |
+| Checks passed with a bound delivery but follow-up is open or incomplete | Treat the outcome as provisional. Record only observed corrections as a lower bound. Leave the total unknown. |
+| A later user correction or restart | Reopen the task. Count the turn once and retain the preceding result. |
+| A live, closed observation with the requested behavior, preservation check and every delivery obligation verified | Count one verified project result. Retain the first check, final check and observed interventions separately. |
+| Historical records, rehearsals or unknown Core revision | Use as reference material for regression tests or investigation. Keep separate from observed Core use. |
+
+For a cohort, keep every registered task in scope, including failures, blocked work and missing results. Report verified tasks over the registered total and show each unresolved category. Count the latest assessment of each task once. Show first-check failures that later passed. Compare human interventions only over equally observed, closed intervals. Include failed attempts in time and usage where measured. An empty field is unknown.
+
+One result can justify a project repair. Investigate recurrence across projects before changing shared rules. To attribute a benefit to Core, [compare five to ten preselected real tasks](#check-real-tasks-before-expanding-the-starter) with matched controls. A single outcome always leaves that attribution unmeasured. Keep private evidence in the project.
+
 ## Evidence for the current starter
 
 **The starter helped on some decisions and hurt on project questions.** Two decisions improved in both local runs on the larger model. One concerned a lost response and the other a paid step. Fewer first answers passed on project questions in both runs. Adding the instructions took more time and tokens overall on that model.

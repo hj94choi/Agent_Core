@@ -72,6 +72,10 @@ Use the [starter](CHATGPT.md#starter) in the assistant's saved instructions if a
 
 </details>
 
+## When can I evaluate a result?
+
+Try the first usable output and check one existing behavior at risk. After an export, reopen the saved file and check what you wanted to do with it. Keep the [first result and any corrections](QUICKSTART.md#assess-a-project-result) together. To learn whether Core made a difference, [compare equivalent tasks](EVALUATION.md#using-real-project-results).
+
 ## Components
 
 These advanced tools are optional. Choose one only when you need its capabilities.
