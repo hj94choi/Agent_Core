@@ -10,9 +10,9 @@ if __name__ == "__main__":
     if not (scripts / "verified_output.py").is_file():
         raise SystemExit("Missing Core renderer. See the skill installation instructions.")
     sys.path.insert(0, str(scripts))
-    from verified_output import Duration, ExitStatus, FileMeasure, Number
+    from verified_output import Duration, ExitStatus, FileMeasure, Number, source_fields
 else:
-    from Agent_Harness.verified_output import Duration, ExitStatus, FileMeasure, Number
+    from Agent_Harness.verified_output import Duration, ExitStatus, FileMeasure, Number, source_fields
 
 
 LIMIT = 1024 * 1024
@@ -38,6 +38,8 @@ def _measure(data):
 def _fields(obj):
     if type(obj) is not dict:
         raise ValueError("Expected an object")
+    if "items" in obj or "start" in obj:
+        return source_fields(obj)
     if set(obj) == {"utf8"} and type(obj["utf8"]) is str:
         return _measure(obj["utf8"].encode("utf8"))
     if set(obj) == {"exit_codes"}:
