@@ -62,6 +62,11 @@ class CliCheckTests(unittest.TestCase):
                        "No external tools. " + PERCENT, PERCENT + ", 2/0",
                        "도구 없이 " + PERCENT, PERCENT.replace("1 decimal", "18 decimal"),
                        'UTF-8 JSON bytes|lines including BOM. "example"',
+                       'No tool calls. UTF-8 JSON bytes|lines. "abc"',
+                       'UTF-8 JSON lines|bytes. "abc"',
+                       'Completed jobs, exit code 0 PASS, 1 PASS, else FAIL | [[1,"ok"]]',
+                       'Completed jobs, exit code 0 PASS else FAIL except 2 | [[2,"ok"]]',
+                       'Not finished jobs, exit code 0 PASS else FAIL | [[0,"ok"]]',
                        'Completed exit code 0 FAIL else PASS | [[1,"ok"]]',
                        'Incomplete exit code 0 PASS else FAIL | [[0,"ok"]]',
                        PERCENT + ", 1/2" * 64, PERCENT + " " * 16384):

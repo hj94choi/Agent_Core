@@ -13,8 +13,9 @@ _SCHEMA = Path(__file__).with_name("cli_reply.schema.json")
 _SKIP = re.compile(
     r"translat|explain|summari[sz]|without tools|no tools|do not use|don't use|manual|reverse|"
     r"round up|round down|half.up|truncate|floor|ceiling|sort|"
-    r"no (?:external )?(?:tools|scripts|code)|without (?:using )?(?:any )?(?:tools|code)|tool.free|"
-    r"번역|설명|요약|금지|쓰지|사용하지|(?:도구|프로그램|코드)\s*없이|없이 풀|암산|역순|올림만|버림|내림|정렬", re.I)
+    r"\btools?\b|(?:no|without) (?:external )?(?:scripts?|code)|do not run|do not call|"
+    r"도구|사용 말고|실행하지|하지 마|검산하지|별도 작업|추가로|"
+    r"번역|설명|요약|금지|쓰지|사용하지|(?:프로그램|코드)\s*없이|없이 풀|암산|역순|올림만|버림|내림|정렬", re.I)
 _PAIR = re.compile(r"([+-]?[0-9]{1,72})\s*/\s*([+-]?[0-9]{1,72})")
 _PLACES = re.compile(r"(?<![0-9])([0-9]{1,2})\s*(?:decimal places?\b|자리)", re.I)
 
@@ -56,17 +57,23 @@ def _source(prompt):
     if "|" not in prefix or _SKIP.search(prefix):
         return None
     if data.startswith('"'):
-        if not (re.search(r"utf-?8", prefix) and re.search(r"byte|바이트", prefix)
-                and re.search(r"line|줄", prefix) and "json" in prefix):
+        units = re.findall(r"\bbytes?\b|바이트|\blines?\b|줄(?!바꿈)", prefix)
+        if ("json" not in prefix or not re.search(r"\butf-?8\b", prefix) or len(units) < 2
+                or units[0] not in ("byte", "bytes", "바이트")
+                or any(unit not in ("line", "lines", "줄") for unit in units[1:])):
             return None
         if "bom" in prefix and not re.search(r"bom 없는|without (?:a )?bom|no bom", prefix):
             return None
         raw = json.loads(data).encode("utf-8")
         return _Source("utf8", (FileMeasure(raw), FileMeasure(raw, "lines")))
     if data.startswith("["):
-        if not (re.search(r"complet|finished|완료", prefix) and re.search(r"exit code|종료 코드", prefix)
-                and re.search(r"(?<!\d)(?:0(?!\d)|zero)(?:이면|일 때|\s+means)?[\s:=]*pass(?![a-z])", prefix)
-                and "fail" in prefix and not re.search(r"incomplete|unfinished|not completed|미완료", prefix)):
+        policy = re.search(
+            r"(?<![\w+-])(?:0|zero)(?:이면|일 때|\s+means)?[\s:=]*pass[,.\s]+"
+            r"(?:else|otherwise|그 외는)[\s:=]+fail(?![a-z])", prefix)
+        if (not policy or not re.search(r"\bcompleted\b|\bfinished\b|완료된", prefix)
+                or not re.search(r"exit code|종료 코드", prefix)
+                or re.search(r"not |never |미완료|아직|않|진행 중", prefix)
+                or re.search(r"[0-9]|pass|fail", prefix[:policy.start()] + prefix[policy.end():])):
             return None
         jobs = json.loads(data)
         if not 1 <= len(jobs) <= 64 or any(
