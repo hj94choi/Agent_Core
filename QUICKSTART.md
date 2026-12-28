@@ -342,6 +342,20 @@ Read the mapped [answer](#return-checked-values-directly) by request ID. Exit 0 
 
 The command shares startup within one invocation. It reads each request independently, including repeated files with different test selections. It stores no results, runs no project code and verifies no signatures. The host still checks provenance and decides which files may be read.
 
+#### Reproduce the receipt checks with synthetic data
+
+From the repository root, run the [synthetic receipt tests](Tools/Tests/test_pinned_evidence.py).
+
+```sh
+python -B -m unittest Tools.Tests.test_pinned_evidence
+```
+
+The tests create temporary files. They check that a changed receipt loses its answer, a malformed request stops the batch before evaluation and a failed test remains visible. Two requests can select different target tests from one receipt without sharing verdicts.
+
+To compare startup locally, prepare a fixed set of synthetic receipts and record their digests at creation. Use the same files, interpreter and test selections for separate `test-evidence --answer --receipt-sha256` calls and one batch. Alternate order, time through JSON decoding, and check each answer and exit status before comparing medians. Measure preparation separately.
+
+This adapts the startup reuse principle of [Bazel workers](https://bazel.build/remote/persistent) and the binding of an artifact to its [subject digest](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations). It needs no background server or remote service. The host remains responsible for authenticating the expected digests.
+
 ## Reconcile delivery
 
 Use the original request to establish the accepted plan in the existing project record. Include every required user path, preservation check and delivery step. One lead reconciles changes in scope. The host supplies the plan, current target revisions and verified observations. A response, proposed change or review verdict alone cannot establish a pass.
