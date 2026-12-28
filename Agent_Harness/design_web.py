@@ -15,7 +15,7 @@ def _luminance(colour):
                for c, x in zip((0.2126, 0.7152, 0.0722), channels))
 
 
-def _target(name, kind, item):
+def _target(name, kind, item, viewport):
     if kind not in ("inline", "control") or not isinstance(item, dict):
         raise ValueError(f"{name}: expected a measured inline link or control")
     if not isinstance(item.get("name"), str) or not item["name"].strip():
@@ -27,6 +27,8 @@ def _target(name, kind, item):
     for key in ("width", "height"):
         if not _number(item.get(key)) or item[key] < minimum:
             raise ValueError(f"{name}: {key} below {minimum} CSS pixels")
+    if item["width"] > viewport:
+        raise ValueError(f"{name}: target wider than the viewport")
     dark, light = sorted(_luminance(item.get(x)) for x in ("foreground", "background"))
     if (light + 0.05) / (dark + 0.05) < 4.5:
         raise ValueError(f"{name}: text contrast below 4.5")
@@ -42,13 +44,13 @@ def check_browser(spec, result):
         raise ValueError("Specify page and width in CSS pixels")
     if not _number(result.get("width")) or result["width"] != width:
         raise ValueError(f"{page}: wrong viewport, expected {width}")
-    if not _number(result.get("document_width")) or result["document_width"] > width:
-        raise ValueError(f"{page}: missing width or horizontal overflow")
+    if not _number(result.get("document_width")) or result["document_width"] != width:
+        raise ValueError(f"{page}: document width mismatch or horizontal overflow")
     if result.get("unclipped") is not True:
         raise ValueError(f"{page}: check cropped descendants")
     expected, observed = spec.get("targets"), result.get("targets")
     if not isinstance(expected, dict) or not expected or not isinstance(observed, dict) or expected.keys() != observed.keys():
         raise ValueError(f"{page}: missing or unexpected interaction targets")
     for name, kind in expected.items():
-        _target(name, kind, observed[name])
+        _target(name, kind, observed[name], width)
     return page, width

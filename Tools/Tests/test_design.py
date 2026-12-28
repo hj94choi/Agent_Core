@@ -52,12 +52,13 @@ class DesignChecks(unittest.TestCase):
         self.assertEqual(check_browser(spec, actual), ("Editor", 375))
         for key, value in (("focus_visible", False), ("tab_reached", False), ("name", ""),
                            ("activated", False), ("hit_center", False), ("unclipped", False),
-                           ("width", 23), ("height", True), ("foreground", "#eeeeee")):
+                           ("width", 23), ("width", 640), ("height", True), ("foreground", "#eeeeee")):
             bad = deepcopy(actual)
             bad["targets"]["save"][key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 check_browser(spec, bad)
-        for update in (dict(document_width=376), dict(width=1280), dict(unclipped=False), dict(targets={})):
+        for update in (dict(document_width=376), dict(document_width=1), dict(width=1280),
+                       dict(unclipped=False), dict(targets={})):
             with self.assertRaises(ValueError):
                 check_browser(spec, {**actual, **update})
         actual["targets"]["save"]["height"] = 19
@@ -154,6 +155,23 @@ class DesignProject(unittest.TestCase):
     def test_web_one_width_is_not_coverage(self):
         self.prepare([1024])
         self.assertIn("phone", self.check("UNVERIFIED")["reason"])
+
+    def test_staged_source_hidden_by_restored_working_copy(self):
+        self.prepare()
+        source = self.root / "source.txt"
+        source.write_bytes(b"modified")
+        self.git("add", "source.txt")
+        source.write_bytes(b"original")
+        self.assertIn("Staged", self.check("UNVERIFIED")["reason"])
+        source.write_bytes(b"modified")
+        self.report["inputs"]["source.txt"] = sha256(b"modified").hexdigest()
+        self.write(REPORT, self.report)
+        self.check("PASS")
+
+    def test_tracked_web_entry_cannot_be_omitted_from_a_reference(self):
+        (self.root / "index.html").write_bytes(b"<html>")
+        self.prepare([375, 1280])
+        self.assertIn("index.html", self.check("UNVERIFIED")["reason"])
 
     def test_cli_exit_and_plan_pin(self):
         self.prepare()

@@ -94,7 +94,7 @@ def audit_workspace(root, *, desktop=False, design=False):
         findings.append(["DESKTOP_CONTROLS", caption["reason"]])
     # No browser, GUI toolkit or design module on ordinary non-UI work.
     visual = {}
-    web = any(name in before or name in index for name in ("index.html", "public/index.html"))
+    web = {name for name in ("index.html", "public/index.html") if name in before or name in index}
     ui_entry = any(name not in before or index.get(name) != before[name][0] for name in desktop_files)
     if (design or web or ui_entry or any(name in before or name in index or _regular_path(root, name)
                                          for name in ("Design_Reference.json", "Design_Tokens.json"))):
@@ -103,7 +103,8 @@ def audit_workspace(root, *, desktop=False, design=False):
         if caption is not None:
             required.add("desktop")
         visual["design"] = inspect_design(root, before, index,
-                                          lambda name: _regular_path(root, name), _digest, required)
+                                          lambda name: _regular_path(root, name), _digest, required,
+                                          web | desktop_files)
         if visual["design"]["status"] != "PASS":
             findings.append(["DESIGN", visual["design"]["reason"]])
     if resolve_commit(root, "HEAD") != head:

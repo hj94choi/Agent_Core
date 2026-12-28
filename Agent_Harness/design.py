@@ -5,7 +5,7 @@ import re
 from .design_tokens import COLOUR, tokens
 from .design_web import check_browser
 from .desktop import _fields, _load, _Missing
-from .git_source import SourceError, git_bytes
+from .git_source import SourceError, git, git_bytes
 
 PLAN = "Design_Reference.json"
 TOKENS = "Design_Tokens.json"
@@ -82,7 +82,7 @@ def _view(name, spec, data, palette, locate, digest):
     return page
 
 
-def _check(root, before, index, locate, digest, required):
+def _check(root, before, index, locate, digest, required, entries):
     plan = _reviewed(PLAN, locate(PLAN), before, index, root)
     _fields(plan, ("version", "sources", "views"), PLAN)
     sources = plan["sources"]
@@ -90,6 +90,17 @@ def _check(root, before, index, locate, digest, required):
             not all(isinstance(s, str) and s in index and s not in {PLAN, TOKENS, REPORT} for s in sources)
             or len(set(sources)) != len(sources)):
         raise ValueError(f"{PLAN}: list the tracked sources and tests")
+    absent = entries.difference(sources)
+    if absent:
+        raise _Missing("Include detected UI sources: " + ", ".join(sorted(absent)))
+    # A restored working copy must not hide a different staged change. Keep
+    # ordinary unstaged development and fully staged, measured changes usable.
+    staged = {s for s in sources if s not in before or before[s][0] != index[s]}
+    if staged:
+        changed = git(root, "diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", "--")
+        hidden = staged.intersection(changed.split("\0"))
+        if hidden:
+            raise _Missing("Staged and measured sources differ: " + ", ".join(sorted(hidden)))
     inputs = {PLAN, *sources}
     custom = locate(TOKENS)
     if custom or TOKENS in before or TOKENS in index:
@@ -127,9 +138,9 @@ def _check(root, before, index, locate, digest, required):
     return {"status": "PASS", "views": len(views)}
 
 
-def inspect_design(root, before, index, locate, digest, required):
+def inspect_design(root, before, index, locate, digest, required, entries):
     try:
-        return _check(root, before, index, locate, digest, required)
+        return _check(root, before, index, locate, digest, required, entries)
     except _Missing as error:
         return {"status": "UNVERIFIED", "reason": str(error)}
     except (ValueError, OSError, SourceError, RecursionError) as error:
