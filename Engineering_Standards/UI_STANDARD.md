@@ -4,6 +4,8 @@ Design compact, readable, accessible applications around their actual tasks. The
 
 ## Choosing a design direction
 
+For a new or changed interface, identify each affected role in the content area, dialogs and window frame. Match labels, inputs, buttons, rows and status text to the project's accepted styles or comparable controls. Where no counterpart exists, use the [visual system](#visual-system) as a starting point. Apply the [readability and spacing checks](#readability-and-spacing-in-applications-and-on-the-web) when defining shared styles and check where local or platform defaults override them.
+
 For a focused fix, preserve the accepted layout outside the affected path. For a redesign, separate the principles users rely on from the presentation they want to change. Compare the current view, a small refinement and a different interaction with the same representative content. Look for one relevant improvement in current platform guidance or comparable products. Record the source, date and reason for adopting or rejecting it. Keep personal preferences in their approved context.
 
 For example, compare an expanding log with a fixed summary and an optional separate log view. Measure steps to diagnose a failure, visible rows and movement of primary controls. Check narrow widths, scaling, keyboard navigation, non-color cues and recovery after an error. Explain the strongest drawback of the recommended option and what result would change it. Apply the choice to the requested scope. Verify the [rendered result and interaction](#verification) before claiming improvement.
@@ -144,6 +146,12 @@ Select frameworks according to actual runtime compatibility, offline deployment,
 Store style resources within the owning package. Preserve technology-native resource structures; package required images and icons under the project's asset contract. See [ICONS.md](ICONS.md) and [DIRECTORY.md](DIRECTORY.md).
 
 ## Verification
+
+In the running interface, check a representative control for each [affected role](#choosing-a-design-direction). Review the content area separately from the title bar. A title bar can match while form labels fall back to a different font. Mark any unobserved role UNVERIFIED.
+
+- For each role, compare expected and rendered bounds, corner radius, border, padding, visible gaps, font family and fallback, size and units, weight and line height. Exercise applicable states such as focused, selected and disabled. Check that the expected cues appear, remain distinct and leave room for the text.
+- Keep the expected roles and values independent of the implementation under test. Confirm that omitting a role or changing a control to the wrong style fails the comparison. Include an allowed variation to check that the comparison respects text scaling.
+- In the existing verification record, identify the revision or build, view, display scale, theme and state. Pair each expectation with the observed result and supporting measurement or interaction. Explain intentional differences and check their effect. For example, a taller row at increased text size can preserve readability if the text and focus ring remain visible.
 
 For readability changes, compare the same content and state before and after at typical and tight supported sizes. Include short and long localized values, relevant text scaling or zoom and any scrollbar or state transition that changes available space. Verify the reported gap, neighboring content and preserved style roles. For a recurring defect, add a focused check to the existing UI or browser tests that would fail on the old example. Check an actual distance alongside alignment. A symmetric layout can waste space on both sides. Distinguish model estimates, inspected renders and real-use acceptance.
 

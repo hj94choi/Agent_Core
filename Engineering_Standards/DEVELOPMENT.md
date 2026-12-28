@@ -65,7 +65,7 @@ For comparable work, record how often a report with eligible work remaining led 
 
 ## Editing
 
-- For new or changed UI, consult [UI_STANDARD.md](UI_STANDARD.md) while preserving the project's distinct functionality and layout.
+- For new or changed UI, [identify the affected roles and their reference styles](UI_STANDARD.md#choosing-a-design-direction). Preserve the project's distinct functionality and layout.
 - For requested structural migrations, inspect dependencies among source files, settings, build paths and tests under [MIGRATION.md](MIGRATION.md).
 - Narrow the cause and affected area; prefer the smallest effective diff.
 - Separate UI, core logic, file I/O and shared modules, but do not restructure without a corresponding request.
@@ -84,6 +84,7 @@ For comparable work, record how often a report with eligible work remaining led 
 | Ordinary change verification | Features, state, file handling, Git operations | Changed-function unit tests and relevant regression/contract tests | Public interfaces, shared modules, installation/build or data-loss risk |
 | Formal build and release | Executable replacement, automatic update, release candidate | Required full regression, build, startup/GUI smoke and backup/recovery gates | On failure, stop release and preserve the working version |
 
+- For UI changes, [verify the rendered controls and their states](UI_STANDARD.md#verification) in the running application.
 - For performance-sensitive changes, include the [applicable comparison evidence](PERFORMANCE.md#minimal-comparison-record) alongside the functional results in the existing PR, task record or handoff.
 - Expand verification when impact is uncertain. Use automated test selection only with trustworthy dependency information; escalate to full regression when omissions are possible. Separate ordinary development checks from actual host-, token- or acceptance-specific checks. A missing mandatory check blocks its dependent actions, not independent authorized work. Preserve protected candidates and their evidence; keep independent changes noncolliding, re-evaluate evidence against changed inputs, and run only genuinely outstanding or affected checks before the applicable integration or release.
 - Prefer deterministic, isolated small tests without external network/authentication, real Git pushes or unnecessary processes. Verify real integrations separately with bounded tests.
