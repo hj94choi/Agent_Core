@@ -141,9 +141,22 @@ The command prints JSON. It does not write configuration or start a session. Rev
 
 A private Windows CPython runner that copies selected extensions needs `unicodedata.pyd` to run the feedback checks. The [staging helper](Agent_Harness/feedback_runtime.py) copies only that extension from the running interpreter's `DLLs` folder. It does not configure the host or start a process.
 
-Before starting the isolated interpreter, call `stage_unicode_extension(runner, expected_sha256=reviewed_digest)` with its fresh, resolved executable directory and an independently reviewed SHA-256 digest for that interpreter build. Keep the digest in trusted host configuration outside the project. After a Python update, verify the new extension before replacing the digest. If preparation fails, discard the temporary runner and report the check as unverified.
+Use a fresh, host-owned directory before granting the isolated runner access. Keep the reviewed SHA-256 for the original build. For a newer release **already supported by the host**, the [Windows release helper](Agent_Harness/feedback_release.py) can supply a new digest automatically on each run.
 
-Keep the existing isolation flags and access controls. Test with an import and a normalization assertion inside the runner, then confirm that an incorrect assertion still fails. A successful import in the parent process does not check the isolated copy.
+```python
+from Agent_Harness.feedback_release import verified_unicode_digest
+from Agent_Harness.feedback_runtime import stage_unicode_extension
+
+# The host has already checked the version floor, ABI and standard library.
+expected = verified_unicode_digest(runner, cache_root=trusted_package_cache)
+stage_unicode_extension(runner, expected_sha256=expected)
+```
+
+- Supply a resolved local Windows installer cache from trusted host configuration. Never take paths, versions or hashes from the project. Keep the original build on its fixed digest and reject downgrades.
+- This supports standard Windows x64 CPython releases with one matching cached `lib.msi`. The helper uses [offline Windows signature validation](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_data), a pinned issuer and root, and the same Python Software Foundation signer for Python, the installer and its reference extension. It reads the exact release's embedded cabinet with [read-only Windows Installer access](https://learn.microsoft.com/en-us/windows/win32/api/msiquery/nf-msiquery-msiopendatabasew) and runs the system `expand.exe` for one file. The reference digest is temporary.
+- Missing cache, unfamiliar signing chain, ambiguous release, changed bytes or any other preparation failure must stop the check. Discard the runner and report the result as unverified. Do not save a digest derived from the installed extension or retry with relaxed checks.
+
+Keep isolation flags and access controls unchanged. Confirm an import and normalization assertion in the isolated process. Check that an incorrect assertion fails and a different signed release cannot supply the digest.
 
 ### Check unfinished requests
 
