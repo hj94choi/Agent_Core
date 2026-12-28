@@ -278,6 +278,18 @@ Copy the returned `event` into the task's [ordered observations](#assess-a-proje
 
 Exit 0 means both groups passed. Exit 1 carries a failed or unconfirmed event. Exit 2 means the evidence could not be matched or validated. Preserve missing coverage as unverified. This local command reads only the supplied files. The host still verifies their origin, test relevance, any installed output and the [original delivery](#reconcile-delivery).
 
+#### Return checked values directly
+
+When the requested answer consists of the two verdicts and six counts below, append `--answer` to the same `test-evidence` command. The host can send its stdout directly as the final reply without a model call. Keep the default report for evidence links, failure examples or questions that need interpretation.
+
+```json
+["PASS","FAIL",10,3,1,1,2,1]
+```
+
+The first two values cover the requested behavior and preservation. The remaining values count distinct test IDs in order — total, failed or errored, unconfirmed, regressed, still failing and recovered. A test with several failing subtests counts once. Without a baseline the last three positions are zero by convention. No comparison took place in that case.
+
+Use stdout on exit 0 or 1. Exit 1 carries a valid negative or unconfirmed answer. On exit 2 withhold the answer and inspect stderr. For a longer reply, keep the checked fields intact and put any explanation outside them. A successful test verdict alone cannot establish delivery.
+
 ## Reconcile delivery
 
 Use the original request to establish the accepted plan in the existing project record. Include every required user path, preservation check and delivery step. One lead reconciles changes in scope. The host supplies the plan, current target revisions and verified observations. A response, proposed change or review verdict alone cannot establish a pass.

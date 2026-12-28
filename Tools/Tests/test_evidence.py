@@ -99,6 +99,42 @@ class TestEvidenceTests(unittest.TestCase):
         self.assertEqual(len(summary["failed"]["examples"]), 5)
         self.assertLess(len(json.dumps(summary)), self.path.stat().st_size)
 
+    def answer(self, *extra):
+        args = ["test-evidence", "--answer", "--ref", self.ref, "--receipt", str(self.path),
+                "--target-test", "export.requested", "--control-test", "export.legacy", *extra]
+        output = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(io.StringIO()):
+            code = core.main(args)
+        return code, output.getvalue()
+
+    def test_answer_includes_every_test_and_no_evidence_metadata(self):
+        self.save({**self.cases, "more": "PASS", "another": "PASS"},
+                  answer=["FAIL"], event={"control": None})
+        self.assertEqual(self.answer(), (0, '["PASS","PASS",4,0,0,0,0,0]\n'))
+
+    def test_answer_keeps_unconfirmed_and_counts_failed_ids_once(self):
+        self.save({**self.cases, "export.requested": "SKIP", "other": "ERROR"}, errors=3)
+        self.assertEqual(self.answer(), (1, '["UNVERIFIED","FAIL",3,1,1,0,0,0]\n'))
+
+    def test_answer_recomputes_changes_and_counts_beyond_examples(self):
+        old = {**self.cases, "export.requested": "FAIL", "steady": "ERROR", "steady2": "FAIL"}
+        digest = self.save(old, prior=True)
+        current = {**old, "export.requested": "PASS", "steady": "FAIL", "export.legacy": "FAIL"}
+        current.update({f"more.case{i}": "ERROR" for i in range(6)})
+        self.save(current, baseline_receipt_sha256=digest, comparison={"recovered": []})
+        args = ("--baseline-receipt", str(self.prior), "--base-ref", self.base)
+        self.assertEqual(self.answer(*args), (1, '["PASS","FAIL",10,9,0,1,2,1]\n'))
+        self.assertEqual(self.answer(), (2, ""))
+        self.prior.write_bytes(self.prior.read_bytes() + b" ")
+        self.assertEqual(self.answer(*args), (2, ""))
+
+    def test_invalid_evidence_never_emits_a_final_answer(self):
+        for changes in (dict(commit=self.base), dict(stage="process_exit"), dict(tests=1)):
+            self.save(self.cases, **changes)
+            self.assertEqual(self.answer(), (2, ""))
+        self.path.write_bytes(b'{"status":"FAIL","status":"PASS"}')
+        self.assertEqual(self.answer(), (2, ""))
+
     def test_cli_exit_codes(self):
         args = ["test-evidence", "--ref", self.ref, "--receipt", str(self.path),
                 "--target-test", "export.requested", "--control-test", "export.legacy"]
