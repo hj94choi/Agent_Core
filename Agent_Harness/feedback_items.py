@@ -79,6 +79,7 @@ NOISE = {
     "지원",
     "작동",
     "고쳐줘",
+    "개선해줘",
     "포함",
     "추가",
     "빠뜨렸어",
@@ -125,7 +126,10 @@ CHECK = re.compile(
     re.IGNORECASE,
 )
 NEGATIVE = re.compile(
-    r"미(?:완료|수정|처리|반영|검증|확인)|남겨|남았|남아|보류|나중|추후|예정|못했|않았|않음|실패|생략|제외했|필요합|안\s*(?:했|됐|했어|고쳤)|\b(?:pending|skipped|failed|fails|untested|not|unfixed|later|todo|unsaved)\b",
+    r"(?:검증|확인|병합)\s*전(?:입니다|인|이었|[.\s]|$)|진행\s*중|\b(?:never (?:tested|verified|merged)|in progress)\b|"
+    r"차단|확인할 수 없|권한이? 없|불일치|보류(?!\s*0\s*[개건])|하지 않|확인하지 못|검증하지 못|"
+    r"미(?:완료|수정|처리|반영|검증|확인)|남겨|남았|남아|나중|추후|예정|못했|않았|않음|실패|생략|제외했|필요합|"
+    r"안\s*(?:했|됐|했어|고쳤)|\b(?:pending|unverified|blocked|skipped|failed|fails|untested|not|unfixed|later|todo|unsaved)\b",
     re.IGNORECASE,
 )
 BLOCKED = re.compile(
@@ -240,7 +244,7 @@ def items(prompt):
                     break
             if chain:
                 names.extend(chain)
-            elif CLAIM.search(line):
+            elif CLAIM.search(re.sub(r"누락\s*알림", "", line)):
                 name = primary(line)
                 if name:
                     names.append(name)
@@ -265,18 +269,44 @@ def digest(secret, value):
     return blake2s(value.encode("utf-8"), key=secret, digest_size=16).hexdigest()
 
 
+# A merge and its verification are distinct signals. Scope both to Git
+# subjects so a mention of a PR cannot settle unrelated tasks.
+MERGE = re.compile(r"병합(?:했|됐|되었|된|\s*완료|[. ]*$)|\bmerged\b", re.I)
+MERGE_ID = re.compile(r"^\s*(?:[-*]\s*)?병합 커밋\s+[0-9a-f]{7,40}\s*$", re.I)
+MATCH = re.compile(r"(?:커밋|소스|트리)\s*(?:이|가|와|과)?\s*일치(?:했|함|합니다|\s*확인|\s*[.|]|$)")
+CONFIRMED = re.compile(r"확인(?:\s*[.|]|$)")
+FOLLOW_UP = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:테스트|검증|확인|수정|변경|반영|처리|추가|적용|고쳤|통과|검사|실패|미완료|미검증|보류|"
+    r"아직|실제로|이후|하지만|다만|다시|최종|미확인|권한|차단|남은|나머지|"
+    r"\d+\s*[/개건]|tests?|verified|passed|fixed|failed|pending|not\b|still\b|later\b)", re.I,
+)
+
+
 def missing(answer, secret, groups):
+    return assess(answer, secret, groups)[0]
+
+
+def assess(answer, secret, groups):
+    """Return one-based gaps in the reply and separately the items safe to retire."""
     lookup = {v: i for i, g in enumerate(groups) for v in g}
     actions, checks, blocked = set(), set(), set()
     all_ids = set(range(len(groups)))
+    git = {lookup[h] for word in ("pr", "main") if (h := digest(secret, "item:" + word)) in lookup}
     owners = set()
+    merged = set()
     for line in BREAK.split(prose(answer or "")):
         if not line.strip():
             continue
+        # A short commit ID may sit between the merge and its tree comparison.
+        if merged and MERGE_ID.fullmatch(line):
+            continue
+        # A URL path is not a second named subject.
+        line = re.sub(r"\]\(https?://[^\s)]+\)", "]", line)
         # Past failures belong to the before state. A later explicit failure
         # still invalidates the corresponding success.
         if re.match(r"^\s*(?:[-*]\s*)?(?:수정\s*전|변경\s*전|before)\s*[:：]", line, re.IGNORECASE):
             owners = set()
+            merged = set()
             continue
         # Do not lend one clause's evidence to a different named subject.
         clauses = re.split(
@@ -302,14 +332,21 @@ def missing(answer, secret, groups):
                 ids = exclusive
             if ids:
                 owners = ids
-            elif ALL.search(part) and CHECK.search(part):
+            elif ALL.search(part) and (CHECK.search(part) or NEGATIVE.search(part)):
                 owners = actions.copy()
-            elif not NEGATIVE.search(part) and not re.match(
-                r"^\s*(?:[-*]\s*)?(?:테스트|검증|확인|수정|변경|반영|처리|추가|적용|고쳤|통과|검사|\d+\s*[/개건]|tests?|verified|passed|fixed)",
-                part,
-                re.IGNORECASE,
+            elif NEGATIVE.search(part) and re.search(r"하나(?:는|가)|일부(?:는|가| 항목| 작업)|(?:one|some) of (?:them|these)", part, re.I):
+                # An unresolved subset with no names is ambiguous.
+                owners = actions.copy()
+            elif not FOLLOW_UP.search(part) and not re.search(
+                r"(?:검증|확인|테스트).{0,30}(?:실패|못했|하지 않)|\b(?:verification|checks?|tests?)\s+failed\b",
+                part, re.I,
             ):
                 owners = set()
+            # A source match can verify the immediately preceding joint PR/main
+            # merge. A different named check never inherits that association.
+            if merged and owners <= merged and owners and MATCH.search(part) and not exclusive:
+                owners = merged
+            merged = set()
             if not owners:
                 continue
             if BLOCKED.search(part) and REASON.search(part):
@@ -319,8 +356,16 @@ def missing(answer, secret, groups):
                 checks.difference_update(owners)
                 blocked.difference_update(owners)
             else:
+                if MERGE.search(part):
+                    merged = owners & git
+                    actions.update(merged)
+                if re.search(r"이력에.{0,50}포함(?:된|됐|되었)", part):
+                    actions.update(owners & git)
+                if MATCH.search(part) or CONFIRMED.search(part):
+                    checks.update(owners & git)
                 if ACTION.search(part):
                     actions.update(owners)
                 if CHECK.search(part):
                     checks.update(owners)
-    return [i + 1 for i in sorted(all_ids - ((actions & checks) | blocked))]
+    complete = (actions & checks) - blocked
+    return [i + 1 for i in sorted(all_ids - complete - blocked)], {i + 1 for i in complete}

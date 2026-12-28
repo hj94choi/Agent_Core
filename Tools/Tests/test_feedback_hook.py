@@ -141,6 +141,62 @@ class CorrectionIntake(unittest.TestCase):
                                    stop_hook_active=True), {})
         self.assertNotIn("unresolved", self.send("continue", turn_id="later"))
 
+    def test_verified_merge_survives_status_and_unrelated_caveat(self):
+        self.send("PR과 main을 검증해줘.")
+        answer = ("목표 2개 중 2개 완료 · 보류 0개.\n"
+                  "| PR 및 main 병합 | [PR #7](https://example.org/pull/7) 병합 완료. "
+                  "원격·로컬 main 커밋과 검증한 소스 일치 |\n"
+                  "일부 응답은 실패 항목으로 분류했습니다. 설치된 실행 파일은 변경하지 않았습니다.")
+        self.assertEqual(self.stop(answer), {})
+        self.assertNotIn("unresolved", self.send("continue", turn_id="next"))
+
+    def test_blocker_accounts_for_one_item_without_completing_it(self):
+        self.send("Alpha와 Beta를 수정해줘.")
+        self.assertEqual(self.stop("Alpha를 수정했고 검증했습니다. Beta는 권한이 없어서 검증 불가입니다."), {})
+        self.assertIn("1 earlier unresolved", self.send("continue", turn_id="next"))
+        self.assertIn("1 of 1", self.stop("Alpha를 수정했고 검증했습니다.", turn_id="next")["reason"])
+        self.assertEqual(self.stop("Beta를 수정했고 검증했습니다.", turn_id="next", stop_hook_active=True), {})
+        self.assertNotIn("unresolved", self.send("continue", turn_id="later"))
+
+    def test_unconfirmed_merge_or_later_failure_does_not_clear_gaps(self):
+        self.send("PR과 main을 검증해줘.")
+        for reply in ("목표 2개 중 2개 완료 · 보류 0개.", "PR #7을 main에 병합했습니다.",
+                      "PR과 main 병합을 검증할 예정입니다.", "> PR과 main 병합 완료 확인"):
+            self.assertIn("1, 2 of 2", self.stop(reply)["reason"])
+        self.assertIn("2 of 2", self.stop("PR과 main 병합 완료 확인. main 검증 실패.")["reason"])
+        self.assertIn("1 earlier unresolved", self.send("continue", turn_id="next"))
+        self.assertEqual(self.stop("main에 병합된 것을 확인했습니다.", turn_id="next"), {})
+        self.assertNotIn("unresolved", self.send("continue", turn_id="later"))
+
+    def test_new_task_cannot_clear_an_earlier_same_named_item(self):
+        self.send("Alpha와 Beta를 수정해줘.")
+        self.assertIn("2 of 2", self.stop("Alpha를 수정했고 검증했습니다.")["reason"])
+        self.send("Beta와 Delta를 수정해줘.", turn_id="other")
+        self.assertEqual(self.stop("Beta와 Delta를 수정했고 검증했습니다.", turn_id="other"), {})
+        self.assertIn("1 earlier unresolved", self.send("continue", turn_id="next"))
+
+    def test_merge_receipt_only_covers_the_named_targets(self):
+        self.send("PR과 main을 검증해줘.")
+        self.assertIn("2 of 2", self.stop("[PR #7](https://example.org/main) 병합 완료 확인.")["reason"])
+        answer = ("- PR #7 생성 및 main 병합\n- 병합 커밋 abc1234\n"
+                  "- 로컬·원격 main과 검증한 수정본의 소스 일치 확인")
+        self.assertEqual(self.stop(answer, stop_hook_active=True), {})
+        self.assertNotIn("unresolved", self.send("continue", turn_id="next"))
+
+    def test_later_uncertainty_does_not_confirm_a_named_result(self):
+        self.send("Alpha와 Beta를 수정해줘.")
+        done = "Alpha and Beta fixed and verified. "
+        for tail in ("However, the verification failed.", "하나는 미완료입니다."):
+            self.assertIn("1, 2 of 2", self.stop(done + tail)["reason"])
+        for tail in ("Beta는 진행 중입니다.", "Beta was never tested.", "Beta는 검증 전입니다."):
+            self.assertIn("2 of 2", self.stop(done + tail)["reason"])
+        self.assertIn("1 earlier unresolved", self.send("continue", turn_id="next"))
+
+    def test_request_verbs_are_not_separate_targets(self):
+        prompt = "그럼 누락 알림의 원인을 분석하고 개선해줘. PR과 main도 검증해줘."
+        self.assertIn("2 possible items", self.send(prompt))
+        self.assertIn("2 of 2", self.stop("원인을 확인해 수정했고 검증했습니다. PR 병합 완료 확인.")["reason"])
+
     def test_delegation_and_cancellation(self):
         self.assertIn("REVIEW", self.send("내 의뢰를 전부 수행하지 않았는데 질문을 하고있어. 자율적으로 진행해."))
         offer = "원인은 확인 누락이었습니다. 한 곳을 수정했고 검사에 통과했습니다. 나머지도 진행할까요?"

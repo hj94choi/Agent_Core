@@ -39,7 +39,7 @@ LIMIT = re.compile(
     r"(?:하지\s*(?:마|말)|없이|말고|금지)|읽기\s*전용|(?:only|just) explain|\bdo not (?:run|change|fix|edit)", re.I
 )
 TASK = re.compile(r"고쳐|수정해|수정하|개선해|구현해|추가해|추가하|검증해|테스트해|만들어|반영해|\b(?:fix|implement|verify|add|update)\b", re.I)
-UNFINISHED = re.compile(r"미완료|미검증|보류|확인하지 못|남았|확인할 수 없|차단|하지 않|권한이 없|unverified|pending|blocked", re.I)
+UNFINISHED = re.compile(r"미완료|미검증|보류(?!\s*0\s*[개건])|확인하지 못|남았|확인할 수 없|차단|하지 않|권한이 없|unverified|pending|blocked", re.I)
 TOTAL = re.compile(r"(?:전체|전부|모든|모두|다 끝).{0,24}(?:완료|해결|마쳤|끝냈|통과)|\b(?:all done|everything (?:is )?(?:complete|done))\b", re.I)
 NUMERIC = re.compile(r"(?m)^\s*(?:\d+[.)]|[-*])\s+")
 ACTION_LIMIT = re.compile(r"^(?:왜|어떻게|무엇|what|how|why).{0,160}\?\s*$", re.I)
@@ -178,16 +178,18 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
         position, auto, raw, resumed, report = row
         groups = load(raw)
         answer = items.prose(event.get("last_assistant_message") or "")
-        missing = items.missing(answer, salt, groups) if groups else []
+        missing, complete = items.assess(answer, salt, groups) if groups else ([], set())
         # A private adapter may supply a binding only after the actual, current
         # tests passed for every named item. This never comes from host JSON.
         reconciled = (resumed and not result and linked == (salt, groups)
                       and named_results(answer, salt, groups))
         if reconciled:
+            complete.update(missing)
             missing = []
         if checked_here and not result:
             # The adapter has reconciled current item evidence against the
             # tests completed after the response. Never clear inherited gaps.
+            complete.update(i for i in missing if i <= len(groups) - resumed)
             missing = [i for i in missing if i > len(groups) - resumed]
         reason = ""
         if auto and HANDOFF.search(answer) and not (items.BLOCKED.search(answer) or UNFINISHED.search(answer)):
@@ -205,13 +207,14 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
             else:
                 result = dict(decision="block", reason=(result.get("reason", "") + " " + issue).strip())
         # Only clear reminders, never certify success. Keep ambiguous, blocked and failed results open.
-        partial = (missing and not UNFINISHED.search(answer) and
-                   all(x not in str(result) for x in ("AUTO ", "ARTIFACT ", "UNVERIFIED", "handoff")))
-        if groups and ((not result and not missing and (reconciled or not UNFINISHED.search(answer))) or partial):
-            done = [g for i, g in enumerate(groups, 1) if i not in missing]
+        partial = missing and all(x not in str(result) for x in ("AUTO ", "ARTIFACT ", "UNVERIFIED", "handoff"))
+        if complete and (not result or partial):
             con.execute("BEGIN IMMEDIATE")
             for pos, prior in con.execute("SELECT rowid,remaining FROM turns WHERE session=? AND rowid<=? "
                                           "AND remaining!='[]'", (session, position)).fetchall():
+                # A new task can reuse a name. Only the inherited part of
+                # this turn can resolve a reminder from an earlier turn.
+                done = [groups[i - 1] for i in complete if pos == position or i > len(groups) - resumed]
                 before = load(prior)
                 after = [x for x in before if not any(set(x).intersection(g) for g in done)]
                 if after != before:
