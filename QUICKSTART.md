@@ -313,6 +313,49 @@ The first two values cover the requested behavior and preservation. The remainin
 
 Use stdout on exit 0 or 1. Exit 1 carries a valid negative or unconfirmed answer. On exit 2 withhold the answer and inspect stderr. For a longer reply, keep the checked fields intact and put any explanation outside them. A successful test verdict alone cannot establish delivery.
 
+#### Check several saved results together
+
+If the host retained the original receipt digest, pass `--receipt-sha256 HEX` to `test-evidence` for a single result. A different file at the same commit then fails before the command emits an answer. A record that claims errors without any corresponding error outcome also fails, even without the flag.
+
+For several answers, put 1 to 32 requests in a private JSON file. Save the SHA-256 of the exact manifest bytes separately at intake. Obtain each receipt digest from its producing run. Regenerating the digest from a suspect file cannot establish its identity.
+
+```json
+[
+  {
+    "id": "export",
+    "ref": "FULL_COMMIT",
+    "receipt": "export.json",
+    "sha256": "ORIGINAL_RECEIPT_SHA256",
+    "target": ["tests.Export.test_reopen"],
+    "control": ["tests.Export.test_existing"]
+  }
+]
+```
+
+Replace the placeholders with the reviewed 40-digit Git ID and 64-digit digest in lowercase hexadecimal. Add `base_ref` and `baseline_receipt` together if the audit compared revisions. Use unique short IDs and regular JSON files beside the manifest. Use simple filenames without folders or links.
+
+```sh
+python -I -B Tools/core.py test-evidence-batch --manifest jobs.json --sha256 MANIFEST_SHA256
+```
+
+Read the mapped [answer](#return-checked-values-directly) by request ID. Exit 0 means all groups passed. Exit 1 means at least one failed or remains unconfirmed. Exit 2 takes priority. An invalid manifest produces no answers. Missing, changed or invalid evidence yields `null` for that request only. Never treat partial results as approval to complete the batch.
+
+The command shares startup within one invocation. It reads each request independently, including repeated files with different test selections. It stores no results, runs no project code and verifies no signatures. The host still checks provenance and decides which files may be read.
+
+#### Reproduce the receipt checks with synthetic data
+
+From the repository root, run the [synthetic receipt tests](Tools/Tests/test_pinned_evidence.py).
+
+```sh
+python -B -m unittest Tools.Tests.test_pinned_evidence
+```
+
+The tests create temporary files. They check that a changed receipt loses its answer, a malformed request stops the batch before evaluation and a failed test remains visible. Two requests can select different target tests from one receipt without sharing verdicts.
+
+To compare startup locally, prepare a fixed set of synthetic receipts and record their digests at creation. Use the same files, interpreter and test selections for separate `test-evidence --answer --receipt-sha256` calls and one batch. Alternate order, time through JSON decoding, and check each answer and exit status before comparing medians. Measure preparation separately.
+
+This adapts the startup reuse principle of [Bazel workers](https://bazel.build/remote/persistent) and the binding of an artifact to its [subject digest](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations). It needs no background server or remote service. The host remains responsible for authenticating the expected digests.
+
 ## Reconcile delivery
 
 Use the original request to establish the accepted plan in the existing project record. Include every required user path, preservation check and delivery step. One lead reconciles changes in scope. The host supplies the plan, current target revisions and verified observations. A response, proposed change or review verdict alone cannot establish a pass.

@@ -3,16 +3,21 @@ from .contracts import _fields, _require, _source, _text
 from .delivery import _validate, delivery
 
 
-def test_evidence(receipt, commit, target, control, *, baseline=None, base=None):
+def _check_selection(target, control):
+    _require(target and control and len(set(target + control)) == len(target) + len(control),
+             "Name distinct target and preservation tests")
+
+
+def test_evidence(receipt, commit, target, control, *, baseline=None, base=None, expected_sha256=None):
     """Derive one outcome event and a bounded diagnostic from saved audit results."""
     from .contracts import checked_outcomes
     from .git_source import is_git_id
-    from .verification import baseline_receipt, compare_outcomes
+    from .receipts import baseline_receipt, compare_outcomes, read_pinned
 
     _require(is_git_id(commit), "Supply the full reviewed project commit")
-    _require(target and control and len(set(target + control)) == len(target) + len(control),
-             "Name distinct target and preservation tests")
-    report, proof = baseline_receipt(receipt)
+    _check_selection(target, control)
+    report, proof = (baseline_receipt(receipt) if expected_sha256 is None
+                     else read_pinned(receipt, expected_sha256))
     outcomes = checked_outcomes(report, commit)
     _require(set(target + control) <= set(outcomes), "A requested test is absent from this receipt")
 
@@ -48,6 +53,62 @@ def test_evidence(receipt, commit, target, control, *, baseline=None, base=None)
         if delta["still_failing"]:
             result["review"] = "Compare the two failure traces and revisit the attempted fix before retrying."
     return result
+
+
+def test_batch(manifest, digest):
+    """Check a bounded, independently pinned list. Never execute project code."""
+    import re
+    import stat
+    from .contracts import _names
+    from .git_source import SourceError, is_git_id
+    from .receipts import read_pinned
+
+    jobs, _ = read_pinned(manifest, digest)
+    _require(isinstance(jobs, list) and 1 <= len(jobs) <= 32, "Expected 1 to 32 evidence requests")
+    root = manifest.resolve(strict=True).parent
+    indexed = {}
+
+    def local(name):
+        _require(isinstance(name, str) and re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,119}\.json", name)
+                 and not re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM\d|LPT\d)\..*", name, re.I),
+                 "Use a local JSON filename")
+        return root / name
+
+    def regular(path):
+        info = path.lstat()
+        _require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                 and not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT,
+                 "Expected an unlinked evidence file")
+        return path
+
+    for job in jobs:
+        fields = ("id", "receipt", "sha256", "ref", "target", "control")
+        paired = isinstance(job, dict) and "baseline_receipt" in job
+        _fields(job, fields + (("baseline_receipt", "base_ref") if paired else ()))
+        key = job["id"]
+        _require(isinstance(key, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", key)
+                 and key not in indexed, "Expected unique request IDs")
+        _require(is_git_id(job["ref"]) and (not paired or is_git_id(job["base_ref"]))
+                 and isinstance(job["sha256"], str) and re.fullmatch("[0-9a-f]{64}", job["sha256"]),
+                 "Expected reviewed commits and a SHA-256 digest per request")
+        _require(all(job[field] and _names(job[field]) for field in ("target", "control")),
+                 "Name target and preservation tests")
+        _check_selection(job["target"], job["control"])
+        _require(not paired or job["ref"] != job["base_ref"], "Compare distinct revisions")
+        indexed[key] = (local(job["receipt"]), local(job["baseline_receipt"]) if paired else None)
+
+    results = {}
+    for job in jobs:
+        key = job["id"]
+        current, prior = indexed[key]
+        try:
+            results[key] = test_evidence(regular(current), job["ref"], job["target"], job["control"],
+                                         baseline=regular(prior) if prior else None, base=job.get("base_ref"),
+                                         expected_sha256=job["sha256"])
+        except (SourceError, ValueError, OSError, RecursionError):
+            # Never substitute a verdict or expose file paths on a failed read.
+            results[key] = None
+    return results
 
 
 def _check(event):
