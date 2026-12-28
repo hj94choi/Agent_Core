@@ -127,6 +127,9 @@ def source_options(parser, mode):
     parser.add_argument("--ref", help="Local commit or ref (default: HEAD)")
     if mode in (None, "instructions", "snapshot"):
         parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
+    if mode in (None, "instructions"):
+        parser.add_argument("--task-stdin", action="store_true",
+                            help="Read one UTF-8 task and return guidance for a host retaining verified Core rules.")
     if mode in (None, "prepare"):
         parser.add_argument("--live", action="store_true",
                             help="Read public GitHub main, using an explicit --ref as fallback")
@@ -448,6 +451,15 @@ def local_context(args, root):
                 f"## Custom instructions\n\n```text\n{instructions}\n```\n\n"
                 f"## Committed specification\n\n{specification}"
             )
+        elif args.task_stdin:
+            from Agent_Harness.task_scope import MAX_TEXT, instructions as task_instructions
+            raw = sys.stdin.buffer.read(4 * MAX_TEXT + 1)
+            if len(raw) > 4 * MAX_TEXT:
+                raise SourceError("Task input exceeds the byte limit.")
+            try:
+                output = task_instructions(raw.decode("utf-8-sig"), instructions) + "\n"
+            except ValueError as error:
+                raise SourceError("Expected one nonempty UTF-8 task.") from error
         else:
             output = instructions + "\n"
         if args.mode in ("instructions", "snapshot") and args.output:

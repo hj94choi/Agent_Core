@@ -8,7 +8,7 @@ import sqlite3
 import sys
 import unicodedata
 
-from . import feedback_items, feedback_scope
+from . import feedback_items, feedback_scope, task_scope
 from .feedback import _key, _location, observation, record, reported
 from .git_source import SourceError, git, resolve_commit
 from .verification import _unique_fields
@@ -112,7 +112,7 @@ def handle(event, repo, store):
                 prompt, re.IGNORECASE):
             feedback_scope.submit(store, cwd, event, "cancel the task", [])
             return {}
-        if feedback_scope.LIMIT.search(clean) or feedback_items.LIMIT_SCOPE.search(clean):
+        if not prompt.strip() or feedback_scope.LIMIT.search(clean) or feedback_items.LIMIT_SCOPE.search(clean):
             return context(SCREEN)
         signals = cues(prompt)
         if feedback_scope.REPORT.search(clean) or feedback_items.EXTRA_CUE.search(clean):
@@ -123,8 +123,9 @@ def handle(event, repo, store):
         hint = feedback_scope.submit(store, cwd, event, clean, targets)
         if targets:
             hint += f" Reconcile {len(targets)} possible items individually, including checks or concrete blockers."
+        level = task_scope.select_scope(prompt, minimum="thorough" if signals or hint else "light")
         if not signals:
-            return context(SCREEN + hint)
+            return context(task_scope.reminder(level) + hint)
         if not reported(repo, store, proof):
             if Path(git(repo, "rev-parse", "--show-toplevel").strip()).resolve() != repo:
                 raise SourceError("Select the project root.")
@@ -134,7 +135,8 @@ def handle(event, repo, store):
             record(repo, store, item)
             if not reported(repo, store, proof):
                 raise SourceError("Intake could not be verified.")
-        return context("REVIEW: possible correction flagged for this turn. " + SCREEN + hint)
+        return context("REVIEW: possible correction flagged for this turn. " + SCREEN + hint
+                       + " " + task_scope.FOCUS[level])
     active, answer = event.get("stop_hook_active"), event.get("last_assistant_message")
     if type(active) is not bool or (answer is not None and type(answer) is not str):
         raise ValueError

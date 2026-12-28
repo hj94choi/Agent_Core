@@ -106,6 +106,7 @@ Combining the two would couple ordinary checks to executor state and host restri
 | Task | Flow |
 | --- | --- |
 | [Prepare context](CHATGPT.md#prepare-context-in-an-executor) | `Tools/core.py prepare --live` retrieves only the public Specification and source identity via [context.py](Agent_Harness/context.py). For a reviewed local revision, [git_source.py](Agent_Harness/git_source.py) reads committed objects. The host supplies project instructions and other authorized context separately. |
+| [Choose guidance by task](QUICKSTART.md#choose-guidance-by-task) | The project hook adjusts reminders automatically. A host retaining verified rules can use `instructions --task-stdin`. Permissions and required checks stay in force. |
 | [Coordinate work](QUICKSTART.md#coordinate-a-substantial-change) | `Tools/core.py orchestrate` uses [orchestration.py](Agent_Harness/orchestration.py) to propose tasks and assess observations. The host controls dispatch. |
 | [Reconcile delivery](QUICKSTART.md#reconcile-delivery) | `Tools/core.py delivery` uses [delivery.py](Agent_Harness/delivery.py) to match evidence to the requested outcomes and target revisions. |
 | [Reuse project tests](QUICKSTART.md#reuse-a-project-test-receipt) | `Tools/core.py test-evidence` turns a saved test receipt into an [outcome](Agent_Harness/outcome.py) event and highlights regressions and persistent failures. |

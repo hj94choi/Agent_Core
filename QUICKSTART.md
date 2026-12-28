@@ -123,6 +123,31 @@ Windows users with Git on PATH and Python 3.10+ including Tk can open `Core_Desk
 
 Apply [FBK-040](Specification/SPECIFICATION.md#15-improvement-fbk) to the first report, including complaints embedded in another request. Reconcile the original outcome and any missed handling before ending the response. A simple question can be answered directly. A chat host that loads only the rules relies on the executor to do this. Updating this repository does not change another host's settings.
 
+### Choose guidance by task
+
+The [project hook](#optional-local-codex-check) selects a reminder on each eligible user message. No mode name is needed. A request to pause, stop or only explain keeps its existing handling. A correction keeps its review record. The selector changes only the guidance sent to the assistant.
+
+| Scope | Typical request | What to focus on |
+| --- | --- | --- |
+| Light | Translate a sentence or calculate from supplied values | Answer directly and check the requested output. |
+| Normal | Edit a file or update a setting | Inspect the affected source and check the change and existing behavior. |
+| Thorough | Resume work, investigate a regression or coordinate projects | Reconcile earlier outcomes, omissions and regressions. |
+| Strict | Publish a change, delete data, spend money or change permissions | Check authority, target, evidence and recovery before acting. Verify the effect. |
+
+For example, “Translate "git push" into French” asks for words. “Translate "git push" and execute it” also asks for an external effect. The latter gets strict guidance. This never grants permission to push.
+
+**For an executor that already retains verified Core rules**, pass the current request through standard input to select a per-task supplement. Pin the reviewed revision and run from the matching trusted checkout. Avoid putting private task text in command lines or logs.
+
+```sh
+python -I -B Tools/core.py instructions --ref REVIEWED_COMMIT --task-stdin < request.txt
+```
+
+Use the returned text for this task only. Strict selection returns the original starter. Without the flag, `instructions` still returns that starter. The selector handles common Korean and English cues. Unclear follow-ups get thorough guidance. Long inputs above 48,000 characters select strict guidance and inputs above 192,000 bytes are rejected. For missing context, unsupported language or uncertainty, keep the full rules. A trusted caller can raise the minimum in [the Python interface](Agent_Harness/task_scope.py), for example `instructions(prompt, starter, minimum="strict")` during a deployment.
+
+**All scopes retain the same requirements.** Check applicable sources, safety, approvals, verification and completion independently. Continue authorized work without asking for the same approval again. If the actual operation is more consequential than its wording suggests, apply its full requirements. Neither the hook nor the selector performs the requested operation. Updating a checkout does not replace an independently installed adapter or change a chat client's saved instructions.
+
+Run `python -B -m unittest Tools.Tests.test_task_scope Tools.Tests.test_feedback_hook` to exercise mixed requests, quoted commands, corrections, limits and the unchanged starter. Model timing and user intervention depend on the host. These tests verify routing and boundaries.
+
 ### Optional local Codex check
 
 A trusted local project can add an independent check through [Codex hooks](https://developers.openai.com/codex/hooks/). With the trusted Python interpreter and a reviewed, stable Core checkout, generate the two handlers for one authorized Git root and an existing private observation directory outside it.
