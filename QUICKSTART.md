@@ -137,6 +137,14 @@ The command prints JSON. It does not write configuration or start a session. Rev
 - `Stop` looks up that project and turn even if HEAD changed. When a flagged answer appears to lack a cause, action and result or concrete blocker, it asks the host to continue once. An active continuation gets only a warning. This may use host allowance. Wording can suppress a reminder but never changes an observation to PASS. Verify and settle the issue in its existing authorized record.
 - The hooks read event JSON from standard input (up to 1 MiB). They do not read transcripts or persist message text, replies, session names or paths. They use the existing bounded project observer below. A repeated event in the same turn counts once. Related hints across revisions do not prove a common cause. Storage or input errors surface as UNVERIFIED. A cue can miss reports or flag examples, so the rule applies independently of the cue list.
 
+#### Check Unicode in a Windows test runner
+
+A private Windows CPython runner that copies selected extensions needs `unicodedata.pyd` to run the feedback checks. The [staging helper](Agent_Harness/feedback_runtime.py) copies only that extension from the running interpreter's `DLLs` folder. It does not configure the host or start a process.
+
+Before starting the isolated interpreter, call `stage_unicode_extension(runner, expected_sha256=reviewed_digest)` with its fresh, resolved executable directory and an independently reviewed SHA-256 digest for that interpreter build. Keep the digest in trusted host configuration outside the project. After a Python update, verify the new extension before replacing the digest. If preparation fails, discard the temporary runner and report the check as unverified.
+
+Keep the existing isolation flags and access controls. Test with an import and a normalization assertion inside the runner, then confirm that an incorrect assertion still fails. A successful import in the parent process does not check the isolated copy.
+
 ### Check unfinished requests
 
 The [item detector](Agent_Harness/feedback_items.py) separates named corrections and simple task lists. The [follow-up check](Agent_Harness/feedback_scope.py) compares the reply with those items individually. For example, a verified fix for A cannot settle a missing B just because both were in one request. A same-session continuation in the same directory can surface unfinished items. Check the original instructions for their names and limits. A separate question does not resume a job.
