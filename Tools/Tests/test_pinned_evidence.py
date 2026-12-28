@@ -66,6 +66,8 @@ class PinnedEvidenceTests(unittest.TestCase):
                 self.assertEqual(self.batch(invalid), (2, None))
             for fields in (dict(id=""), dict(sha256=None), dict(target=[{}]), dict(control="other"),
                            dict(extra=1), dict(base_ref="b" * 40), dict(receipt="NUL.json"),
+                           dict(target=["target", "target"]), dict(control=["other", "other"]),
+                           dict(target=["other"]), dict(base_ref=self.ref, baseline_receipt="prior.json"),
                            dict(receipt="../now.json"), dict(receipt="C:now.json"),
                            dict(receipt=str(self.now)), dict(receipt="dir\\now.json")):
                 job = dict(self.job, id="two")

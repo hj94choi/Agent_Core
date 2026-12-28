@@ -3,6 +3,11 @@ from .contracts import _fields, _require, _source, _text
 from .delivery import _validate, delivery
 
 
+def _check_selection(target, control):
+    _require(target and control and len(set(target + control)) == len(target) + len(control),
+             "Name distinct target and preservation tests")
+
+
 def test_evidence(receipt, commit, target, control, *, baseline=None, base=None, expected_sha256=None):
     """Derive one outcome event and a bounded diagnostic from saved audit results."""
     from .contracts import checked_outcomes
@@ -10,8 +15,7 @@ def test_evidence(receipt, commit, target, control, *, baseline=None, base=None,
     from .receipts import baseline_receipt, compare_outcomes, read_pinned
 
     _require(is_git_id(commit), "Supply the full reviewed project commit")
-    _require(target and control and len(set(target + control)) == len(target) + len(control),
-             "Name distinct target and preservation tests")
+    _check_selection(target, control)
     report, proof = (baseline_receipt(receipt) if expected_sha256 is None
                      else read_pinned(receipt, expected_sha256))
     outcomes = checked_outcomes(report, commit)
@@ -89,6 +93,8 @@ def test_batch(manifest, digest):
                  "Expected reviewed commits and a SHA-256 digest per request")
         _require(all(job[field] and _names(job[field]) for field in ("target", "control")),
                  "Name target and preservation tests")
+        _check_selection(job["target"], job["control"])
+        _require(not paired or job["ref"] != job["base_ref"], "Compare distinct revisions")
         indexed[key] = (local(job["receipt"]), local(job["baseline_receipt"]) if paired else None)
 
     results = {}
