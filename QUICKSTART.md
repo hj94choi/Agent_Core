@@ -9,7 +9,7 @@
 | Reviewing a result or resuming work | [Review a project change](#review-a-project-change) · [Reconcile delivery](#reconcile-delivery) |
 | Diagnosing a problem | [Respond to corrections](#respond-to-corrections) · [Local observations](#learn-from-project-work) · [Core Desk](#core-desk) |
 | Testing Core itself | [Fast checks](#fast-checks) · [Verify Agent Core changes](#verify-agent-core-changes) |
-| Working on UI, integrations or builds | [Responsive web](Engineering_Standards/UI_STANDARD.md#responsive-web-design) · [MCP and APIs](Engineering_Standards/AI_TOOL_ADOPTION.md#tools-mcp-and-api-calls) · [Build time](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time) |
+| Working on UI, integrations or builds | [Desktop window controls](Engineering_Standards/UI_STANDARD.md#desktop-window-controls) · [Responsive web](Engineering_Standards/UI_STANDARD.md#responsive-web-design) · [MCP and APIs](Engineering_Standards/AI_TOOL_ADOPTION.md#tools-mcp-and-api-calls) · [Build time](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time) |
 
 ## Start in an AI host
 

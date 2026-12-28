@@ -101,7 +101,7 @@ For an update-readiness or update-success claim, select checks from the actual i
 
 Verify the requested scope: relevant tests, actual execution, key UI behavior, preserved settings and icon display. Compilation alone is insufficient. Record limitations if actual Windows testing is unavailable.
 
-For a packaged UI, repeat the [affected control and window checks](UI_STANDARD.md#verification) in the staged executable. Record the packaged result separately from the development run.
+For a packaged UI, repeat the [affected control and window checks](UI_STANDARD.md#verification) in the staged executable. Record the packaged result separately from the development run. For desktop applications, require an outcome for each applicable [title bar action](UI_STANDARD.md#desktop-window-controls) before marking the window verified.
 
 ## Reduce clone, update and repeat build time
 
