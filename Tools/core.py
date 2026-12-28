@@ -67,6 +67,15 @@ def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()
     return int(result["status"] == "HOLD")
 
 
+def _evidence_answer(report):
+    """Project a freshly checked report onto the fixed final-answer schema."""
+    event = report["event"]
+    changes = ("regressed", "still_failing", "recovered")
+    counts = [report["comparison"][key]["count"] for key in changes] if "comparison" in report else [0, 0, 0]
+    return [event["target"], event["control"], report["tests"], report["failed"]["count"],
+            report["unconfirmed"]["count"], *counts]
+
+
 def local_copy(args):
     from Agent_Harness.workspace import recovery_copy
     digest = args.sha256 if args.mode == "recover" else None
@@ -183,6 +192,8 @@ def command_parser():
     outcome = command("outcome", "Assess one project result and its corrections from JSON on stdin.")
     outcome.add_argument("--accepted", required=True, help="Original delivery commitment saved at intake")
     evidence = command("test-evidence", "Summarize saved project test results for one outcome without running tests.")
+    evidence.add_argument("--answer", action="store_true",
+                          help="Emit only the final JSON array of two verdicts and six test ID counts.")
     evidence.add_argument("--receipt", required=True, type=Path, help="Final scoped audit JSON file")
     evidence.add_argument("--ref", required=True, help="Reviewed full project commit")
     evidence.add_argument("--target-test", required=True, action="append", help="Requested behavior test ID. Repeatable.")
@@ -240,7 +251,10 @@ def main(argv=None, *, root=ROOT):
         except (SourceError, ValueError, OSError, RecursionError) as error:
             print(f"Agent Core: {error}", file=sys.stderr)
             return 2
-        print(json.dumps(report))
+        if args.answer:
+            print(json.dumps(_evidence_answer(report), separators=(",", ":")))
+        else:
+            print(json.dumps(report))
         return int(any(report["event"][key] != "PASS" for key in ("target", "control")))
     if args.mode in ("protect", "recover"):
         return local_copy(args)
