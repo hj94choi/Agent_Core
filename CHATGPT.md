@@ -193,6 +193,19 @@ Try “Give 3/8 as a percentage to one decimal place.” Look for a successful c
 
 This is a model-selected check. The script computes from the data it receives. It cannot authenticate a copied result or confirm that a job ran. A correct answer or a tool icon alone cannot establish which code executed. For independently bound evidence use the [executor check](#verify-a-computable-answer). See [observed coverage and overhead](EVALUATION.md#automatic-checks-in-chat).
 
+### Check saved test results automatically
+
+For a client that can run code, add this rule next to the calculation rule above. Save your old text first.
+
+> When asked to judge saved test results, automatically compare the exact bytes against independently recorded SHA-256 values and the reviewed commit. Use verify-test-receipts or an allowed built-in code tool. Check multiple results in one call. Mark missing, mismatched or unsupported items unverified. When reasons are allowed and safe, show the first eight digits of the computed hashes. Skip unrelated requests and respect tool bans. Never rerun tests, upload private data, add cost or expand access.
+
+- **Local skills.** Copy [verify-test-receipts](Skills/verify-test-receipts/) to a new directory of that name in your trusted skills directory. The inline checker needs only Python. To support [Core manifests](QUICKSTART.md#check-several-saved-results-together), also copy `Tools/core.py` and the following `Agent_Harness/` files under the skill's `scripts/` directory, preserving those two subdirectories. Use `__init__.py`, `contracts.py`, `delivery.py`, `git_source.py`, `outcome.py` and `receipts.py` from the same reviewed revision. Never load code from the project under test.
+- **Built-in code tools.** Use only data already authorized for that client. Compute full digests over the exact supplied bytes, without trimming or reformatting. Check each commit and digest before interpreting that result. If the client cannot validate the full audit format, leave the audit unverified. An exit code alone establishes no project verdict.
+
+Start a new chat. Try one known-good process record and a second copy with one byte changed but the same saved digest. Only the first can be trusted against that digest. Try translating the same text to check that verification stays off. Inspect tool output separately from the answer. Shared context or an answer alone cannot establish the number of calls. To undo the change, restore the prior rule and remove only the installation you added.
+
+Reproduce the [inline cases](Tools/Tests/test_receipt_client.py) and [manifest cases](Tools/Tests/test_pinned_evidence.py) with `python -B -m unittest Tools.Tests.test_receipt_client Tools.Tests.test_pinned_evidence`. The checks cover single and grouped inputs, mixed validity, mutated bytes and missing evidence. They test the readers, not model selection.
+
 ### Restore native checks on Windows
 
 If `codex exec` answers correctly but cannot launch the [installed skill](#automatic-checks-in-chat), check the sandbox first. The following probe uses the read-only profile and includes managed requirements. Run it in PowerShell with a compatible CLI (0.162.0 or later).
