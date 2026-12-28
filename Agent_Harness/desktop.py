@@ -6,7 +6,7 @@ import math
 import re
 
 from .contracts import _unique_fields
-from .git_source import SourceError, git_bytes
+from .git_source import SourceError, blob_batch, git_bytes
 
 PLAN = "Desktop_Windows.json"
 REPORT = "_build/Desktop_Controls.json"
@@ -151,15 +151,34 @@ def _validate(plan, raw, report, tracked, locate, digest):
             raise type(exc)(f"{label}/{exc}") from exc
 
 
-def desktop_source(path):
-    """Conservative hints for unregistered desktop projects. Other stacks use a plan."""
-    suffix = path.suffix.lower()
-    entry = path.name.lower()
-    if (suffix not in {".xaml", ".axaml", ".csproj", ".vbproj", ".fsproj", ".pyw"}
-            and entry not in {"app.py", "main.py", "__main__.py", "package.json"}):
+def _python_entry(text):
+    """Ignore imports and calls in comments and examples without importing the project."""
+    import io
+    import tokenize
+
+    code = []
+    try:
+        stream = io.StringIO(text.decode("utf-8-sig", errors="replace"))
+        for token in tokenize.generate_tokens(stream.readline):
+            if token.type not in (tokenize.STRING, tokenize.COMMENT):
+                code.append(token.string)
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        pass  # A truncated prefix can still contain a complete entry point.
+    code = " ".join(code)
+    if not re.search(r"\b(?:from|import)\s+(?:tkinter|customtkinter|PySide[26]|PyQt[56])\b", code):
         return False
-    with path.open("rb") as src:
-        text = src.read(65536).replace(b"\0", b"")
+    constructors = {"Tk", "CTk", "QApplication"}
+    constructors.update(re.findall(r"\b(?:Tk|CTk|QApplication)\s+as\s+(\w+)", code))
+    return any(call in constructors for call in re.findall(r"\b(\w+)\s*\(", code))
+
+
+def desktop_source(path, data=None):
+    """Conservative hints for unregistered desktop projects. Other stacks use a plan."""
+    suffix, entry = path.suffix.lower(), path.name.lower()
+    if data is None:
+        with path.open("rb") as src:
+            data = src.read(65536)
+    text = data[:65536].replace(b"\0", b"")
     if entry == "package.json":
         try:
             config = json.loads(text.decode("utf-8-sig"))
@@ -169,13 +188,37 @@ def desktop_source(path):
                 and any(isinstance(config.get(key), dict) and "electron" in config[key]
                         for key in ("dependencies", "devDependencies")))
     if suffix in {".py", ".pyw"}:
-        return bool(re.search(rb"(?m)^\s*(?:from|import)\s+(?:tkinter|customtkinter|PySide[26]|PyQt[56])\b", text)
-                    and re.search(rb"\b(?:Tk|CTk|QApplication)\s*\(", text))
+        return _python_entry(text)
     text = re.sub(rb"<!--.*?(?:-->|\Z)", b"", text, flags=re.S)
     if suffix in {".xaml", ".axaml"}:
         return bool(re.search(rb"<(?:\w+:)?Window(?:\s|/?>)", text))
     return bool(re.search(rb"<Use(?:WPF|WindowsForms)>\s*true\s*</", text, re.I)
                 and re.search(rb"<OutputType>\s*WinExe\s*</", text, re.I))
+
+
+def desktop_inputs(root, files, before, index, sizes):
+    """A worktree edit must not hide a marker in HEAD or the index."""
+    found, pending = set(), []
+    for name, path in files.items():
+        if (path.suffix.lower() not in {".xaml", ".axaml", ".csproj", ".vbproj", ".fsproj", ".pyw"}
+                and path.name.lower() not in {"app.py", "main.py", "__main__.py", "package.json"}):
+            continue
+        if desktop_source(path):
+            found.add(name)
+            continue
+        versions = {index[name]}
+        if name in before:
+            versions.add(before[name][0])
+        for oid in versions:
+            if sizes[oid] <= _LIMIT:
+                pending.append((name, path, oid))
+    for start in range(0, len(pending), 8):
+        group = pending[start:start + 8]
+        blobs = blob_batch(root, [oid for _, _, oid in group])
+        for data, (name, path, _) in zip(blobs, group):
+            if desktop_source(path, data):
+                found.add(name)
+    return found
 
 
 def inspect_desktop(root, before, index, required, desktop_files, locate, digest):

@@ -7,7 +7,7 @@ import os
 from pathlib import Path, PureWindowsPath
 import stat
 
-from .desktop import desktop_source, inspect_desktop
+from .desktop import desktop_inputs, inspect_desktop
 from .git_source import SourceError, git, git_bytes, is_git_id, resolve_commit
 from .verification import regular_files, shrunk
 
@@ -71,7 +71,7 @@ def audit_workspace(root, *, desktop=False):
                 raise SourceError("Missing index blob.")
             sizes[oid] = int(fields[2])
     findings = []
-    desktop_files = set()
+    files = {}
     for path in sorted(before.keys() | index.keys()):
         base = before.get(path, (None, 0))[1]
         staged = sizes.get(index.get(path), 0)
@@ -85,8 +85,9 @@ def audit_workspace(root, *, desktop=False):
             findings.append(["WORKTREE_REMOVED", path])
         elif shrunk(max(base, staged), actual.stat().st_size):
             findings.append(["WORKTREE_SHRUNK", path])
-        if actual is not None and desktop_source(actual):
-            desktop_files.add(path)
+        if actual is not None:
+            files[path] = actual
+    desktop_files = desktop_inputs(root, files, before, index, sizes)
     caption = inspect_desktop(root, before, index, desktop, desktop_files,
                               lambda name: _regular_path(root, name), _digest)
     if caption is not None and caption["status"] != "PASS":

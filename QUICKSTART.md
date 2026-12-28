@@ -265,7 +265,7 @@ Use the [window control standard](Engineering_Standards/UI_STANDARD.md#desktop-w
 python -B Tools/core.py verify --repo PROJECT --desktop
 ```
 
-Plain `verify --repo` and Core Desk diagnosis include this check automatically for a root `Desktop_Windows.json` or recognized tracked or staged files. Hints include Window elements in XAML, WPF or WinForms WinExe projects, common Tk or Qt Python entry points and Electron packages with a main entry. Detection reads the first 64 KiB of candidate files. Keep `--desktop` in project verification so an unfamiliar stack or a missing inventory cannot silently skip this check.
+Plain `verify --repo` and Core Desk diagnosis include this check automatically for a root `Desktop_Windows.json` or recognized tracked or staged files. Hints include Window elements in XAML, WPF or WinForms WinExe projects, common Tk or Qt Python entry points and Electron packages with a main entry. Detection examines the first 64 KiB of each candidate and checks Git blobs up to 1 MiB for markers hidden by working edits. Keep `--desktop` in project verification so an unfamiliar stack or a missing inventory cannot silently skip this check.
 
 1. Commit a reviewed `Desktop_Windows.json` at the project root. Name every affected window, all relevant tracked source, test and build inputs, and distinct build files. Use literal root-relative paths with forward slashes. Include every detected input. Omit `packaged` only for a project without a package. The optional metrics below are illustrative, in logical pixels.
 

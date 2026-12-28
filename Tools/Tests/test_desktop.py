@@ -102,6 +102,9 @@ class DesktopProject(unittest.TestCase):
                 ("app.csproj", b"<OutputType>WinExe</OutputType><UseWPF>true</UseWPF>", True),
                 ("main.py", b"from PySide6.QtWidgets import QApplication\napp = QApplication([])", True),
                 ("app.py", b"import tkinter as tk\nwindow = tk.Tk()", True),
+                ("main.py", b"\xef\xbb\xbffrom PyQt6.QtWidgets import QApplication as App\napp = App([])", True),
+                ("main.py", b'"""\nimport tkinter\nwindow = tkinter.Tk()\n"""', False),
+                ("main.py", b"import tkinter\n# window = tkinter.Tk()", False),
                 ("main.py", b"import tkinter\nprint('installed')", False),
                 ("package.json", b'{"main":"main.js","devDependencies":{"electron":"1"}}', True),
                 ("package.json", b'{"main":"main.js","scripts":{"test":"electron"}}', False)):
@@ -109,6 +112,16 @@ class DesktopProject(unittest.TestCase):
                 path = self.root / name
                 path.write_bytes(body)
                 self.assertEqual(desktop_source(path), expected)
+
+    def test_unstaged_copy_cannot_hide_staged_desktop_entry(self):
+        (self.root / "app.txt").write_bytes(b"ordinary project")
+        self.commit()
+        script = self.root / "main.py"
+        marker = b"import tkinter as tk\nroot = tk.Tk()"
+        script.write_bytes(marker)
+        self.git("add", "main.py")
+        script.write_bytes(b"print(123)".ljust(len(marker)))
+        self.assertIn("Desktop_Windows.json", self.verify(1)["desktop"]["reason"])
 
     def test_unknown_stack_and_automatic_window_detection(self):
         (self.root / "app.txt").write_bytes(b"ordinary project")
