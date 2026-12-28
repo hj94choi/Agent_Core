@@ -85,6 +85,12 @@ def checked_outcomes(prior, base):
             or not outcomes or not _valid_report(prior, prior["expected_tests"], required)
             or any(v in ("UNVERIFIED", "NOT_RUN") for v in outcomes.values())):
         raise SourceError("Baseline test inventory is incomplete.")
+    # The runner records ERROR last. A method can have multiple failing
+    # subtests, but no later label can hide every error on a complete run.
+    labels = set(outcomes.values())
+    if (prior["errors"] and "ERROR" not in labels
+            or prior["failures"] and labels.isdisjoint(("FAIL", "ERROR"))):
+        raise SourceError("Failure counters have no matching test outcome.")
     passed = all(value == "PASS" for value in outcomes.values())
     if (passed == any(prior[k] for k in _COUNTERS.values())
             or (prior["status"], prior["exit"]) != (("PASS", 0) if passed else ("FAIL", 1))):

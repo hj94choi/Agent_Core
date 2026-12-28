@@ -16,6 +16,7 @@ from .context import INSTRUCTION_LIMIT, SPECIFICATION, read_context
 from .contracts import (ROLE_NAMES, _COUNTERS, _names, _unique_fields,
                         _valid_report, checked_outcomes)
 from .git_source import SourceError, blob_batch, git, git_bytes, resolve_commit
+from .receipts import baseline_receipt, compare_outcomes
 from .unittest_runner import cases, run_suite
 
 
@@ -310,35 +311,6 @@ def baseline_outcomes(path, base):
     """Read one reviewed audit receipt. It may add obligations, never satisfy them."""
     prior, digest = baseline_receipt(path)
     return checked_outcomes(prior, base), digest
-
-
-def baseline_receipt(path):
-    with path.open("rb") as source:
-        data = source.read(1_048_577)
-    if len(data) > 1_048_576:
-        raise SourceError("Baseline receipt exceeds 1 MiB.")
-    try:
-        prior = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
-    except (ValueError, RecursionError) as error:
-        raise SourceError("Expected one baseline JSON receipt.") from error
-    return prior, hashlib.sha256(data).hexdigest()
-
-
-def compare_outcomes(before, receipt):
-    """Report lost coverage separately from observed changes in test results."""
-    if "outcomes" not in receipt or receipt["status"] == "UNVERIFIED":
-        return {"missing": receipt["missing"]} if receipt.get("missing") else {}
-    after = receipt["outcomes"]
-    return {
-        "added": sorted(after.keys() - before.keys()),
-        "regressed": sorted(k for k, v in before.items()
-                            if v == "PASS" and after[k] in ("FAIL", "ERROR")),
-        "recovered": sorted(k for k, v in before.items()
-                            if v in ("FAIL", "ERROR") and after[k] == "PASS"),
-        "still_failing": sorted(k for k, v in before.items()
-                                if v in ("FAIL", "ERROR") and after[k] in ("FAIL", "ERROR")),
-        "unconfirmed": sorted(k for k, v in after.items() if v not in ("PASS", "FAIL", "ERROR")),
-    }
 
 
 def project_receipt(child, request, commit):

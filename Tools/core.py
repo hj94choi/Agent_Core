@@ -195,11 +195,15 @@ def command_parser():
     evidence.add_argument("--answer", action="store_true",
                           help="Emit only the final JSON array of two verdicts and six test ID counts.")
     evidence.add_argument("--receipt", required=True, type=Path, help="Final scoped audit JSON file")
+    evidence.add_argument("--receipt-sha256", help="Check the exact current receipt against its saved digest.")
     evidence.add_argument("--ref", required=True, help="Reviewed full project commit")
     evidence.add_argument("--target-test", required=True, action="append", help="Requested behavior test ID. Repeatable.")
     evidence.add_argument("--control-test", required=True, action="append", help="Preservation test ID. Repeatable.")
     evidence.add_argument("--baseline-receipt", type=Path, help="Original baseline file used by audit")
     evidence.add_argument("--base-ref", help="Reviewed full baseline commit")
+    batch = command("test-evidence-batch", "Return checked answers for a pinned list of local test receipts.")
+    batch.add_argument("--manifest", required=True, type=Path, help="Local JSON list of 1 to 32 requests")
+    batch.add_argument("--sha256", required=True, help="Reviewed SHA-256 of the request list")
     delivery = command("delivery", "Reconcile a plan and its receipts from JSON on stdin.")
     delivery.add_argument("--accepted", help="Commitment saved at intake, independent of receipts")
     delivery.add_argument("--sessions", type=int, help="Plan assignments for 0 to 4 total host slots")
@@ -243,11 +247,25 @@ def main(argv=None, *, root=ROOT):
         return coordinate(args.mode)
     if args.mode == "outcome":
         return coordinate(args.mode, accepted=args.accepted)
+    if args.mode == "test-evidence-batch":
+        from Agent_Harness.outcome import test_batch
+        try:
+            reports = test_batch(args.manifest, args.sha256)
+        except (SourceError, ValueError, OSError, RecursionError) as error:
+            print(f"Agent Core: {error}", file=sys.stderr)
+            return 2
+        answers = {key: _evidence_answer(report) if report is not None else None
+                   for key, report in reports.items()}
+        print(json.dumps(answers, separators=(",", ":")))
+        if None in answers.values():
+            return 2
+        return int(any(answer[:2] != ["PASS", "PASS"] for answer in answers.values()))
     if args.mode == "test-evidence":
         from Agent_Harness.outcome import test_evidence
         try:
             report = test_evidence(args.receipt, args.ref, args.target_test, args.control_test,
-                                   baseline=args.baseline_receipt, base=args.base_ref)
+                                   baseline=args.baseline_receipt, base=args.base_ref,
+                                   expected_sha256=args.receipt_sha256)
         except (SourceError, ValueError, OSError, RecursionError) as error:
             print(f"Agent Core: {error}", file=sys.stderr)
             return 2
