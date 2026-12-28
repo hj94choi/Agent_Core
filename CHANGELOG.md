@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Choose guidance by task
+
+- The project prompt hook now [selects a reminder](QUICKSTART.md#choose-guidance-by-task) for the current task. Verified hosts can request a scoped supplement instead of repeating the starter for each task. Plain `instructions` and strict tasks keep the original starter.
+- [Regression cases](Tools/Tests/test_task_scope.py) separate a quoted command from a request to execute it. The selector does not change host permissions or completion checks.
+
 ### Check desktop window controls automatically
 
 - Plain `verify --repo` and Core Desk diagnosis now check [desktop measurements](QUICKSTART.md#verify-desktop-controls) for registered and recognized projects. Missing controls, failed hit tests or effects, and missing or stale evidence block a pass. The CLI exits nonzero.
