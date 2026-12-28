@@ -6,6 +6,8 @@ Design compact, readable, accessible applications around their actual tasks. The
 
 For a new or changed interface, identify each affected role in the content area, dialogs and window frame. Match labels, inputs, buttons, rows and status text to the project's accepted styles or comparable controls. Where no counterpart exists, use the [visual system](#visual-system) as a starting point. Apply the [readability and spacing checks](#readability-and-spacing-in-applications-and-on-the-web) when defining shared styles and check where local or platform defaults override them.
 
+For desktop work, [resolve the title bar](#desktop-window-controls) for each affected window before implementation, including dialogs and companion windows. Include the frame in the acceptance criteria even if the framework draws it.
+
 For a focused fix, preserve the accepted layout outside the affected path. For a redesign, separate the principles users rely on from the presentation they want to change. Compare the current view, a small refinement and a different interaction with the same representative content. Look for one relevant improvement in current platform guidance or comparable products. Record the source, date and reason for adopting or rejecting it. Keep personal preferences in their approved context.
 
 For example, compare an expanding log with a fixed summary and an optional separate log view. Measure steps to diagnose a failure, visible rows and movement of primary controls. Check narrow widths, scaling, keyboard navigation, non-color cues and recovery after an error. Explain the strongest drawback of the recommended option and what result would change it. Apply the choice to the requested scope. Verify the [rendered result and interaction](#verification) before claiming improvement.
@@ -84,9 +86,15 @@ Name the task the user finds difficult, such as matching a value to its heading 
 - **Preserve meaning.** Reuse accessible state cues. If color alone is insufficient, consider a compact shape with an accessible name. Keep unrelated fields free of duplicate labels. On translucent surfaces, check boundaries against bright, dark and busy backgrounds with fills and markers present. Inspect inherited opacity, clipping and scaling. Keep guides distinct from active regions.
 
 
-## Custom title bars
+## Desktop window controls
 
-Use native window controls unless a custom header is explicitly chosen. Integrate a custom title bar with the outer window: no detached panel margin, border or rounded lower corners; follow the real outer shape at the upper corners. Put the app icon and title on the left and necessary window controls on the right. Keep pointer hover/press effects restrained, avoid persistent decorative mouse-focus borders, and retain visible keyboard focus. Preserve moving, resizing, minimizing, maximizing/restoring, closing and supported native Snap behavior. Do not silently substitute a native title bar for an approved custom-header requirement. Verify actual window controls, DPI, accessibility and appearance on supported Windows hosts separately from source or simulated GUI checks.
+Start with the window's intended behavior and the approved design for its role. A matching project or owner reference already selects the caption style. Apply it without waiting for the request to repeat it. Use native controls where the platform requires them or no design is specified. Record the reason for any departure, including accessibility constraints.
+
+For a resizable main window, expect minimize, maximize, restore and close. List the expected actions before inspecting the implementation. Account for each action, even when maximize and restore share a button. Document exceptions by role, such as a fixed dialog with only a close button or an application that closes to the tray.
+
+### Custom title bars
+
+Fit the title bar to the outer frame. Follow the top corners and keep the lower edge flush with the content. Place the icon and title on the left and the window controls on the right. Keep hover and press effects restrained, avoid persistent mouse-focus borders and retain visible keyboard focus. Preserve moving, resizing and supported native Snap behavior. Verify appearance, DPI and accessibility on supported hosts separately from simulated checks.
 
 ## Appearance modes and shared dark reference tokens
 
@@ -147,7 +155,13 @@ Store style resources within the owning package. Preserve technology-native reso
 
 ## Verification
 
-In the running interface, check a representative control for each [affected role](#choosing-a-design-direction). Review the content area separately from the title bar. A title bar can match while form labels fall back to a different font. Mark any unobserved role UNVERIFIED.
+For desktop windows, check **every** expected [window control](#desktop-window-controls) separately in the development build and each applicable packaged build. Record the build, window, state, scale, expected target and observed result.
+
+1. Compare the visible glyph and clickable area with the reference. Measure the title bar height, target and glyph sizes, alignment, gaps and edge insets in each supported window state, including maximized where available. Check hover, press, accessible names and keyboard focus. Include the smallest supported width and relevant display scaling.
+2. Exercise the center and inside edge of each target. Check that neighboring drag and resize areas do not activate it. Verify minimize and return, maximize and restore to the prior bounds, and the intended close behavior. Check platform snapping where supported. A hit-test code alone cannot establish that a snap menu appeared.
+3. Add a regression case to the project's existing checks. Reject a visible but inert button, an overlapping target or a missing restore action. Accept a documented close-only dialog. An observed mismatch fails the check. Missing observations remain UNVERIFIED. Neither result permits a passing window check, even when the body passes or a screenshot looks correct.
+
+In the running application's content area, check a representative control for each [affected role](#choosing-a-design-direction). Review the content area separately from the title bar. A title bar can match while form labels fall back to a different font. Mark any unobserved role UNVERIFIED.
 
 - For each role, compare expected and rendered bounds, corner radius, border, padding, visible gaps, font family and fallback, size and units, weight and line height. Exercise applicable states such as focused, selected and disabled. Check that the expected cues appear, remain distinct and leave room for the text.
 - Keep the expected roles and values independent of the implementation under test. Confirm that omitting a role or changing a control to the wrong style fails the comparison. Include an allowed variation to check that the comparison respects text scaling.

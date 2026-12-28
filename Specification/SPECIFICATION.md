@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.28.1
+**Version:** 0.28.2
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -136,6 +136,8 @@ Protect credentials, personal and employer information, project data and local-o
 ### VIS-010 — Separate observed visuals from guesses
 
 Design around the primary user task. Preserve unrequested elements. Inspect rendered content, hierarchy, geometry and interaction. For web changes check relevant wide and narrow layouts, keyboard and touch paths, slow or missing data, overflow and loading cost. Do not infer GUI or visual acceptance from a static check; disclose unavailable real-host checks.
+
+For new or changed desktop interfaces, resolve the title bar from the applicable project and owner references before using a platform default. For each affected window, check minimize, maximize, restore and close separately from the content area. Verify their visible bounds, hit targets and effects in the running application and any packaged build. Explain intentional omissions. Missing evidence leaves the affected check unverified.
 
 ## 13. Numerical results [NUM]
 
