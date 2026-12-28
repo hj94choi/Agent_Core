@@ -275,6 +275,11 @@ MERGE = re.compile(r"병합(?:했|됐|되었|된|\s*완료|[. ]*$)|\bmerged\b", 
 MERGE_ID = re.compile(r"^\s*(?:[-*]\s*)?병합 커밋\s+[0-9a-f]{7,40}\s*$", re.I)
 MATCH = re.compile(r"(?:커밋|소스|트리)\s*(?:이|가|와|과)?\s*일치(?:했|함|합니다|\s*확인|\s*[.|]|$)")
 CONFIRMED = re.compile(r"확인(?:\s*[.|]|$)")
+# A hypothetical outcome is neither a check nor a later failure.
+CONDITION = re.compile(
+    r"(?:미완료|미검증|미확인|보류|실패|누락|차단|완료|통과)"
+    r"(?:이면|라면|일\s*경우|하면|한다면|했다면|할\s*경우|되면|된다면|될\s*경우|했을\s*때)(?=[\s,.:]|$)"
+)
 FOLLOW_UP = re.compile(
     r"^\s*(?:[-*]\s*)?(?:테스트|검증|확인|수정|변경|반영|처리|추가|적용|고쳤|통과|검사|실패|미완료|미검증|보류|"
     r"아직|실제로|이후|하지만|다만|다시|최종|미확인|권한|차단|남은|나머지|"
@@ -314,6 +319,14 @@ def assess(answer, secret, groups):
             line,
         )
         for part in clauses:
+            condition = CONDITION.search(part)
+            if condition and not NEGATIVE.search(part[:condition.start()]):
+                owners = set()
+                merged = set()
+                # Still inspect an explicit failure after the condition.
+                part = part[condition.end():].lstrip(" ,:")
+                if not NEGATIVE.search(part):
+                    continue
             # Lists before "among" describe the request, not a successful fix.
             part = re.split(r"\s+(?:중에서|중|가운데)\s+|\bonly\s+", part, flags=re.IGNORECASE)[-1]
             ids = set()
