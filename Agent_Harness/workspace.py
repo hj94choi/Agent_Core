@@ -42,7 +42,7 @@ def _regular_path(root, name, *, create=False):
     return path
 
 
-def audit_workspace(root, *, desktop=False):
+def audit_workspace(root, *, desktop=False, design=False):
     """Include staged edits, staged additions and losses hidden by an unstaged copy."""
     root = _root(root)
     head = resolve_commit(root, "HEAD")
@@ -92,11 +92,25 @@ def audit_workspace(root, *, desktop=False):
                               lambda name: _regular_path(root, name), _digest)
     if caption is not None and caption["status"] != "PASS":
         findings.append(["DESKTOP_CONTROLS", caption["reason"]])
+    # No browser, GUI toolkit or design module on ordinary non-UI work.
+    visual = {}
+    web = any(name in before or name in index for name in ("index.html", "public/index.html"))
+    ui_entry = any(name not in before or index.get(name) != before[name][0] for name in desktop_files)
+    if (design or web or ui_entry or any(name in before or name in index or _regular_path(root, name)
+                                         for name in ("Design_Reference.json", "Design_Tokens.json"))):
+        from .design import inspect_design
+        required = {"web"} if web else set()
+        if caption is not None:
+            required.add("desktop")
+        visual["design"] = inspect_design(root, before, index,
+                                          lambda name: _regular_path(root, name), _digest, required)
+        if visual["design"]["status"] != "PASS":
+            findings.append(["DESIGN", visual["design"]["reason"]])
     if resolve_commit(root, "HEAD") != head:
         raise SourceError("HEAD changed during workspace review.")
     return dict(check="working_files", head=head, status="REVIEW" if findings else "PASS",
                 findings=findings, tests="NOT_RUN", completion="NOT_RUN",
-                **({"desktop": caption} if caption is not None else {}))
+                **({"desktop": caption} if caption is not None else {}), **visual)
 
 
 def _digest(path):

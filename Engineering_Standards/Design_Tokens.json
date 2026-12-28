@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "values": {
+    "font.body": 12,
+    "font.secondary": 11,
+    "font.heading": 15,
+    "font.title": 20,
+    "font.web": 16,
+    "weight.body": 400,
+    "weight.emphasis": 600,
+    "space.small": 4,
+    "space.default": 8,
+    "space.group": 12,
+    "space.section": 16,
+    "control.height": 30,
+    "control.radius": 6,
+    "control.border": 1,
+    "card.radius": 8,
+    "icon.size": 16,
+    "light.text": "#242428",
+    "light.surface": "#FFFFFF",
+    "light.accent": "#090909",
+    "dark.text": "#EEEEEE",
+    "dark.surface": "#292B2F",
+    "dark.accent": "#FFFFFF"
+  }
+}

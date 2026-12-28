@@ -123,9 +123,9 @@ def handle(event, repo, store):
         hint = feedback_scope.submit(store, cwd, event, clean, targets)
         if targets:
             hint += f" Reconcile {len(targets)} possible items individually, including checks or concrete blockers."
-        level = task_scope.select_scope(prompt, minimum="thorough" if signals or hint else "light")
+        level, extra = task_scope.route(prompt, minimum="thorough" if signals or hint else "light")
         if not signals:
-            return context(task_scope.reminder(level) + hint)
+            return context(task_scope.reminder(level) + hint + extra)
         if not reported(repo, store, proof):
             if Path(git(repo, "rev-parse", "--show-toplevel").strip()).resolve() != repo:
                 raise SourceError("Select the project root.")
@@ -136,7 +136,7 @@ def handle(event, repo, store):
             if not reported(repo, store, proof):
                 raise SourceError("Intake could not be verified.")
         return context("REVIEW: possible correction flagged for this turn. " + SCREEN + hint
-                       + " " + task_scope.FOCUS[level])
+                       + " " + task_scope.FOCUS[level] + extra)
     active, answer = event.get("stop_hook_active"), event.get("last_assistant_message")
     if type(active) is not bool or (answer is not None and type(answer) is not str):
         raise ValueError

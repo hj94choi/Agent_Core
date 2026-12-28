@@ -157,6 +157,8 @@ Store style resources within the owning package. Preserve technology-native reso
 
 ## Verification
 
+Use the [rendered design check](../QUICKSTART.md#verify-a-rendered-design) for project UI changes. It compares [shared style values](Design_Tokens.json), rendered views and interaction measurements with reviewed expectations. Run it alongside the project's existing tests. Treat a failing or unobserved view as incomplete. A passing result covers the measured cases only.
+
 For desktop windows, check **every** expected [window control](#desktop-window-controls) separately in the development build and each applicable packaged build. Record the build, window, state, scale, expected target and observed result.
 
 1. Compare the visible glyph and clickable area with the reference. Measure the title bar height, target and glyph sizes, alignment, gaps and edge insets in each supported window state, including maximized where available. Check hover, press, accessible names and keyboard focus. Include the smallest supported width and relevant display scaling.

@@ -51,18 +51,92 @@ FOCUS = {
 }
 
 
-def select_scope(prompt, *, minimum="light"):
-    """Choose the highest applicable level. A trusted host can raise the floor."""
+# Interface work is independent of the level of authority it requires. A target
+# alone (e.g. "check website uptime") or "design" alone is not a visual task.
+WEB = re.compile(
+    r"웹\s*(?:사이트|페이지|앱|화면|디자인|접근성|ui)|홈페이지|랜딩\s*페이지|프론트엔드|반응형|"
+    r"\b(?:web\s*(?:sites?|pages?|apps?|ui|design|accessibility)|home\s?page|landing page|front[- ]?end|"
+    r"responsive|viewport|browser)\b|(?<![a-z])(?:html|css|aria|wcag)(?![a-z])"
+)
+DESKTOP = re.compile(
+    r"데스크[톱탑]|프로그램|(?:설정|환경설정|대화|메인|팝업|로그인)\s*창|제목\s*표시줄|"
+    r"\b(?:desktop (?:app\w*|ui|client|tool)|settings window|title ?bar|pyqt\d*|pyside\d*|tkinter|wpf)\b"
+)
+INTERFACE = re.compile(
+    r"(?<![a-z])(?:ui|ux|gui|css|wcag|aria)(?![a-z])|사용자\s*인터페이스|디자인\s*(?:지침|토큰|시스템)|"
+    r"다크\s*(?:모드|테마)|제목\s*표시줄|\b(?:dark (?:mode|theme)|title ?bar|"
+    r"design (?:system|tokens?)|screen reader|keyboard focus|tab order)\b"
+)
+CONTROL = re.compile(
+    r"버튼|입력\s*창|사이드바|툴바|아이콘|대화상자|설정\s*창|"
+    r"\b(?:buttons?(?! (?:cells?|batteries))|dialogs?|sidebar|toolbar|icons?|settings window)\b"
+)
+CONTROL_CHANGE = re.compile(
+    r"만들|추가|제작|변경|수정|적용|구현|개선|바꾸|바꿔|고쳐|정렬|크기|높이|너비|"
+    r"\b(?:create|add|build|move|change|fix|improve|update|replace|size|width|height)\b"
+)
+VISUAL = re.compile(
+    r"디자인|화면.{0,12}구성|간격|여백|글꼴|글자\s*(?:크기|간격)|폰트|색상|배치|레이아웃|가독성|반응형|접근성|"
+    r"테마|명암|잘림|잘려|겹치|겹쳐|넘침|정돈|꾸며|예쁘|보기\s*좋|"
+    r"\b(?:redesign|design|style|visual|responsive|layout|spacing|gaps?|alignment|viewport|"
+    r"padding|margins?|fonts?|typography|colou?rs?|contrast|theme|overflow|clipp\w*|"
+    r"overlap\w*|usability|accessib\w*|reflow|resize)\b"
+)
+UI_TARGET = re.compile(
+    r"화면|메뉴|앱|페이지|"
+    r"\b(?:app|application|menu|screen|panel|page|dashboard|modal|form|navigation)\b"
+)
+NEW_VIEW = re.compile(
+    r"(?:프로그램|앱|웹\s*사이트|화면|페이지|설정\s*창)(?:을|를|도|만)?\s*"
+    r"(?:새로\s*)?(?:만들|제작|개발|구현|추가)|"
+    r"\b(?:create|build|make|develop|implement) (?:an? |new |the )?(?:\w+ ){0,3}"
+    r"(?:app|application|web ?site|homepage|page|dashboard|screen|desktop tool|settings window)\b"
+)
+
+
+def _design(clean):
+    # Inline identifiers survive prose() so a translation can still contain "UI".
+    if re.match(r"^\s*translate\b", clean) and not re.search(r"\b(?:and|then)\b", clean):
+        return ""
+    web, desktop, control = WEB.search(clean), DESKTOP.search(clean), CONTROL.search(clean)
+    if not (INTERFACE.search(clean) or NEW_VIEW.search(clean)
+            or (control and CONTROL_CHANGE.search(clean))
+            or ((web or desktop or control or UI_TARGET.search(clean)) and VISUAL.search(clean))):
+        return ""
+    parts = [
+        "Apply Engineering_Standards/UI_STANDARD.md and Engineering_Standards/ICONS.md.",
+        "Use approved project styles and Design_Tokens.json if present.",
+    ]
+    if web:
+        parts.append("Web: check narrow and wide renders, overflow, keyboard, touch and accessibility.")
+    if desktop:
+        parts.append("Desktop: check body and window controls separately. Retain --desktop checks.")
+    parts.append("For authorized UI changes compare rendered results with Design_Reference.json "
+                 "and require verify --repo PROJECT_ROOT --design before claiming a match.")
+    return " " + " ".join(parts)
+
+
+def route(prompt, *, minimum="light"):
+    """Return the risk level and any additional domain guidance."""
     if minimum not in LEVELS:
         raise ValueError("Unknown minimum scope")
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("Expected a nonempty task")
     if len(prompt) > MAX_TEXT:
-        return "strict"
+        return "strict", ""
     raw = unicodedata.normalize("NFKC", prompt).casefold()
     if len(raw) > MAX_TEXT:
-        return "strict"
+        return "strict", ""
     clean = prose(raw)
+    return _level(raw, clean, minimum), _design(clean)
+
+
+def select_scope(prompt, *, minimum="light"):
+    """Choose the highest applicable level. A trusted host can raise the floor."""
+    return route(prompt, minimum=minimum)[0]
+
+
+def _level(raw, clean, minimum):
     translating = re.match(r"^\s*(?:translate\b|번역)", clean)
     # Quoted examples are data. Commands embedded in an action request can
     # still describe real effects, so scan those again without stripping quotes.
@@ -91,11 +165,11 @@ def reminder(level):
 
 def instructions(prompt, starter, *, minimum="light"):
     """Return a per-task supplement, never a replacement for host enforcement."""
-    level = select_scope(prompt, minimum=minimum)
+    level, extra = route(prompt, minimum=minimum)
     if level == "strict":
-        return starter
+        return starter + extra
     return (
         "Keep verified rules, sources and safeguards. Complete authorized work. Never infer approval. "
         f"{reminder(level)} Check silently. For exact output return ONLY the requested values in order. "
         "Match case, spacing and separators. No extra labels, explanation or Markdown for exact output."
-    )
+    ) + extra

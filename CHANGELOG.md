@@ -4,6 +4,12 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Verify rendered interface changes
+
+- Design requests receive the applicable interface and icon guidance. Non-design work keeps the existing reminders. Hosts with independent adapters need to adopt the updated hook or task instructions.
+- [Project verification](QUICKSTART.md#verify-a-rendered-design) now checks shared style values, observed metrics and rendered RGB pixels. Browser evidence includes phone and desktop layouts, keyboard access, hit targets, accessible names and contrast. Invalid, missing or stale evidence blocks a passing design verdict.
+- Projects supply their own observations. See the [regression cases](Tools/Tests/test_design.py) for valid variants and detectable failures.
+
 ### Choose guidance by task
 
 - The project prompt hook now [selects a reminder](QUICKSTART.md#choose-guidance-by-task) for the current task. Verified hosts can request a scoped supplement instead of repeating the starter for each task. Plain `instructions` and strict tasks keep the original starter.
