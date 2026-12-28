@@ -182,6 +182,13 @@ def command_parser():
     command("orchestrate", "Plan the next stage from a JSON request on stdin.")
     outcome = command("outcome", "Assess one project result and its corrections from JSON on stdin.")
     outcome.add_argument("--accepted", required=True, help="Original delivery commitment saved at intake")
+    evidence = command("test-evidence", "Summarize saved project test results for one outcome without running tests.")
+    evidence.add_argument("--receipt", required=True, type=Path, help="Final scoped audit JSON file")
+    evidence.add_argument("--ref", required=True, help="Reviewed full project commit")
+    evidence.add_argument("--target-test", required=True, action="append", help="Requested behavior test ID. Repeatable.")
+    evidence.add_argument("--control-test", required=True, action="append", help="Preservation test ID. Repeatable.")
+    evidence.add_argument("--baseline-receipt", type=Path, help="Original baseline file used by audit")
+    evidence.add_argument("--base-ref", help="Reviewed full baseline commit")
     delivery = command("delivery", "Reconcile a plan and its receipts from JSON on stdin.")
     delivery.add_argument("--accepted", help="Commitment saved at intake, independent of receipts")
     delivery.add_argument("--sessions", type=int, help="Plan assignments for 0 to 4 total host slots")
@@ -225,6 +232,16 @@ def main(argv=None, *, root=ROOT):
         return coordinate(args.mode)
     if args.mode == "outcome":
         return coordinate(args.mode, accepted=args.accepted)
+    if args.mode == "test-evidence":
+        from Agent_Harness.outcome import test_evidence
+        try:
+            report = test_evidence(args.receipt, args.ref, args.target_test, args.control_test,
+                                   baseline=args.baseline_receipt, base=args.base_ref)
+        except (SourceError, ValueError, OSError, RecursionError) as error:
+            print(f"Agent Core: {error}", file=sys.stderr)
+            return 2
+        print(json.dumps(report))
+        return int(any(report["event"][key] != "PASS" for key in ("target", "control")))
     if args.mode in ("protect", "recover"):
         return local_copy(args)
     if args.mode in ("feedback-hook", "feedback-hooks"):

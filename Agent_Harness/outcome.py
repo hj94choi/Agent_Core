@@ -3,6 +3,53 @@ from .contracts import _fields, _require, _source, _text
 from .delivery import _validate, delivery
 
 
+def test_evidence(receipt, commit, target, control, *, baseline=None, base=None):
+    """Derive one outcome event and a bounded diagnostic from saved audit results."""
+    from .contracts import checked_outcomes
+    from .git_source import is_git_id
+    from .verification import baseline_receipt, compare_outcomes
+
+    _require(is_git_id(commit), "Supply the full reviewed project commit")
+    _require(target and control and len(set(target + control)) == len(target) + len(control),
+             "Name distinct target and preservation tests")
+    report, proof = baseline_receipt(receipt)
+    outcomes = checked_outcomes(report, commit)
+    _require(set(target + control) <= set(outcomes), "A requested test is absent from this receipt")
+
+    def verdict(values):
+        if any(value in ("FAIL", "ERROR") for value in values):
+            return "FAIL"
+        return "PASS" if all(value == "PASS" for value in values) else "UNVERIFIED"
+
+    def sample(names):
+        return dict(count=len(names), examples=sorted(names)[:5])
+
+    # Every additional case guards against regression, even outside the named paths.
+    targets = set(target)
+    event = dict(artifact=commit, proof=proof, target=verdict([outcomes[k] for k in targets]),
+                 control=verdict([v for k, v in outcomes.items() if k not in targets]))
+    result = dict(event=event, tests=len(outcomes), completion="NOT_RUN",
+                  failed=sample([k for k, v in outcomes.items() if v in ("FAIL", "ERROR")]),
+                  unconfirmed=sample([k for k, v in outcomes.items() if v not in ("PASS", "FAIL", "ERROR")]))
+
+    _require((baseline is None) == (base is None), "Pair the baseline receipt with its reviewed commit")
+    _require(baseline is not None or "baseline_receipt_sha256" not in report,
+             "Include the baseline used by this audit")
+    if baseline is not None:
+        _require(is_git_id(base) and base != commit and report.get("base") == base,
+                 "Compare distinct commits in the recorded order")
+        prior, digest = baseline_receipt(baseline)
+        _require(report.get("baseline_receipt_sha256") == digest, "Use the baseline supplied to audit")
+        before = checked_outcomes(prior, base)
+        _require(before.keys() <= outcomes.keys(), "Reconcile missing baseline tests")
+        delta = compare_outcomes(before, report)
+        result["comparison"] = {key: sample(delta[key]) for key in
+                                ("regressed", "still_failing", "recovered", "added")}
+        if delta["still_failing"]:
+            result["review"] = "Compare the two failure traces and revisit the attempted fix before retrying."
+    return result
+
+
 def _check(event):
     _fields(event, ("artifact", "proof", "target", "control"))
     _require(_source(event["artifact"]) and _source(event["proof"]) and len(event["proof"]) == 64
