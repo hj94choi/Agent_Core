@@ -7,6 +7,7 @@ import os
 from pathlib import Path, PureWindowsPath
 import stat
 
+from .desktop import desktop_source, inspect_desktop
 from .git_source import SourceError, git, git_bytes, is_git_id, resolve_commit
 from .verification import regular_files, shrunk
 
@@ -41,7 +42,7 @@ def _regular_path(root, name, *, create=False):
     return path
 
 
-def audit_workspace(root):
+def audit_workspace(root, *, desktop=False):
     """Include staged edits, staged additions and losses hidden by an unstaged copy."""
     root = _root(root)
     head = resolve_commit(root, "HEAD")
@@ -70,6 +71,7 @@ def audit_workspace(root):
                 raise SourceError("Missing index blob.")
             sizes[oid] = int(fields[2])
     findings = []
+    desktop_files = set()
     for path in sorted(before.keys() | index.keys()):
         base = before.get(path, (None, 0))[1]
         staged = sizes.get(index.get(path), 0)
@@ -83,10 +85,17 @@ def audit_workspace(root):
             findings.append(["WORKTREE_REMOVED", path])
         elif shrunk(max(base, staged), actual.stat().st_size):
             findings.append(["WORKTREE_SHRUNK", path])
+        if actual is not None and desktop_source(actual):
+            desktop_files.add(path)
+    caption = inspect_desktop(root, before, index, desktop, desktop_files,
+                              lambda name: _regular_path(root, name), _digest)
+    if caption is not None and caption["status"] != "PASS":
+        findings.append(["DESKTOP_CONTROLS", caption["reason"]])
     if resolve_commit(root, "HEAD") != head:
         raise SourceError("HEAD changed during workspace review.")
     return dict(check="working_files", head=head, status="REVIEW" if findings else "PASS",
-                findings=findings, tests="NOT_RUN", completion="NOT_RUN")
+                findings=findings, tests="NOT_RUN", completion="NOT_RUN",
+                **({"desktop": caption} if caption is not None else {}))
 
 
 def _digest(path):

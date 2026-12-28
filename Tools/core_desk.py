@@ -29,7 +29,7 @@ LABELS = {
 STATES = {"PASS": "통과", "REVIEW": "검토 필요", "FAIL": "실패", "BLOCKED": "차단",
           "UNVERIFIED": "미확인", "NOT_RUN": "미실행", "PREVIEW": "복구 전 확인"}
 ORIGINS = {"local": "로컬", "native": "실환경", "reported": "보고", "simulation": "모의"}
-FINDINGS = {"INDEX_REMOVED": "스테이징 삭제", "INDEX_SHRUNK": "스테이징 축소",
+FINDINGS = {"DESKTOP_CONTROLS": "창 버튼 검증 실패", "INDEX_REMOVED": "스테이징 삭제", "INDEX_SHRUNK": "스테이징 축소",
             "WORKTREE_REMOVED": "작업 파일 삭제", "WORKTREE_SHRUNK": "작업 파일 축소"}
 
 

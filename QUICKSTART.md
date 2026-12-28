@@ -257,6 +257,35 @@ All four roles must contribute and review. Each finding needs a unique ID (1–6
 
 An invalid review stops before project imports. The final scoped test receipt adds `role_review` with the pin, finding IDs, decisions and current case outcomes in input order. Require exit zero and `CONSISTENT`; a failing or incomplete suite cannot satisfy the review. A prior receipt adds obligations only. The pin detects substitution, not authorship, independent agents or relevance of assertions. Provenance stays `UNVERIFIED` and completion stays `NOT_RUN`. This offline check does not dispatch agents, enforce chat behavior, establish performance gains or native acceptance, or authorize integration, publication or deployment. Keep quantitative benchmarks and real-host checks separate.
 
+## Verify desktop controls
+
+Use the [window control standard](Engineering_Standards/UI_STANDARD.md#desktop-window-controls) when a desktop interface changes. Make the regular project build or test command exercise the real controls, stop on failure and write fresh measurements only after success. Then run the following command from Agent Core against the trusted, idle Git checkout.
+
+```sh
+python -B Tools/core.py verify --repo PROJECT --desktop
+```
+
+Plain `verify --repo` and Core Desk diagnosis include this check automatically for a root `Desktop_Windows.json` or recognized tracked or staged files. Hints include Window elements in XAML, WPF or WinForms WinExe projects, common Tk or Qt Python entry points and Electron packages with a main entry. Detection reads the first 64 KiB of candidate files. Keep `--desktop` in project verification so an unfamiliar stack or a missing inventory cannot silently skip this check.
+
+1. Commit a reviewed `Desktop_Windows.json` at the project root. Name every affected window, all relevant tracked source, test and build inputs, and distinct build files. Use literal root-relative paths with forward slashes. Include every detected input. Omit `packaged` only for a project without a package. The optional metrics below are illustrative, in logical pixels.
+
+```json
+{
+  "version": 1,
+  "sources": ["Main.xaml", "App.cs", "WindowTests.cs"],
+  "builds": {"development": "_build/Dev.exe", "packaged": "_build/App.exe"},
+  "windows": {
+    "main": {"kind": "main", "metrics": {"height": 40, "size": 32, "gap": 4, "right": 12}},
+    "about": {"kind": "dialog", "reason": "Fixed information dialog with only a close action"}
+  }
+}
+```
+
+2. Ignore `_build/Desktop_Controls.json` in Git. Invalidate it before building. Write UTF-8 JSON with `version` 1, `inputs` mapping the inventory path and each source path to the SHA-256 of its current bytes, and `builds` keyed as in the inventory. Each build has its file's `sha256` and a `windows` object keyed by window name. Both JSON files must fit within 1 MiB each.
+3. For each main window report boolean `effects` for minimize, maximize, restore and close from observed actions. Include `states.normal` with minimize, maximize and close, and `states.maximized` with minimize, restore and close. A documented close-only dialog has only the normal state and close action. Each state reports the title bar's `width`, `height` and `controls` keyed by action. Each control reports a visible `rect` of `[left, top, width, height]` relative to the bar and a boolean `hit` from input testing. Metrics check centered square targets with a one-unit tolerance. See the [executable example](Tools/Tests/test_desktop.py).
+
+Require exit zero and `desktop.status` equal to `PASS`. A `DESKTOP_CONTROLS` finding gives the reason, sets the workspace to `REVIEW` and returns exit 1. Missing evidence stays `UNVERIFIED`. Rebuild and repeat the checks after changes. The verifier reads files locally and does not launch project code. Hashes bind measurements to files but cannot authenticate a producer, discover every window or establish visual acceptance. Review the inventory and native test coverage separately.
+
 ## Assess a project result
 
 **Start at the first output someone can actually use.** For a spreadsheet, reopen the saved workbook, check the requested calculation against source data and confirm an existing formula still works. For a bug fix, reproduce the failure, try the fixed path and exercise an unaffected path. A build alone cannot answer those questions. If deployment, installation or user acceptance was requested, keep it in the original plan until observed.
