@@ -197,6 +197,23 @@ class CorrectionIntake(unittest.TestCase):
         self.assertIn("2 possible items", self.send(prompt))
         self.assertIn("2 of 2", self.stop("원인을 확인해 수정했고 검증했습니다. PR 병합 완료 확인.")["reason"])
 
+    def test_historical_condition_does_not_revoke_checked_merge(self):
+        self.send("PR과 main을 검증해줘.")
+        reply = ("[PR #7](https://example.org/pull/7)가 main에 병합된 것을 확인했습니다.\n"
+                 "## 원인\n- 일부 항목이 미완료이면 완료한 항목도 다시 추적했습니다.")
+        self.assertEqual(self.stop(reply), {})
+        self.assertNotIn("unresolved", self.send("continue", turn_id="next"))
+
+    def test_condition_cannot_prove_success_or_mask_an_actual_gap(self):
+        self.send("Alpha와 Beta를 수정해줘.")
+        partial = "Alpha fixed and verified. Beta 검증이 실패하면 다시 검사합니다."
+        self.assertIn("2 of 2", self.stop(partial)["reason"])
+        done = "Alpha and Beta fixed and verified. "
+        self.assertIn("1, 2 of 2", self.stop(done + "일부 항목이 미완료입니다.")["reason"])
+        self.assertIn("2 of 2", self.stop(done + "오류가 발생하면 재검사합니다. Beta는 미완료입니다.")["reason"])
+        self.assertIn("2 of 2", self.stop(done + "실패하면 다시 시도하지만 Beta 검증은 실패했습니다.")["reason"])
+        self.assertEqual(self.stop(done + "Beta 검증이 실패하면 다시 시도합니다."), {})
+
     def test_delegation_and_cancellation(self):
         self.assertIn("REVIEW", self.send("내 의뢰를 전부 수행하지 않았는데 질문을 하고있어. 자율적으로 진행해."))
         offer = "원인은 확인 누락이었습니다. 한 곳을 수정했고 검사에 통과했습니다. 나머지도 진행할까요?"
