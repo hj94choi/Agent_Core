@@ -260,6 +260,24 @@ Add `{"turn":"T2"}` for a correction or user restart. Use the same anonymous ID 
 
 The [worked tests](Tools/Tests/test_outcome.py) show a successful check, reopened work and a verified repair. Exit 0 means `VERIFIED` under the supplied evidence. Exit 1 means inspect the status and fields. Exit 2 means invalid input. The host still checks the referenced evidence and any required approvals. The command cannot authenticate receipts or infer a [Core benefit](EVALUATION.md#using-real-project-results).
 
+### Reuse a project test receipt
+
+Use this shortcut when [scoped project tests](#keep-required-checks-across-revisions) exercise the actual deliverable at a known commit. For example, one test might reopen an exported file and check its contents while another confirms that an existing export still works. Choose the required IDs before testing. Keep the original receipt private.
+
+Save just the final JSON object from `audit` as `current.json`. Use the full reviewed commit in place of `CANDIDATE_SHA`.
+
+```sh
+python -I -B Tools/core.py test-evidence --receipt current.json --ref CANDIDATE_SHA --target-test tests.Export.test_reopen --control-test tests.Export.test_existing
+```
+
+Repeat either test option for additional IDs. The two sets must be disjoint and present. Every other selected test also counts toward preservation. A failure or error fails its group. Skips and expected failures cannot prove success.
+
+If the audit used a baseline, append `--base-ref BASE_SHA --baseline-receipt prior.json` with the original file. The command checks its digest and compares individual results. Review new regressions first. For a test that failed on both revisions, compare the original traces before trying another fix. A shared test ID alone cannot establish the cause. Each list shows its total and up to five examples. Keep the full receipts for details.
+
+Copy the returned `event` into the task's [ordered observations](#assess-a-project-result). Its artifact is the project commit and its proof is the SHA-256 of the exact receipt bytes. Keep earlier failures and corrections. A repeated read of the same receipt supplies no new evidence.
+
+Exit 0 means both groups passed. Exit 1 carries a failed or unconfirmed event. Exit 2 means the evidence could not be matched or validated. Preserve missing coverage as unverified. This local command reads only the supplied files. The host still verifies their origin, test relevance, any installed output and the [original delivery](#reconcile-delivery).
+
 ## Reconcile delivery
 
 Use the original request to establish the accepted plan in the existing project record. Include every required user path, preservation check and delivery step. One lead reconciles changes in scope. The host supplies the plan, current target revisions and verified observations. A response, proposed change or review verdict alone cannot establish a pass.
