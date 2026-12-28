@@ -4,6 +4,11 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Check desktop window controls automatically
+
+- Plain `verify --repo` and Core Desk diagnosis now check [desktop measurements](QUICKSTART.md#verify-desktop-controls) for registered and recognized projects. Missing controls, failed hit tests or effects, and missing or stale evidence block a pass. The CLI exits nonzero.
+- [Regression cases](Tools/Tests/test_desktop.py) cover both window states, development and packaged builds, documented close-only dialogs and unrelated projects. Host observations come from each project's own tests.
+
 ### Evaluate a usable project result
 
 - [FBK-040](Specification/SPECIFICATION.md#fbk-040--classify-root-causes-precisely) now connects delivery evidence to an actual use check and subsequent corrections. The optional [outcome command](QUICKSTART.md#assess-a-project-result) reads an existing private record. It makes no model calls and leaves [comparative impact](EVALUATION.md#using-real-project-results) unmeasured.

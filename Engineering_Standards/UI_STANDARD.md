@@ -92,6 +92,8 @@ Start with the window's intended behavior and the approved design for its role. 
 
 For a resizable main window, expect minimize, maximize, restore and close. List the expected actions before inspecting the implementation. Account for each action, even when maximize and restore share a button. Document exceptions by role, such as a fixed dialog with only a close button or an application that closes to the tray.
 
+Include these checks in the regular project build or test command. Fail it on a missing control, a blocked or empty target, or an action with the wrong effect. Record each window and applicable build before measuring them. Use [desktop verification](../QUICKSTART.md#verify-desktop-controls) to reject incomplete or stale measurements. Exercise one omission per action and a correct window in regression tests.
+
 ### Custom title bars
 
 Fit the title bar to the outer frame. Follow the top corners and keep the lower edge flush with the content. Place the icon and title on the left and the window controls on the right. Keep hover and press effects restrained, avoid persistent mouse-focus borders and retain visible keyboard focus. Preserve moving, resizing and supported native Snap behavior. Verify appearance, DPI and accessibility on supported hosts separately from simulated checks.

@@ -137,7 +137,7 @@ def source_options(parser, mode):
     if mode not in (None, "audit", "verify"):
         return
     parser.add_argument("--base-ref", help="Reviewed comparison baseline")
-    parser.add_argument("--repo", type=Path, help="Project root. Plain verify --repo checks working files only.")
+    parser.add_argument("--repo", type=Path, help="Project root. Plain verify checks working files and applicable desktop evidence.")
     parser.add_argument("--observations", type=Path, help="Save compact project outcomes in a local directory")
     parser.add_argument("--reviewed-move", nargs=2, action="append", default=[], metavar=("OLD", "NEW"),
                         help="Reviewed one-to-one edited move with exact commit IDs and matching file types")
@@ -147,6 +147,9 @@ def source_options(parser, mode):
                         help="Keep the reviewed baseline test IDs and compare their outcomes.")
     parser.add_argument("--test-timeout", type=int, metavar="SECONDS",
                         help="Project test runner timeout in seconds (default 1800, maximum 86400)")
+    if mode in (None, "verify"):
+        parser.add_argument("--desktop", action="store_true",
+                            help="Require a desktop window plan even without recognized project markers")
     if mode == "verify":
         # Receipt replay fills the audit selection from the receipt, never from CLI selectors.
         parser.set_defaults(unit_test=None, expected_tests=None, require_test=(), role_review=(),
@@ -321,6 +324,8 @@ def review(args, root, parser):
 
     if args.observations and (not args.repo or args.mode == "audit" and not args.unit_test):
         parser.error("--observations needs project verification or a scoped project test run")
+    if args.mode == "verify" and args.desktop and (not args.repo or args.baseline_receipt):
+        parser.error("--desktop requires plain verify --repo")
     previous = None
     if args.mode == "verify" and args.repo:
         try:
@@ -330,7 +335,7 @@ def review(args, root, parser):
                     parser.error("Plain verify --repo accepts only the project root")
                 from Agent_Harness.workspace import audit_workspace
                 started = time.monotonic_ns()
-                result = audit_workspace(args.repo)
+                result = audit_workspace(args.repo, desktop=args.desktop)
                 attach_observations(args, result, started)
                 print(json.dumps(result))
                 return int(bool(result["findings"]))

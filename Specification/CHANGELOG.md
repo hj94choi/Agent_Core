@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.29.0 | VIS-010 requires automatic verification failure for missing desktop controls and absent or failed checks. No IDs added or retired. |
 | 0.28.2 | VIS-010 requires separate checks of desktop window controls and their actions against the applicable reference. No IDs added or retired. |
 | 0.28.1 | FBK-040 clarifies when to assess a usable project result and how to retain its first check through corrections. No IDs added or retired. |
 | 0.28.0 | AUT-080 covers delegated time, worker selection and tokens per verified outcome. Scheduling details and the NUM-010 price example move to optional guidance. No IDs added or retired. |
