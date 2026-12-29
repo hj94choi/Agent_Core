@@ -67,6 +67,10 @@ INTERFACE = re.compile(
     r"다크\s*(?:모드|테마)|제목\s*표시줄|\b(?:dark (?:mode|theme)|title ?bar|"
     r"design (?:system|tokens?)|screen reader|keyboard focus|tab order)\b"
 )
+DESKTOP_INTERACTION = re.compile(
+    r"풀\s*다운(?!\s*저항)|드롭\s*다운|드랍\s*다운|콤보\s*(?:박스|상자)|(?:다크|라이트|시스템)\s*(?:모드|테마)|"
+    r"\b(?:pull[- ]?down(?!\s+resistors?\b)|drop[- ]?down|combo[- ]?box|(?:system|light|dark) (?:mode|theme)|appearance settings)\b"
+)
 CONTROL = re.compile(
     r"버튼|입력\s*창|사이드바|툴바|아이콘|대화상자|설정\s*창|"
     r"\b(?:buttons?(?! (?:cells?|batteries))|dialogs?|sidebar|toolbar|icons?|settings window)\b"
@@ -99,7 +103,12 @@ def _design(clean):
     if re.match(r"^\s*translate\b", clean) and not re.search(r"\b(?:and|then)\b", clean):
         return ""
     web, desktop, control = WEB.search(clean), DESKTOP.search(clean), CONTROL.search(clean)
+    interaction = DESKTOP_INTERACTION.search(clean)
     if not (INTERFACE.search(clean) or NEW_VIEW.search(clean)
+            or (interaction and (web or desktop or control or UI_TARGET.search(clean)
+                                 or CONTROL_CHANGE.search(clean) or re.search(
+                                     r"안\s*(?:보|열|되|바뀌)|끊기|반영|누락|사라|클릭|선택|"
+                                     r"\b(?:missing|invisible|stuck|open|opens|select|click)\b", clean)))
             or (control and CONTROL_CHANGE.search(clean))
             or ((web or desktop or control or UI_TARGET.search(clean)) and VISUAL.search(clean))):
         return ""
@@ -111,6 +120,9 @@ def _design(clean):
         parts.append("Web: check narrow and wide renders, overflow, keyboard, touch and accessibility.")
     if desktop:
         parts.append("Desktop: check body and window controls separately. Retain --desktop checks.")
+    if interaction and (desktop or not web):
+        parts.append("For affected desktop selectors and themes use --desktop-interactions. "
+                     "Check popup selection and rendered palettes during live appearance changes.")
     parts.append("For authorized UI changes compare rendered results with Design_Reference.json "
                  "and require verify --repo PROJECT_ROOT --design before claiming a match.")
     return " " + " ".join(parts)

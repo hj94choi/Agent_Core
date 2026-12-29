@@ -42,7 +42,7 @@ def _regular_path(root, name, *, create=False):
     return path
 
 
-def audit_workspace(root, *, desktop=False, design=False):
+def audit_workspace(root, *, desktop=False, design=False, desktop_interactions=False):
     """Include staged edits, staged additions and losses hidden by an unstaged copy."""
     root = _root(root)
     head = resolve_commit(root, "HEAD")
@@ -89,7 +89,8 @@ def audit_workspace(root, *, desktop=False, design=False):
             files[path] = actual
     desktop_files = desktop_inputs(root, files, before, index, sizes)
     caption = inspect_desktop(root, before, index, desktop, desktop_files,
-                              lambda name: _regular_path(root, name), _digest)
+                              lambda name: _regular_path(root, name), _digest,
+                              interactions=desktop_interactions)
     if caption is not None and caption["status"] != "PASS":
         findings.append(["DESKTOP_CONTROLS", caption["reason"]])
     # No browser, GUI toolkit or design module on ordinary non-UI work.

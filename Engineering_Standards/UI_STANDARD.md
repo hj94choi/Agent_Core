@@ -127,6 +127,14 @@ For new or approved redesigns of applicable desktop management interfaces, provi
 
 Use the dark tokens as the shared reference for applicable workspaces; approved project-specific layouts and accessibility needs may differ. Do not rely on red/green alone to distinguish states. With preview/Save/Cancel settings, preview immediately, persist on Save and restore the saved selection on Cancel/Close. Clearly distinguish immediate-save designs. Include appearance in full settings transfer, separate from data-only export. Check startup/restart, both OS theme transitions, manual selection, existing and invalid settings, save/cancel when applicable, multiple windows and contrast. No framework change or shared runtime dependency is implied.
 
+### Pull-down and appearance checks
+
+Confirm the arrow is visible. Click the arrow, click the field and use the keyboard in separate trials starting from a closed state. Each action must open a visible, unclipped popup with the expected options in order. Choose a different option. Verify the selected value, displayed label and popup dismissal. Reopen it and press Escape. Verify dismissal and the retained selection. Map localized labels to stable IDs from the actual displayed text.
+
+For [appearance modes](#appearance-modes-and-shared-dark-reference-tokens), inspect both the settings control and the rendered application. Compare independently sampled colors in the main view, settings, popups and other affected surfaces, including hidden windows when reopened. Keep the application running. Explicit Light and Dark choices must remain active when the system appearance changes. System must follow both transitions without restarting or reselecting it. Exercise the notification path with an isolated event source. Record simulated and real host coverage separately in the existing test log. Leave machine settings untouched.
+
+Use the [desktop interaction check](../QUICKSTART.md#verify-desktop-interactions) to validate these observations per build. Window button results alone leave these interactions unverified.
+
 ## Interaction and accessibility
 
 Use consistent names for equivalent actions, short predictive verbs, accessible focus and disabled-state reasons. Distinguish preview, execute, cancel and destructive actions. Preserve full paths through editing, copying, tooltips, resizing or appropriate scrolling. Support relevant keyboard and mouse operations, including selection, sorting, filtering, refresh and drag-and-drop.
