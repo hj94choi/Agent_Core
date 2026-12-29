@@ -51,6 +51,7 @@ class InteractionChecks(unittest.TestCase):
         for suffix, code, sections in (
             (".py", "from PySide6.QtWidgets import QComboBox as Choice\nbox = Choice()", {"pulldowns"}),
             (".py", "mode = ttk.Combobox(parent)", {"pulldowns"}),
+            (".py", "choice = StyledComboBox()", {"pulldowns"}),
             (".py", "theme_modes = ('light', 'dark', 'system')", {"appearance"}),
             (".py", "theme_modes = ('시스템', '라이트', '다크')", {"appearance"}),
             (".py", "box = Qt.QComboBox()\nbox.addItems(['Light','Dark','System'])",
@@ -60,6 +61,12 @@ class InteractionChecks(unittest.TestCase):
             (".ui", '<widget class="QComboBox" name="export"/>', {"pulldowns"}),
             (".axaml", '<ui:ComboBox Name="language"/>', {"pulldowns"}),
             (".xaml", '<!-- <ComboBox/> --><TextBlock/>', set()),
+            (".xaml", '<ComboBox xmlns:sys="clr-namespace:System;assembly=mscorlib">'
+             '<ComboBoxItem>Dark</ComboBoxItem><ComboBoxItem>Light</ComboBoxItem></ComboBox>',
+             {"pulldowns"}),
+            (".xaml", '<local:StyledComboBox><ComboBoxItem>Dark</ComboBoxItem>'
+             '<ComboBoxItem>Light</ComboBoxItem><ComboBoxItem>System</ComboBoxItem></local:StyledComboBox>',
+             {"pulldowns", "appearance"}),
             (".cs", "this.box = new System.Windows.Forms.ComboBox();", {"pulldowns"}),
             (".cs", "using System; enum Theme { Light, Dark }", set()),
             (".cs", '/* new ComboBox() */ var s = "new ComboBox()";', set()),

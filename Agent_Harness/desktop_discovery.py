@@ -12,7 +12,7 @@ _WEB = {".js", ".jsx", ".ts", ".tsx", ".html", ".vue", ".svelte"}
 _NATIVE = {".cs", ".vb", ".cpp", ".h", ".qml"}
 _SUFFIXES = _PYTHON | _MARKUP | _WEB | _NATIVE
 _IGNORE = {"test", "tests", "fixtures", "node_modules", "vendor", "_build", "examples", "docs"}
-_PICKER = re.compile(r"\b(?:QComboBox|CTkComboBox|CTkOptionMenu|OptionMenu|ComboBox|Combobox|"
+_PICKER = re.compile(r"\b(?:(?:[A-Z]\w*)?ComboBox|CTkOptionMenu|OptionMenu|Combobox|"
                      r"DropDownList|ToolStripComboBox)\s*[\(\{]|\bnew\s+QComboBox\b")
 _THEME = re.compile(r"theme|appearance|colou?r_?scheme|addItems\b|ComboBoxItem\b|테마", re.I)
 _MODES = re.compile(r"(?<![a-z])(?:light|dark|system)(?![a-z])|라이트|다크|시스템", re.I)
@@ -37,7 +37,7 @@ def _python(text):
     except (tokenize.TokenError, IndentationError, SyntaxError):
         pass
     code = " ".join(code)
-    aliases = set(re.findall(r"\b(?:QComboBox|CTkComboBox|CTkOptionMenu|OptionMenu|Combobox)"
+    aliases = set(re.findall(r"\b(?:(?:[A-Z]\w*)?ComboBox|CTkOptionMenu|OptionMenu|Combobox)"
                              r"\s+as\s+(\w+)", code))
     picker = bool(_PICKER.search(code) or aliases.intersection(re.findall(r"\b(\w+)\s*\(", code)))
     return picker, code + " " + " ".join(values)
@@ -55,7 +55,8 @@ def detect_sections(suffix, data):
         picker, text = _python(text)
     elif suffix in _MARKUP:
         text = re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S)
-        picker = bool(re.search(r"""<(?:\w+:)?(?:ComboBox|DropDownList)\b|"""
+        text = re.sub(r"""\bxmlns(?::[\w.-]+)?\s*=\s*(?:"[^"]*"|'[^']*')""", "", text)
+        picker = bool(re.search(r"""<(?:\w+:)?(?:(?:[A-Z]\w*)?ComboBox|DropDownList)\b|"""
                                 r"""<widget\s+[^>]*\bclass=['"]QComboBox['"]""", text))
     else:
         if suffix in _WEB:
