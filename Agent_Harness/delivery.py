@@ -107,7 +107,7 @@ class _Prepared:
 
 
 def delivery(plan, targets, receipts, *, control="continue", accepted=None,
-             capacity=None, writes=(), duration_ms=None):
+             capacity=None, writes=(), duration_ms=None, handoff_ms=None):
     """Return eligible work from a trusted plan and latest receipt per step.
 
     A binding covers the plan, step, target and direct prerequisite receipts.
@@ -117,6 +117,15 @@ def delivery(plan, targets, receipts, *, control="continue", accepted=None,
     prepared = _Prepared(plan, targets, accepted)
     _check_receipts(prepared, receipts)
     result = _plan(prepared, receipts, control)
+    if handoff_ms is not None:
+        _require(not prepared.bound and not receipts and not writes
+                 and type(capacity) is int and 1 <= capacity <= 4
+                 and type(handoff_ms) is int and handoff_ms >= 0,
+                 "Estimate handoff only on a fresh draft with one to four slots and no grants")
+        estimates = _read_estimates(prepared.steps, duration_ms)
+        result["continuation"] = (dict(action=control.upper()) if control != "continue" else
+                                  _draft_reads(prepared, result, capacity, estimates, handoff_ms))
+        return result
     if capacity is not None:
         result["sessions"] = _session_batch(prepared, receipts, capacity=capacity, control=control,
                                              writes=writes, attempted=(), duration_ms=duration_ms)
@@ -124,6 +133,33 @@ def delivery(plan, targets, receipts, *, control="continue", accepted=None,
         _require(not writes and not duration_ms, "Supply capacity for session options")
     result["continuation"] = _continuation(prepared, receipts, result, capacity)
     return result
+
+
+def _draft_reads(prepared, result, capacity=None, estimates=None, handoff_ms=None):
+    """Suggest queues for lead-owned reads only. Never edit owners or bind a plan."""
+    lead = prepared.plan["owner"]
+    reads = [t for t in result["next"] if t["kind"] == "read"]
+    fixed = [t for t in reads if t["owner"] != lead]
+    local = [t["id"] for t in reads if t["owner"] == lead]
+    hint = dict(action="PIN", parallel_reads=[t["id"] for t in fixed])
+    if capacity is None:
+        return hint
+
+    groups = [local] if local else []
+    slots = capacity - len({t["owner"] for t in fixed})
+    if len(local) > 1 and slots > 1 and all(k in estimates for k in local):
+        costs = {k: estimates[k] for k in local}
+        best = sum(costs.values())
+        for width in range(2, min(slots, len(local)) + 1):
+            queues = read_queues(costs, workers=[str(i) for i in range(width)])
+            longest = max(sum(costs[k] for k in group) for group in queues.values())
+            elapsed = longest + (width - 1) * handoff_ms
+            if elapsed < best:
+                best, groups = elapsed, list(queues.values())
+    if len(groups) > 1:
+        hint["parallel_reads"] = [t["id"] for t in reads]
+    hint["read_groups"] = groups
+    return hint
 
 
 def _continuation(prepared, rows, result, capacity, *, exhausted=False, attempted=()):
@@ -134,9 +170,7 @@ def _continuation(prepared, rows, result, capacity, *, exhausted=False, attempte
     if not prepared.bound:
         if rows:
             return dict(action="RESTORE")
-        # An opportunity to separate useful reads BEFORE assigning final owners.
-        reads = [t["id"] for t in result["next"] if t["kind"] == "read"]
-        return dict(action="PIN", parallel_reads=reads if len(reads) > 1 else [])
+        return _draft_reads(prepared, result)
     if result["deliverable"]:
         return dict(action="FINISH")
     if exhausted:
@@ -490,15 +524,20 @@ def _occupied(prepared, receipts):
     return len(busy), {identity(prepared.steps[key]["owner"]) for key in busy}, identity
 
 
-def _session_batch(prepared, receipts, *, capacity, control, writes, attempted, duration_ms):
-    _require(prepared.bound and type(capacity) is int and 0 <= capacity <= 4,
-             "Pin the intake and supply zero to four available session slots")
-    steps = prepared.steps
+def _read_estimates(steps, duration_ms):
     estimates = {} if duration_ms is None else duration_ms
     _require(isinstance(estimates, dict) and all(
         _text(key) and key in steps and steps[key]["kind"] == "read"
         and type(value) is int and value > 0 for key, value in estimates.items()
     ), "Supply positive integer milliseconds for exact read step IDs")
+    return estimates
+
+
+def _session_batch(prepared, receipts, *, capacity, control, writes, attempted, duration_ms):
+    _require(prepared.bound and type(capacity) is int and 0 <= capacity <= 4,
+             "Pin the intake and supply zero to four available session slots")
+    steps = prepared.steps
+    estimates = _read_estimates(steps, duration_ms)
     _require(isinstance(writes, (list, tuple, set, frozenset)) and
              all(_text(k) and k in steps and steps[k]["kind"] == "write" for k in writes),
              "Authorize isolated write steps by exact ID")

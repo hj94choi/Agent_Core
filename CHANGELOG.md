@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Select independent work before dispatch
+
+- [Draft delivery plans](QUICKSTART.md#parallel-sessions) keep short checks together and account for worker overhead before assigning extra queues. Existing owners, required reviews and long-running continuation remain in force.
+
 ### Continue delegated goals
 
 - [Delivery planning](QUICKSTART.md#continue-after-each-result) identifies independent reads before assignment and distinguishes active work, recovery, exhausted limits and verified completion. The optional feedback hook checks for routine handoffs during delegated work while respecting real decisions and stops.
