@@ -246,7 +246,8 @@ class CorrectionIntake(unittest.TestCase):
 
     def test_multiple_goal_items_respect_decisions_and_explicit_limits(self):
         goal = "Goal: fix the build and verify the upgrade. "
-        for limit in ("Pause for now.", "Stop here.", "Ask me first.", "지금은 보류.", "지금은 중지해."):
+        for limit in ("Pause for now.", "Pause until I confirm.", "Pause this work.", "Stop here.",
+                      "Ask me first.", "지금은 보류.", "지금은 중지해."):
             hint = self.send(goal + limit, turn_id=limit)
             self.assertNotIn("subagents", hint)
             self.assertNotIn("possible items", hint)
@@ -262,6 +263,8 @@ class CorrectionIntake(unittest.TestCase):
                            turn_id="resume")
         self.assertIn("handoff", result["reason"])
         self.assertIn("1, 2 of 2", result["reason"])
+        self.assertIn("handoff", self.stop("No approval needed. Should I continue?",
+                                           session_id="pending", turn_id="resume")["reason"])
 
     def test_goal_discussion_and_limits_do_not_start_work(self):
         for prompt in ("끝까지 진행해 주는 방식이야?", "끝까지 진행해줘. 지금은 보류해.",

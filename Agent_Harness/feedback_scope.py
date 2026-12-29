@@ -35,7 +35,8 @@ DISCUSSION = re.compile(
 )
 HOLD = re.compile(
     r"잠시\s*멈|일시\s*중지|멈춰|(?:중지|보류)(?:해|하자|[.!。\s]*$)|진행하지\s*마"
-    r"|\b(?:pause|stop)(?: now| here| for now|[.!\s]*$)|\b(?:do not|don['’]t) continue\b", re.I
+    r"|\bpause\b|\bstop(?: now| here| for now| until| this| the work|[.!\s]*$)"
+    r"|\b(?:do not|don['’]t) continue\b", re.I
 )
 SERIAL = re.compile(
     r"순차|혼자|(?:병렬|서브\s*에이전트).{0,18}(?:없이|금지|말고|지\s*마|지\s*말)"
@@ -55,7 +56,8 @@ HANDOFF = re.compile(
 )
 DECISION = re.compile(
     r"(?:승인|권한|로그인|인증|결정|선택|동의|추가\s*비용).{0,12}(?:필요|요청|대기|발생|없어)"
-    r"|\b(?:approval|permission|consent|authentication|sign[- ]in|decision)\b.{0,15}\b(?:required|needed|pending|missing)\b"
+    r"|(?<!no )\b(?:approval|permission|consent|authentication|sign[- ]in|decision)\b"
+    r"(?: is| still| now| remains){0,3} (?:required|needed|pending|missing)\b"
     r"|\b(?:need|await|waiting for|require)(?:s|ing)?\b.{0,18}\b(?:approval|permission|consent|decision)\b"
     r"|\b(?:extra cost|additional cost|uncertain outcome)\b",
     re.I,
