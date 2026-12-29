@@ -202,8 +202,11 @@ class InteractionProject(unittest.TestCase):
             self.write(OBSERVATIONS, bad)
             self.assertEqual(audit_workspace(self.root)["desktop"]["status"], "UNVERIFIED")
         self.write(OBSERVATIONS, self.report)
-        (self.root / INTERACTIONS).write_bytes(b"{}")
+        plan = self.root / INTERACTIONS
+        plan.write_bytes(plan.read_bytes() + b" ")
         self.verify("UNVERIFIED")
+        plan.write_bytes(b"{}")
+        self.verify("FAIL")
 
     def test_staged_source_and_caption_failures_still_block(self):
         self.register()
