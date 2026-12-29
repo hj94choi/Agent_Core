@@ -10,7 +10,7 @@
 | Diagnosing a problem | [Respond to corrections](#respond-to-corrections) · [Local observations](#learn-from-project-work) · [Core Desk](#core-desk) |
 | Publishing a downloadable app | [Name, first steps and download verification](#verify-a-public-application-release) |
 | Testing Core itself | [Fast checks](#fast-checks) · [Verify Agent Core changes](#verify-agent-core-changes) |
-| Working on UI, integrations or builds | [Desktop window controls](Engineering_Standards/UI_STANDARD.md#desktop-window-controls) · [Responsive web](Engineering_Standards/UI_STANDARD.md#responsive-web-design) · [MCP and APIs](Engineering_Standards/AI_TOOL_ADOPTION.md#tools-mcp-and-api-calls) · [Build time](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time) |
+| Working on UI, integrations or builds | [Desktop window controls](Engineering_Standards/UI_STANDARD.md#desktop-window-controls) · [Pull-downs and themes](#verify-desktop-interactions) · [Responsive web](Engineering_Standards/UI_STANDARD.md#responsive-web-design) · [MCP and APIs](Engineering_Standards/AI_TOOL_ADOPTION.md#tools-mcp-and-api-calls) · [Build time](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time) |
 
 ## Start in an AI host
 
@@ -384,6 +384,65 @@ Plain `verify --repo` and Core Desk diagnosis include this check automatically f
 3. For each main window report boolean `effects` for minimize, maximize, restore and close from observed actions. Include `states.normal` with minimize, maximize and close, and `states.maximized` with minimize, restore and close. A documented close-only dialog has only the normal state and close action. Each state reports the title bar's `width`, `height` and `controls` keyed by action. Each control reports a visible `rect` of `[left, top, width, height]` relative to the bar and a boolean `hit` from input testing. Metrics check centered square targets with a one-unit tolerance. See the [executable example](Tools/Tests/test_desktop.py).
 
 Require exit zero and `desktop.status` equal to `PASS`. A `DESKTOP_CONTROLS` finding gives the reason, sets the workspace to `REVIEW` and returns exit 1. Missing evidence stays `UNVERIFIED`. Rebuild and repeat the checks after changes. The verifier reads files locally and does not launch project code. Hashes bind measurements to files but cannot authenticate a producer, discover every window or establish visual acceptance. Review the inventory and native test coverage separately.
+
+## Verify desktop interactions
+
+Use the same `verify --repo PROJECT`, `--desktop` or Core Desk diagnosis across projects. No per-project instruction or new switch is needed. Run from the current reviewed Core checkout. For a shared Codex installation with a reviewed copy at `~/.codex/agent-core/desktop-current`, use its `Tools/core.py` with the same arguments. Retain older pinned checks and verify the shared copy against the reviewed revision before use.
+
+Once a desktop workspace is identified, Core checks tracked and staged application sources for common Tk and Qt selectors, Qt Designer, XAML, WinForms, QML and Electron controls, and Light/Dark/System options. It checks each detected category separately. A missing inventory, uncovered input or missing measurement blocks acceptance. A caption-only project without these signals keeps its previous checks. Core never runs application code to discover controls.
+
+Discovery is a hint. It reads up to 1 MiB per candidate, including differing Git versions up to that size. It skips conventional test, documentation and dependency paths. Web sources are considered only for Electron or when listed in the desktop inventory. Register custom, generated, split or localized controls explicitly. Review the actual inventory even when detection finds one control. A project still needs native tests to produce observations.
+
+Keep the existing [window inventory and controls report](#verify-desktop-controls) at version 1. Include the interaction tests and relevant sources in that inventory. Commit a separate reviewed `Desktop_Interactions.json` at the project root. Omit an unused section from the plan and each build.
+
+```json
+{
+  "version": 1,
+  "pulldowns": {"appearance": ["system", "light", "dark"]},
+  "appearance": {
+    "main": {"light": "#FFFFFF", "dark": "#18191B"},
+    "settings": {"light": "#F5F5F6", "dark": "#292B2F"}
+  }
+}
+```
+
+List at least two distinct nonempty option IDs in display order for each pull-down. For appearance, pin the expected colors of at least two independent rendered surfaces. Use distinct light and dark `#RRGGBB` values for each surface.
+
+Ignore `_build/Desktop_Interactions.json` in Git. Regenerate it from native tests after the controls report. Write UTF-8 JSON with three fields.
+
+- `version` is 1.
+- `inputs` maps `Desktop_Interactions.json` and `_build/Desktop_Controls.json` to the lowercase SHA-256 digest of each file's current bytes.
+- `builds` contains every declared build label, such as `development` and `packaged`. Each build object has the same `sha256` as its controls report entry and the observations for each declared section.
+
+**Pull-downs.** In each build's `pulldowns` object, record a result for each declared control. For example, `appearance` can contain the following measurements.
+
+```json
+{
+  "arrow_visible": true, "arrow_open": true, "field_open": true,
+  "keyboard_open": true, "popup_unclipped": true,
+  "items": ["system", "light", "dark"],
+  "before": "system", "chosen": "dark", "selected": "dark", "displayed": "dark",
+  "closed": true, "reopened": "dark", "after_escape": "dark", "escape_closed": true
+}
+```
+
+**Appearance.** In each build's `appearance` array, record seven observations in order from one running instance. Use this shape for each row, sampling the actual settings control, effective theme and rendered colors after the event.
+
+```json
+{"event":"select","instance":"run-1","selected":"light","system":"light","effective":"light","surfaces":{"main":"#FFFFFF","settings":"#F5F5F6"}}
+```
+
+| Event | Selected mode | System appearance | Expected effective theme |
+| --- | --- | --- | --- |
+| `select` | light | light | light |
+| `system_change` | light | dark | light |
+| `select` | dark | dark | dark |
+| `system_change` | dark | light | dark |
+| `select` | system | light | light |
+| `system_change` | system | dark | dark |
+| `system_change` | system | light | light |
+
+To require the plan even when discovery has no match, run `python -I -B Tools/core.py verify --repo PROJECT --desktop-interactions`. This implies `--desktop`. For applicable interactions require exit zero and `PASS` for both `desktop.status` and `desktop.interactions`. A legacy result without `desktop.interactions` covers only the window checks. Keep [rendered design checks](#verify-a-rendered-design) for UI changes.
 
 ## Assess a project result
 

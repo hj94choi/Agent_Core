@@ -9,6 +9,7 @@ from .contracts import _unique_fields
 from .git_source import SourceError, blob_batch, git_bytes
 
 PLAN = "Desktop_Windows.json"
+INTERACTIONS = "Desktop_Interactions.json"
 REPORT = "_build/Desktop_Controls.json"
 _LIMIT = 1_048_576
 _MAIN = {"normal": ("minimize", "maximize", "close"),
@@ -221,22 +222,50 @@ def desktop_inputs(root, files, before, index, sizes):
     return found
 
 
-def inspect_desktop(root, before, index, required, desktop_files, locate, digest):
+def _inventory(root, before, index, locate, name):
+    if name not in before or name not in index or index[name] != before[name][0]:
+        raise _Missing(f"Commit the reviewed {name} inventory before verification")
+    spec, raw = _load(locate(name), name)
+    if before[name][1] > _LIMIT or (git_bytes(root, "cat-file", "blob", index[name]).replace(b"\r\n", b"\n")
+                                  != raw.replace(b"\r\n", b"\n")):
+        raise _Missing(f"Review and commit changes to {name}")
+    return spec, raw
+
+
+def inspect_desktop(root, before, index, required, desktop_files, locate, digest, *,
+                    files, sizes, interactions=False):
     """A positive finding blocks the existing workspace verdict, including Core Desk."""
     try:
-        plan = locate(PLAN)
-        if plan is None and PLAN not in before and PLAN not in index and not required and not desktop_files:
+        extra = (interactions or INTERACTIONS in before or INTERACTIONS in index
+                 or locate(INTERACTIONS) is not None)
+        if not (required or desktop_files or extra or PLAN in before or PLAN in index or locate(PLAN)):
             return None
-        if PLAN not in before or PLAN not in index or index[PLAN] != before[PLAN][0]:
-            raise _Missing(f"Commit the reviewed {PLAN} inventory before verification")
-        spec, raw = _load(plan, PLAN)
-        if before[PLAN][1] > _LIMIT or (git_bytes(root, "cat-file", "blob", index[PLAN]).replace(b"\r\n", b"\n")
-                                      != raw.replace(b"\r\n", b"\n")):
-            raise _Missing(f"Review and commit changes to {PLAN}")
+        from .desktop_discovery import discover
+        spec, raw = _inventory(root, before, index, locate, PLAN)
         if not isinstance(spec.get("sources"), list) or not all(s in spec["sources"] for s in desktop_files):
             raise _Missing(f"{PLAN}: include all detected desktop inputs in sources")
-        report, _ = _load(locate(REPORT), REPORT)
+        report, caption_raw = _load(locate(REPORT), REPORT)
         _validate(spec, raw, report, index, locate, digest)
+        sources = set(spec["sources"])
+        detected, changed = discover(root, files, before, index, sizes, sources, desktop_files)
+        if extra or detected:
+            from .desktop_interactions import verify_interactions
+            required_sections = set().union(*detected.values())
+            if detected.keys() - sources:
+                missing = ", ".join(sorted(detected.keys() - sources))
+                raise _Missing(f"{PLAN}: include interaction sources: {missing}")
+            if detected and not extra:
+                raise _Missing(f"Commit {INTERACTIONS} for detected {', '.join(sorted(required_sections))} "
+                               "and run the native interaction tests")
+            plan, data = _inventory(root, before, index, locate, INTERACTIONS)
+            if required_sections - plan.keys():
+                missing = ", ".join(sorted(required_sections - plan.keys()))
+                raise _Missing(f"{INTERACTIONS}: missing detected sections: {missing}")
+            staged = {s for s in sources if s not in before or before[s][0] != index[s]}
+            if staged & changed:
+                raise _Missing("Staged and measured desktop sources differ")
+            verify_interactions(INTERACTIONS, plan, data, report, caption_raw, locate)
+            return {"status": "PASS", "interactions": "PASS"}
         return {"status": "PASS"}
     except _Missing as error:
         return {"status": "UNVERIFIED", "reason": str(error)}
