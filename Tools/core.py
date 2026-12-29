@@ -154,7 +154,7 @@ def source_options(parser, mode):
         parser.add_argument("--design", action="store_true",
                             help="Require reviewed design references and current rendered measurements")
         parser.add_argument("--desktop-interactions", action="store_true",
-                            help="Require desktop controls and registered pulldown or appearance checks")
+                            help="Require a desktop interaction inventory even for unrecognized controls")
         parser.add_argument("--desktop", action="store_true",
                             help="Require a desktop window plan even without recognized project markers")
     if mode == "verify":

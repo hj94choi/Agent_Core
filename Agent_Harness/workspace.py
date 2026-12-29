@@ -90,7 +90,7 @@ def audit_workspace(root, *, desktop=False, design=False, desktop_interactions=F
     desktop_files = desktop_inputs(root, files, before, index, sizes)
     caption = inspect_desktop(root, before, index, desktop, desktop_files,
                               lambda name: _regular_path(root, name), _digest,
-                              interactions=desktop_interactions)
+                              files=files, sizes=sizes, interactions=desktop_interactions)
     if caption is not None and caption["status"] != "PASS":
         findings.append(["DESKTOP_CONTROLS", caption["reason"]])
     # No browser, GUI toolkit or design module on ordinary non-UI work.

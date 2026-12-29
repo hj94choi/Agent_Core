@@ -387,7 +387,13 @@ Require exit zero and `desktop.status` equal to `PASS`. A `DESKTOP_CONTROLS` fin
 
 ## Verify desktop interactions
 
-Use this optional check for pull-downs, appearance settings or both. Keep the existing [window inventory and controls report](#verify-desktop-controls) at version 1. Include the interaction tests and relevant sources in that inventory. Commit a separate reviewed `Desktop_Interactions.json` at the project root. Omit an unused section from the plan and each build.
+Use the same `verify --repo PROJECT`, `--desktop` or Core Desk diagnosis across projects. No per-project instruction or new switch is needed. Run from the current reviewed Core checkout. For a shared Codex installation with a reviewed copy at `~/.codex/agent-core/desktop-current`, use its `Tools/core.py` with the same arguments. Retain older pinned checks and verify the shared copy against the reviewed revision before use.
+
+Once a desktop workspace is identified, Core checks tracked and staged application sources for common Tk and Qt selectors, Qt Designer, XAML, WinForms, QML and Electron controls, and Light/Dark/System options. It checks each detected category separately. A missing inventory, uncovered input or missing measurement blocks acceptance. A caption-only project without these signals keeps its previous checks. Core never runs application code to discover controls.
+
+Discovery is a hint. It reads up to 1 MiB per candidate, including differing Git versions up to that size. It skips conventional test, documentation and dependency paths. Web sources are considered only for Electron or when listed in the desktop inventory. Register custom, generated, split or localized controls explicitly. Review the actual inventory even when detection finds one control. A project still needs native tests to produce observations.
+
+Keep the existing [window inventory and controls report](#verify-desktop-controls) at version 1. Include the interaction tests and relevant sources in that inventory. Commit a separate reviewed `Desktop_Interactions.json` at the project root. Omit an unused section from the plan and each build.
 
 ```json
 {
@@ -436,7 +442,7 @@ Ignore `_build/Desktop_Interactions.json` in Git. Regenerate it from native test
 | `system_change` | system | dark | dark |
 | `system_change` | system | light | light |
 
-Run `python -I -B Tools/core.py verify --repo PROJECT --desktop-interactions`. This implies `--desktop` and requires the plan. Plain verification and `--desktop` also detect a registered plan. Require exit zero and `PASS` for both `desktop.status` and `desktop.interactions`. A legacy result without `desktop.interactions` covers only the window checks. Keep [rendered design checks](#verify-a-rendered-design) for UI changes.
+To require the plan even when discovery has no match, run `python -I -B Tools/core.py verify --repo PROJECT --desktop-interactions`. This implies `--desktop`. For applicable interactions require exit zero and `PASS` for both `desktop.status` and `desktop.interactions`. A legacy result without `desktop.interactions` covers only the window checks. Keep [rendered design checks](#verify-a-rendered-design) for UI changes.
 
 ## Assess a project result
 

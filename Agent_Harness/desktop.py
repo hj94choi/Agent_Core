@@ -6,7 +6,7 @@ import math
 import re
 
 from .contracts import _unique_fields
-from .git_source import SourceError, blob_batch, git, git_bytes
+from .git_source import SourceError, blob_batch, git_bytes
 
 PLAN = "Desktop_Windows.json"
 INTERACTIONS = "Desktop_Interactions.json"
@@ -232,24 +232,37 @@ def _inventory(root, before, index, locate, name):
     return spec, raw
 
 
-def inspect_desktop(root, before, index, required, desktop_files, locate, digest, *, interactions=False):
+def inspect_desktop(root, before, index, required, desktop_files, locate, digest, *,
+                    files, sizes, interactions=False):
     """A positive finding blocks the existing workspace verdict, including Core Desk."""
     try:
         extra = (interactions or INTERACTIONS in before or INTERACTIONS in index
                  or locate(INTERACTIONS) is not None)
         if not (required or desktop_files or extra or PLAN in before or PLAN in index or locate(PLAN)):
             return None
+        from .desktop_discovery import discover
         spec, raw = _inventory(root, before, index, locate, PLAN)
         if not isinstance(spec.get("sources"), list) or not all(s in spec["sources"] for s in desktop_files):
             raise _Missing(f"{PLAN}: include all detected desktop inputs in sources")
         report, caption_raw = _load(locate(REPORT), REPORT)
         _validate(spec, raw, report, index, locate, digest)
-        if extra:
+        sources = set(spec["sources"])
+        detected, changed = discover(root, files, before, index, sizes, sources, desktop_files)
+        if extra or detected:
             from .desktop_interactions import verify_interactions
+            required_sections = set().union(*detected.values())
+            if detected.keys() - sources:
+                missing = ", ".join(sorted(detected.keys() - sources))
+                raise _Missing(f"{PLAN}: include interaction sources: {missing}")
+            if detected and not extra:
+                raise _Missing(f"Commit {INTERACTIONS} for detected {', '.join(sorted(required_sections))} "
+                               "and run the native interaction tests")
             plan, data = _inventory(root, before, index, locate, INTERACTIONS)
-            staged = {s for s in spec["sources"] if s not in before or before[s][0] != index[s]}
-            if staged and staged.intersection(git(root, "diff", "--no-ext-diff", "--no-textconv",
-                                                  "--name-only", "-z", "--").split("\0")):
+            if required_sections - plan.keys():
+                missing = ", ".join(sorted(required_sections - plan.keys()))
+                raise _Missing(f"{INTERACTIONS}: missing detected sections: {missing}")
+            staged = {s for s in sources if s not in before or before[s][0] != index[s]}
+            if staged & changed:
                 raise _Missing("Staged and measured desktop sources differ")
             verify_interactions(INTERACTIONS, plan, data, report, caption_raw, locate)
             return {"status": "PASS", "interactions": "PASS"}

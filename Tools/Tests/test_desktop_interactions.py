@@ -1,4 +1,4 @@
-"""Interactive evidence is opt-in and cannot be inferred from working captions."""
+"""Automatic interaction discovery, measured behavior and legacy captions."""
 
 from copy import deepcopy
 from hashlib import sha256
@@ -10,9 +10,11 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from Agent_Harness.desktop import INTERACTIONS, PLAN, REPORT
+from Agent_Harness.desktop_discovery import detect_sections
 from Agent_Harness.desktop_interactions import OBSERVATIONS, validate_interactions
 from Agent_Harness.task_scope import route
 from Agent_Harness.workspace import audit_workspace
+from Tools.core_desk import run_action
 
 
 def reference():
@@ -45,6 +47,30 @@ def observations():
 
 
 class InteractionChecks(unittest.TestCase):
+    def test_source_hints_distinguish_controls_themes_and_examples(self):
+        for suffix, code, sections in (
+            (".py", "from PySide6.QtWidgets import QComboBox as Choice\nbox = Choice()", {"pulldowns"}),
+            (".py", "mode = ttk.Combobox(parent)", {"pulldowns"}),
+            (".py", "theme_modes = ('light', 'dark', 'system')", {"appearance"}),
+            (".py", "theme_modes = ('시스템', '라이트', '다크')", {"appearance"}),
+            (".py", "box = Qt.QComboBox()\nbox.addItems(['Light','Dark','System'])",
+             {"pulldowns", "appearance"}),
+            (".py", '# combo = QComboBox()\nprint("QComboBox() light dark system")', set()),
+            (".py", "from PySide6.QtWidgets import QComboBox\nprint('ready')", set()),
+            (".ui", '<widget class="QComboBox" name="export"/>', {"pulldowns"}),
+            (".axaml", '<ui:ComboBox Name="language"/>', {"pulldowns"}),
+            (".xaml", '<!-- <ComboBox/> --><TextBlock/>', set()),
+            (".cs", "this.box = new System.Windows.Forms.ComboBox();", {"pulldowns"}),
+            (".cs", "using System; enum Theme { Light, Dark }", set()),
+            (".cs", '/* new ComboBox() */ var s = "new ComboBox()";', set()),
+            (".ts", "nativeTheme.themeSource = next; const modes = ['system','light','dark']",
+             {"appearance"}),
+            (".tsx", "<select name='export' />", {"pulldowns"}),
+            (".qml", "ComboBox { model: ['Light', 'Dark', 'System'] }", {"pulldowns", "appearance"}),
+        ):
+            with self.subTest(suffix=suffix, code=code):
+                self.assertEqual(detect_sections(suffix, code.encode()), sections)
+
     def test_sections_can_be_adopted_separately(self):
         for omit in (None, "pulldowns", "appearance"):
             plan, data = reference(), observations()
@@ -162,6 +188,63 @@ class InteractionProject(unittest.TestCase):
         self.report = dict(version=1, inputs=self.hashes(INTERACTIONS, REPORT),
                            builds={k: dict(observations(), sha256=self.digest(f)) for k, f in self.builds.items()})
         self.write(OBSERVATIONS, self.report)
+
+    def source(self, code, name="settings.py", *, include=True):
+        (self.root / name).write_text(code, encoding="utf-8")
+        if include:
+            plan = json.loads((self.root / PLAN).read_bytes())
+            plan["sources"].append(name)
+            self.write(PLAN, plan)
+            self.caption["inputs"] = self.hashes(PLAN, *plan["sources"])
+            self.write(REPORT, self.caption)
+        self.git("add", name, PLAN)
+        self.git("commit", "-qm", "Add a view")
+
+    def test_automatic_checks_without_instructions_or_flags(self):
+        self.source("combo = QComboBox()\ncombo.addItems(['Light','System','Dark'])")
+        reason = self.verify("UNVERIFIED")["reason"]
+        for key in (INTERACTIONS, "pulldowns", "appearance"):
+            self.assertIn(key, reason)
+        self.assertEqual(run_action("diagnose", self.root)[0], "REVIEW")
+        self.register()
+        self.assertEqual(self.verify("PASS")["interactions"], "PASS")
+        self.assertEqual(run_action("diagnose", self.root)[0], "PASS")
+        for section in ("appearance", "pulldowns"):
+            partial = reference()
+            del partial[section]
+            self.write(INTERACTIONS, partial)
+            self.git("add", INTERACTIONS)
+            self.git("commit", "-qm", "Omit one kind of evidence")
+            self.assertIn(section, self.verify("UNVERIFIED", "--desktop")["reason"])
+
+    def test_detect_views_outside_window_inventory_and_ignore_non_app_code(self):
+        self.source("box = QComboBox()", "test_view.py", include=False)
+        self.source("<select />", "site.html", include=False)
+        self.assertEqual(self.verify("PASS"), {"status": "PASS"})
+        self.source("<ComboBox/>", "Settings.xaml", include=False)
+        self.assertIn("Settings.xaml", self.verify("UNVERIFIED")["reason"])
+
+    def test_worktree_cannot_hide_staged_or_committed_controls(self):
+        name = "settings.py"
+        self.source("box = QComboBox()", name, include=False)
+        (self.root / name).write_bytes(b"# Plain settings panel\n")
+        self.assertIn(name, self.verify("UNVERIFIED")["reason"])
+        self.git("add", name)
+        self.assertIn(name, self.verify("UNVERIFIED")["reason"])
+        self.git("commit", "-qm", "Remove the control")
+        self.verify("PASS")
+        (self.root / name).write_bytes(b"box = QComboBox()")
+        self.git("add", name)
+        (self.root / name).write_bytes(b"# Plain settings panel\n")
+        self.assertIn(name, self.verify("UNVERIFIED")["reason"])
+
+    def test_ordinary_workspace_does_not_scan_for_interactions(self):
+        self.git("rm", "-q", PLAN)
+        self.git("commit", "-qm", "Ordinary project")
+        (self.root / "widget.py").write_bytes(b"box = QComboBox()")
+        self.git("add", "widget.py")
+        self.git("commit", "-qm", "Library code")
+        self.assertNotIn("desktop", audit_workspace(self.root))
 
     def verify(self, expected, *args):
         cli = Path(__file__).resolve().parents[1] / "core.py"

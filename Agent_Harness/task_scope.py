@@ -119,7 +119,8 @@ def _design(clean):
     if web:
         parts.append("Web: check narrow and wide renders, overflow, keyboard, touch and accessibility.")
     if desktop:
-        parts.append("Desktop: check body and window controls separately. Retain --desktop checks.")
+        parts.append("Desktop: check body and window controls separately. Use current Core --desktop "
+                     "for automatic selector and appearance checks.")
     if interaction and (desktop or not web):
         parts.append("For affected desktop selectors and themes use --desktop-interactions. "
                      "Check popup selection and rendered palettes during live appearance changes.")

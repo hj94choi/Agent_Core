@@ -6,7 +6,7 @@ Design compact, readable, accessible applications around their actual tasks. The
 
 For a new or changed interface, identify each affected role in the content area, dialogs and window frame. Match labels, inputs, buttons, rows and status text to the project's accepted styles or comparable controls. Where no counterpart exists, use the [visual system](#visual-system) as a starting point. Apply the [readability and spacing checks](#readability-and-spacing-in-applications-and-on-the-web) when defining shared styles and check where local or platform defaults override them.
 
-For desktop work, [resolve the title bar](#desktop-window-controls) for each affected window before implementation, including dialogs and companion windows. Include the frame in the acceptance criteria even if the framework draws it.
+For desktop work, [resolve the title bar](#desktop-window-controls) for each affected window before implementation, including dialogs and companion windows. Include the frame in the acceptance criteria even if the framework draws it. Inventory affected [pull-downs and appearance controls](#pull-down-and-appearance-checks) at the same time. Use the current reviewed Core workspace check across projects. No extra prompt or project instruction is needed.
 
 For a focused fix, preserve the accepted layout outside the affected path. For a redesign, separate the principles users rely on from the presentation they want to change. Compare the current view, a small refinement and a different interaction with the same representative content. Look for one relevant improvement in current platform guidance or comparable products. Record the source, date and reason for adopting or rejecting it. Keep personal preferences in their approved context.
 
@@ -133,7 +133,7 @@ Confirm the arrow is visible. Click the arrow, click the field and use the keybo
 
 For [appearance modes](#appearance-modes-and-shared-dark-reference-tokens), inspect both the settings control and the rendered application. Compare independently sampled colors in the main view, settings, popups and other affected surfaces, including hidden windows when reopened. Keep the application running. Explicit Light and Dark choices must remain active when the system appearance changes. System must follow both transitions without restarting or reselecting it. Exercise the notification path with an isolated event source. Record simulated and real host coverage separately in the existing test log. Leave machine settings untouched.
 
-Use the [desktop interaction check](../QUICKSTART.md#verify-desktop-interactions) to validate these observations per build. Window button results alone leave these interactions unverified.
+Run the current reviewed Core [desktop check](../QUICKSTART.md#verify-desktop-interactions) on the project after its normal tests. It detects common controls automatically and requires evidence for each detected category on every build. Keep any required older caption check. If a pinned tool only checks window buttons, also run the current check. Use the reviewed shared installation when available. For custom controls or missed detections, register the interactions explicitly. A missing check or an older caption-only result leaves interactions unverified.
 
 ## Interaction and accessibility
 
