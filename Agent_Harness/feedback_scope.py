@@ -33,10 +33,14 @@ GOAL = re.compile(
 DISCUSSION = re.compile(
     r"\?\s*$|(?:설명|번역|요약)해|(?:방법|의미|뜻).{0,16}알려|\b(?:explain|translate|summari[sz]e|how to|why)\b", re.I
 )
-HOLD = re.compile(r"잠시\s*멈|일시\s*중지|멈춰|보류해|진행하지\s*마|\b(?:pause|stop now|do not continue)\b", re.I)
+HOLD = re.compile(
+    r"잠시\s*멈|일시\s*중지|멈춰|(?:중지|보류)(?:해|하자|[.!。\s]*$)|진행하지\s*마"
+    r"|\b(?:pause|stop)(?: now| here| for now|[.!\s]*$)|\b(?:do not|don['’]t) continue\b", re.I
+)
 SERIAL = re.compile(
-    r"순차|혼자|(?:병렬|서브\s*에이전트).{0,18}(?:없이|금지|말고|지\s*마)"
-    r"|\b(?:serially|sequentially|alone|(?:no|without|do not use) (?:subagents?|parallel))\b", re.I
+    r"순차|혼자|(?:병렬|서브\s*에이전트).{0,18}(?:없이|금지|말고|지\s*마|지\s*말)"
+    r"|\b(?:serially|sequentially|alone|(?:no|without) (?:sub[- ]?agents?|parallel(?:ism)?|delegation)"
+    r"|(?:do not|don['’]t|never) (?:delegate|(?:use|spawn|launch) (?:any )?(?:sub[- ]?agents?|parallel)))\b", re.I
 )
 REVOKE = re.compile(r"먼저\s*(?:질문|물어|확인받)|(?:진행|작업)\s*전에\s*(?:물어|확인)|\bask me first\b", re.I)
 CANCEL = re.compile(r"(?:작업|의뢰|요청|전부|모두)\s*(?:은|는|을|를)?\s*(?:취소|그만|중단)|\bcancel (?:everything|the task)\b", re.I)
@@ -51,7 +55,9 @@ HANDOFF = re.compile(
 )
 DECISION = re.compile(
     r"(?:승인|권한|로그인|인증|결정|선택|동의|추가\s*비용).{0,12}(?:필요|요청|대기|발생|없어)"
-    r"|\b(?:approval|permission|consent|authentication|sign[- ]in|decision|extra cost|additional cost|uncertain outcome)\b",
+    r"|\b(?:approval|permission|consent|authentication|sign[- ]in|decision)\b.{0,15}\b(?:required|needed|pending|missing)\b"
+    r"|\b(?:need|await|waiting for|require)(?:s|ing)?\b.{0,18}\b(?:approval|permission|consent|decision)\b"
+    r"|\b(?:extra cost|additional cost|uncertain outcome)\b",
     re.I,
 )
 LIMIT = re.compile(
@@ -73,7 +79,7 @@ GOAL_HINT = (
 def named(clean, review):
     if not review and (not TASK.search(clean) or ACTION_LIMIT.search(clean)):
         return []
-    if LIMIT.search(clean):
+    if LIMIT.search(clean) or HOLD.search(clean) or REVOKE.search(clean):
         return []
     # In a coordinated goal, the second imperative introduces a subject.
     # "Fix the build and verify the upgrade" names build and upgrade.
@@ -123,12 +129,14 @@ def submit(store, cwd, event, clean, groups):
     db = store / "feedback-scope-v1.sqlite3"
     report = bool(REPORT.search(clean))
     cancel, revoke = bool(CANCEL.search(clean)), bool(REVOKE.search(clean))
-    limited = bool(HOLD.search(clean) or DISCUSSION.search(clean))
+    if not (cancel or revoke) and HOLD.search(clean):
+        return ""
+    limited = bool(DISCUSSION.search(clean))
     if not (report or cancel or revoke or groups) and limited:
         return ""
     goal = not (limited or revoke) and bool(GOAL.search(clean))
     delegate = bool(DELEGATE.search(clean)) or goal
-    resume = report or delegate or bool(RESUME.search(clean))
+    resume = not revoke and (report or delegate or bool(RESUME.search(clean)))
     if not (groups or delegate or report or cancel or revoke or resume or TASK.search(clean)):
         return ""
     if not checked(db) and not (groups or delegate or report):
@@ -225,6 +233,11 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
         position, auto, raw, resumed, report = row
         groups = load(raw)
         answer = items.prose(event.get("last_assistant_message") or "")
+        # A real pending decision must not turn a pause into an instruction
+        # to proceed. Preserve outstanding items for the next explicit resume.
+        if (auto and DECISION.search(answer) and not TOTAL.search(answer)
+                and not items.CHECK.search(answer) and not items.ACTION.search(answer)):
+            return result
         missing, complete = items.assess(answer, salt, groups) if groups else ([], set())
         # A private adapter may supply a binding only after the actual, current
         # tests passed for every named item. This never comes from host JSON.

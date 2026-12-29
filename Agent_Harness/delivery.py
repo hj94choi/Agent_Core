@@ -126,7 +126,7 @@ def delivery(plan, targets, receipts, *, control="continue", accepted=None,
     return result
 
 
-def _continuation(prepared, rows, result, capacity, *, exhausted=False):
+def _continuation(prepared, rows, result, capacity, *, exhausted=False, attempted=()):
     """Describe the next host decision. No hint authorizes a launch or retry."""
     status = result["status"]
     if status in ("STOP", "PAUSE"):
@@ -148,7 +148,7 @@ def _continuation(prepared, rows, result, capacity, *, exhausted=False):
         candidates = []
         for task in result["next"]:
             owner = identity(task["owner"])
-            if task["kind"] == "read" and owner not in owners:
+            if task["kind"] == "read" and owner not in owners and task["id"] not in attempted:
                 candidates.append(task)
                 owners.add(owner)
     else:
@@ -442,6 +442,9 @@ def run_checks(plan, targets, receipts, *, observe, save, control, report=None, 
         if worker is not None:
             checks = [t for t in checks if t["id"] in owned and t["reason"] == "NOT_RUN"]
         if not checks:
+            if attempted and result["continuation"]["action"] == "PLAN_READS":
+                result["continuation"] = _continuation(
+                    _Prepared(plan, targets, accepted), receipts, result, None, attempted=attempted)
             return result
         task = checks[0]
         key = task["id"]

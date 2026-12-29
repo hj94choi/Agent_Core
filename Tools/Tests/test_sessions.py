@@ -556,6 +556,13 @@ class SessionTests(unittest.TestCase):
         self.assertEqual([t["action"] for t in result["next"]], ["diagnose", "diagnose"])
         self.assertTrue(self.drive()["deliverable"])
 
+    def test_serial_failed_read_requires_diagnosis_too(self):
+        result = run_checks(self.plan, self.targets, self.rows,
+                            accepted=commitment(self.plan, self.targets),
+                            observe=lambda task: ("FAIL", "probe failed"),
+                            save=lambda key, row: row, control=lambda: "continue")
+        self.assertEqual(result["continuation"], dict(action="DIAGNOSE", steps=["a", "b"]))
+
     def decide(self, **options):
         pin = commitment(self.plan, self.targets)
         return delivery.delivery(self.plan, self.targets, self.rows, accepted=pin,

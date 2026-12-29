@@ -244,9 +244,29 @@ class CorrectionIntake(unittest.TestCase):
         self.assertNotIn("handoff", self.send("먼저 물어봐.", turn_id="ask"))
         self.assertNotIn("handoff", self.send("continue", turn_id="later"))
 
+    def test_multiple_goal_items_respect_decisions_and_explicit_limits(self):
+        goal = "Goal: fix the build and verify the upgrade. "
+        for limit in ("Pause for now.", "Stop here.", "Ask me first.", "지금은 보류.", "지금은 중지해."):
+            hint = self.send(goal + limit, turn_id=limit)
+            self.assertNotIn("subagents", hint)
+            self.assertNotIn("possible items", hint)
+            self.assertEqual(self.stop("Paused as requested.", turn_id=limit), {})
+        for limit in ("Don't use subagents.", "Do not delegate.", "No parallelism.",
+                      "서브에이전트 사용하지 말아줘."):
+            self.assertNotIn("subagents", self.send(goal + limit, turn_id=limit))
+        self.send(goal, session_id="pending")
+        self.assertEqual(self.stop("Approval is pending. Should I continue?", session_id="pending"), {})
+        hint = self.send("continue", session_id="pending", turn_id="resume")
+        self.assertIn("2 earlier unresolved", hint)
+        result = self.stop("Approval already received. Should I continue?", session_id="pending",
+                           turn_id="resume")
+        self.assertIn("handoff", result["reason"])
+        self.assertIn("1, 2 of 2", result["reason"])
+
     def test_goal_discussion_and_limits_do_not_start_work(self):
         for prompt in ("끝까지 진행해 주는 방식이야?", "끝까지 진행해줘. 지금은 보류해.",
-                       "Explain how to keep working until done.", 'Translate "work until done".',
+                       "Explain how to keep working until done.", "Don't continue until the tests pass.",
+                       'Translate "work until done".',
                        "Only explain. Continue until all tests pass.", "장기 작업을 설명해줘."):
             self.assertNotIn("handoff", self.send(prompt))
         self.assertEqual(self.call(dict(hook_event_name="UserPromptSubmit", cwd=str(self.repo),
