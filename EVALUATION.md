@@ -7,6 +7,25 @@
 | Did the scheduler finish the same work sooner? | [Eight paired blocks](#worker-scaling) took 3.0083 seconds per batch with three workers on the baseline and 2.6182 on the candidate. | Reused workers on one Windows host. No measurement of model response time or cold startup. |
 | Will another user get the same results? | [A repeatable scoring plan](#repeat-the-chat-comparison) is available. | Independent adoption and matched first replies remain [open](https://github.com/hj94choi/Agent_Core/issues/3). |
 
+### Choosing when to split a queue
+
+In one Windows comparison the host mapped each old draft hint to a separate worker. The old hint did not require that choice. The new draft kept short checks together, charging seven seconds per additional worker based on earlier starts. Neither planner launches sessions. Both runs used the same model, effort, input snapshots and grading rules.
+
+| Work | Separate workers | Suggested queues |
+| --- | ---: | ---: |
+| Six regression design tasks, exact cases | 30/30 | 30/30 |
+| Two groups of three, seconds | 25.730 + 24.283 | 13.642 + 16.782 |
+| Worker tokens including cached input | 307,495 | 104,496 |
+| Worker tokens excluding cached input | 7,219 | 4,404 |
+| Longer checks, first pair in seconds | 111.818 | 152.091 |
+| Longer checks, reverse order in seconds | 143.359 | 137.096 |
+| Both longer runs, worker tokens including cached input | 538,437 | 437,577 |
+| Both longer runs, worker tokens excluding cached input | 6,884 | 5,598 |
+
+The short tasks used two blocks in opposite orders. Each first submission had to supply five distinct cases with correct expected results against the actual project functions. The longer job ran a 188-test offline suite, a separate verification of damaged and valid inputs, and a packaging check. All four runs passed. The candidate grouped the packaging check with the suite and kept the verifier independent. The first pair exceeded the 15% time tolerance. A follow-up pair reversed execution order to investigate variation in the native suite. Both pairs count. These measurements do not establish a speedup on sustained work.
+
+For each block, time the first host dispatch through the last worker completion. Add input and output tokens across workers, counting cached input once. Exclude the parent session. No corrective user messages appeared inside the timed blocks. Later feedback is outside those intervals. The project inputs and logs are private, so the aggregates permit arithmetic checks but not independent regrading. To test the policy on another host, use the [draft planning example](QUICKSTART.md#parallel-sessions) with local measurements, alternate the order and compare the same outputs and preservation checks.
+
 ## Using real project results
 
 Keep the first usable output and its later repairs under the same [task commitment](QUICKSTART.md#assess-a-project-result). A change can improve a deliverable even when its first attempt failed. Preserve both observations.
