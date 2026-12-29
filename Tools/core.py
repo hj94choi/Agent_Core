@@ -36,21 +36,19 @@ def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()
             from Agent_Harness.outcome import assess
             result = assess(request, accepted)
         elif mode == "delivery":
-            from Agent_Harness.delivery import delivery, session_batch
+            from Agent_Harness.delivery import delivery
             if not isinstance(request, dict) or set(request) != {"plan", "targets", "receipts", "control"}:
                 raise ValueError("Expected plan, targets, receipts and control")
-            result = delivery(**request, accepted=accepted)
+            estimates = {}
             if sessions is not None:
-                estimates = {}
                 for key, value in durations:
                     if key in estimates or not value.isascii() or not value.isdecimal():
                         raise ValueError("Supply each read step once with integer milliseconds")
                     estimates[key] = int(value)
-                result["sessions"] = session_batch(**request, accepted=accepted,
-                                                   capacity=sessions, writes=write_ids,
-                                                   duration_ms=estimates)
             elif write_ids or durations:
                 raise ValueError("Supply --sessions with --write-id or --duration-ms")
+            result = delivery(**request, accepted=accepted, capacity=sessions,
+                              writes=write_ids, duration_ms=estimates)
             if result["status"] == "COMPLETE" and not result["deliverable"]:
                 result["status"] = "UNBOUND"
         else:

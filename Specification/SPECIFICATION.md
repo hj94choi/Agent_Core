@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.29.0
+**Version:** 0.30.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -105,11 +105,13 @@ Protect existing user data and working versions. Isolate risky work where suppor
 
 ### AUT-080 — Coordinate work against the product goal
 
-Keep one owner accountable through verified delivery. Bind outcomes, preservation requirements and evidence to the request. Test a plausible false success. Reconcile remaining work on each result and before waiting or closing. Continue eligible work across interruptions and honor pause or stop immediately.
+Keep one lead accountable through verified delivery. Bind outcomes, preservation requirements and evidence to the request. Test a plausible false success. For a delegated goal, use available long-running capabilities within scope. Check for a matching active host goal before creating or changing one. Follow the host's explicit authorization requirements. Ordinary work can continue without a registered goal.
+
+At intake, on each result and before waiting or closing, take the next authorized action. Use progress messages while work remains. During long checks, advance independent work, then monitor and collect the result. After interruption, reconcile the checkpoint and actual effects before resuming. Stop at verified completion, a real limit or a blocker with no eligible work left. Honor pause or stop immediately. Ask only for a required decision after checking existing grants.
 
 When the Owner delegates a goal and time window, choose the highest-value authorized work that fits, including verification and recovery. Reassess at milestones. Decide when to open and merge reviewed changes under existing integration authority. Stop new work at the boundary, preserve unresolved effects and report actual results. Finish early when nothing useful remains.
 
-Use authorized workers for useful overlap and independent checks. Match available models and reasoning effort to risk within cost and data limits. Send only the context needed for the task. Keep exclusive write ownership. Bind consequential actions to distinct reviews of the same fixed candidate by people or sessions independent of authorship and integration. Give reviewers the original evidence before sharing conclusions. Recheck a changed candidate. Verify starts and collect results. A missing required review holds its dependent action.
+Proactively assign useful independent work to authorized subagents when available. Choose distinct owners before pinning the plan. Respect serial requests, cost and data limits. Keep the lead working on the critical path and refill free slots as results arrive. When delegation is unavailable, continue eligible work locally. Match models and reasoning effort to risk. Send only the context needed for the task. Keep exclusive write ownership. Bind consequential actions to distinct reviews of the same fixed candidate by people or sessions independent of authorship and integration. Give reviewers the original evidence before sharing conclusions. Recheck a changed candidate. Verify starts and collect results. A missing required review holds its dependent action.
 
 For repeated independent checks, consider one bounded assignment per worker. Preserve per-item control, evidence and required barriers. Compare correctness, elapsed time and available token usage per verified outcome including coordination. Keep the simpler path without reliable gains. Follow the applicable engineering standards for scheduling, measurement and integration.
 

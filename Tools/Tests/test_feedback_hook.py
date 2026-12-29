@@ -214,6 +214,69 @@ class CorrectionIntake(unittest.TestCase):
         self.assertIn("2 of 2", self.stop(done + "실패하면 다시 시도하지만 Beta 검증은 실패했습니다.")["reason"])
         self.assertEqual(self.stop(done + "Beta 검증이 실패하면 다시 시도합니다."), {})
 
+    def test_long_goal_keeps_pending_work_with_the_agent(self):
+        for index, (prompt, offer) in enumerate([
+            ("매번 지시하지 않아도 끝까지 진행해줘.", "테스트가 남았습니다. 이어서 진행할까요?"),
+            ("Keep working until the goal is verified.", "The build is pending. Should I continue?"),
+            ("목표는 빌드 오류를 해결하고 회귀 검증해줘.", "수정했습니다. 검증도 진행할까요?"),
+            ("Goal: fix the build and verify the upgrade.", "Should I proceed?"),
+        ]):
+            session = dict(session_id=str(index))
+            self.assertIn("authorized subagents", self.send(prompt, **session))
+            self.assertIn("handoff", self.stop(offer, **session)["reason"])
+            self.assertNotIn("decision", self.stop(offer, stop_hook_active=True, **session))
+            self.assertIn("Observe active work", self.send("continue", turn_id="next", **session))
+            self.assertEqual(self.stop("Build fixed and tested. Upgrade updated and verified.",
+                                       turn_id="next", **session), {})
+            self.assertNotIn("handoff", self.send("Update the title.", turn_id="new", **session))
+            self.assertNotIn("Observe active work", self.send("continue", turn_id="another", **session))
+
+    def test_pending_decision_or_stop_is_not_a_routine_handoff(self):
+        hint = self.send("병렬 세션 없이 목표를 달성할 때까지 계속해줘.")
+        self.assertIn("Observe active work", hint)
+        self.assertNotIn("subagents", hint)
+        self.assertIn("handoff", self.stop("계속 진행할까요?")["reason"])
+        for reply in ("관리자 승인이 필요합니다. 계속 진행할까요?",
+                      "추가 비용이 발생합니다. 그래도 진행할까요?",
+                      "Access blocked by policy. Should I proceed?",
+                      "A decision is pending. Should I continue?"):
+            self.assertEqual(self.stop(reply), {})
+        self.assertNotIn("handoff", self.send("먼저 물어봐.", turn_id="ask"))
+        self.assertNotIn("handoff", self.send("continue", turn_id="later"))
+
+    def test_multiple_goal_items_respect_decisions_and_explicit_limits(self):
+        goal = "Goal: fix the build and verify the upgrade. "
+        for limit in ("Pause for now.", "Pause until I confirm.", "Pause this work.", "Stop here.",
+                      "Ask me first.", "지금은 보류.", "지금은 중지해."):
+            hint = self.send(goal + limit, turn_id=limit)
+            self.assertNotIn("subagents", hint)
+            self.assertNotIn("possible items", hint)
+            self.assertEqual(self.stop("Paused as requested.", turn_id=limit), {})
+        for limit in ("Don't use subagents.", "Do not delegate.", "No parallelism.",
+                      "서브에이전트 사용하지 말아줘."):
+            self.assertNotIn("subagents", self.send(goal + limit, turn_id=limit))
+        self.send(goal, session_id="pending")
+        self.assertEqual(self.stop("Approval is pending. Should I continue?", session_id="pending"), {})
+        hint = self.send("continue", session_id="pending", turn_id="resume")
+        self.assertIn("2 earlier unresolved", hint)
+        result = self.stop("Approval already received. Should I continue?", session_id="pending",
+                           turn_id="resume")
+        self.assertIn("handoff", result["reason"])
+        self.assertIn("1, 2 of 2", result["reason"])
+        self.assertIn("handoff", self.stop("No approval needed. Should I continue?",
+                                           session_id="pending", turn_id="resume")["reason"])
+
+    def test_goal_discussion_and_limits_do_not_start_work(self):
+        for prompt in ("끝까지 진행해 주는 방식이야?", "끝까지 진행해줘. 지금은 보류해.",
+                       "Explain how to keep working until done.", "Don't continue until the tests pass.",
+                       'Translate "work until done".',
+                       "Only explain. Continue until all tests pass.", "장기 작업을 설명해줘."):
+            self.assertNotIn("handoff", self.send(prompt))
+        self.assertEqual(self.call(dict(hook_event_name="UserPromptSubmit", cwd=str(self.repo),
+                                        session_id="private-session", turn_id="stop",
+                                        prompt="끝까지 진행해줘. 지금은 잠시 멈춰.")), {})
+        self.assertEqual(list(self.store.glob("*.sqlite3")), [])
+
     def test_delegation_and_cancellation(self):
         self.assertIn("REVIEW", self.send("내 의뢰를 전부 수행하지 않았는데 질문을 하고있어. 자율적으로 진행해."))
         offer = "원인은 확인 누락이었습니다. 한 곳을 수정했고 검사에 통과했습니다. 나머지도 진행할까요?"

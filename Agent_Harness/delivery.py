@@ -106,7 +106,8 @@ class _Prepared:
         self.plan, self.targets = plan, targets
 
 
-def delivery(plan, targets, receipts, *, control="continue", accepted=None):
+def delivery(plan, targets, receipts, *, control="continue", accepted=None,
+             capacity=None, writes=(), duration_ms=None):
     """Return eligible work from a trusted plan and latest receipt per step.
 
     A binding covers the plan, step, target and direct prerequisite receipts.
@@ -115,7 +116,64 @@ def delivery(plan, targets, receipts, *, control="continue", accepted=None):
     """
     prepared = _Prepared(plan, targets, accepted)
     _check_receipts(prepared, receipts)
-    return _plan(prepared, receipts, control)
+    result = _plan(prepared, receipts, control)
+    if capacity is not None:
+        result["sessions"] = _session_batch(prepared, receipts, capacity=capacity, control=control,
+                                             writes=writes, attempted=(), duration_ms=duration_ms)
+    else:
+        _require(not writes and not duration_ms, "Supply capacity for session options")
+    result["continuation"] = _continuation(prepared, receipts, result, capacity)
+    return result
+
+
+def _continuation(prepared, rows, result, capacity, *, exhausted=False, attempted=()):
+    """Describe the next host decision. No hint authorizes a launch or retry."""
+    status = result["status"]
+    if status in ("STOP", "PAUSE"):
+        return dict(action=status)
+    if not prepared.bound:
+        if rows:
+            return dict(action="RESTORE")
+        # An opportunity to separate useful reads BEFORE assigning final owners.
+        reads = [t["id"] for t in result["next"] if t["kind"] == "read"]
+        return dict(action="PIN", parallel_reads=reads if len(reads) > 1 else [])
+    if result["deliverable"]:
+        return dict(action="FINISH")
+    if exhausted:
+        return dict(action="CHECK_LIMIT")
+
+    used, owners, identity = _occupied(prepared, rows)
+    if capacity is None:
+        # No host slots supplied. Suggest independent reads, never grants.
+        candidates = []
+        for task in result["next"]:
+            owner = identity(task["owner"])
+            if task["kind"] == "read" and owner not in owners and task["id"] not in attempted:
+                candidates.append(task)
+                owners.add(owner)
+    else:
+        candidates = result.get("sessions", ())
+    if candidates:
+        return dict(action="PLAN_READS" if capacity is None else "RESERVE",
+                    steps=[task["id"] for task in candidates])
+    # A running check must not hide unrelated authorized local work. Look up
+    # the existing scope before treating a missing session grant as a blocker.
+    if capacity is None or used < capacity:
+        writes = [t["id"] for t in result["next"]
+                  if t["kind"] == "write" and identity(t["owner"]) not in owners]
+        if writes:
+            return dict(action="CHECK_SCOPE", steps=writes)
+    if result["running"]:
+        return dict(action="OBSERVE", steps=list(result["running"]))
+    reconcile = [k for k, row in result["blocked"].items() if row["reason"] == "RECONCILE"]
+    if reconcile:
+        return dict(action="RECONCILE", steps=reconcile)
+    if result["next"]:
+        if capacity == 0:
+            return dict(action="CHECK_CAPACITY")
+        # A completed host pass never immediately retries a failed observation.
+        return dict(action="DIAGNOSE", steps=[t["id"] for t in result["next"]])
+    return dict(action="BLOCKED", steps=list(result["blocked"]))
 
 
 def _check_receipts(prepared, receipts):
@@ -384,6 +442,9 @@ def run_checks(plan, targets, receipts, *, observe, save, control, report=None, 
         if worker is not None:
             checks = [t for t in checks if t["id"] in owned and t["reason"] == "NOT_RUN"]
         if not checks:
+            if attempted and result["continuation"]["action"] == "PLAN_READS":
+                result["continuation"] = _continuation(
+                    _Prepared(plan, targets, accepted), receipts, result, None, attempted=attempted)
             return result
         task = checks[0]
         key = task["id"]
@@ -422,6 +483,13 @@ def session_batch(plan, targets, receipts, *, accepted, capacity, control="conti
                           control=control, writes=writes, attempted=attempted, duration_ms=duration_ms)
 
 
+def _occupied(prepared, receipts):
+    busy = {key for key, row in receipts.items() if row["state"] in ("RUNNING", "UNCERTAIN")}
+    # Legacy plans retain exact owner identities. Review plans reject aliases.
+    identity = str.casefold if "review" in prepared.plan else str
+    return len(busy), {identity(prepared.steps[key]["owner"]) for key in busy}, identity
+
+
 def _session_batch(prepared, receipts, *, capacity, control, writes, attempted, duration_ms):
     _require(prepared.bound and type(capacity) is int and 0 <= capacity <= 4,
              "Pin the intake and supply zero to four available session slots")
@@ -435,14 +503,10 @@ def _session_batch(prepared, receipts, *, capacity, control, writes, attempted, 
              all(_text(k) and k in steps and steps[k]["kind"] == "write" for k in writes),
              "Authorize isolated write steps by exact ID")
     _check_receipts(prepared, receipts)
-    busy = {key for key, row in receipts.items() if row["state"] in ("RUNNING", "UNCERTAIN")}
-    # Keep the host spelling on dispatch but compare aliases consistently
-    # with reviewer selection. Legacy plans retain exact owner identities.
-    identity = str.casefold if "review" in prepared.plan else str
-    owners = {identity(steps[key]["owner"]) for key in busy}
+    used, owners, identity = _occupied(prepared, receipts)
     result = _plan(prepared, receipts, control, allow_write=lambda task:
                    task["id"] in writes and identity(task["owner"]) not in owners and task["id"] not in attempted)
-    free = capacity - len(busy)
+    free = capacity - used
     if free <= 0:
         return []
     batch = []
@@ -575,5 +639,8 @@ def run_sessions(plan, targets, *, accepted, capacity, read, save, control, disp
             else:
                 # _session_batch checked these same rows after the final host read.
                 result = _plan(prepared, rows, status)
+                result["continuation"] = _continuation(
+                    prepared, rows, result, capacity,
+                    exhausted=bool(batch) and max_calls is not None and len(attempted) >= max_calls)
                 result["calls_used"] = len(attempted)
                 return result

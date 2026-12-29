@@ -23,6 +23,26 @@ DELEGATE = re.compile(
     r"(?:질문|물어보|묻|물어|확인받)(?:을|를|하)?지?\s*말고|(?:알아서|자율적으로)\s*(?:전부|모두|다)?\s*(?:진행|처리|완료|해)"
     r"|(?:without asking|don't ask me|do not ask me|proceed autonomously)\b", re.I
 )
+GOAL = re.compile(
+    r"(?:^|\n)\s*(?:목표(?:는|로|\s*[:：])|goal\s*:).{0,140}"
+    r"(?:해\s*줘|해\s*주세요|진행하라|\b(?:implement|verify|fix|deliver|complete)\b)|"
+    r"(?:끝까지|(?:끝날|마칠|완료될|달성할)\s*때까지)\s*(?:계속\s*)?(?:(?:진행|수행|작업|처리|계속|완료)\s*)?(?:해|하라|하도록)"
+    r"|\b(?:keep (?:going|working)|continue|work|proceed)\b.{0,50}\buntil\b.{0,60}"
+    r"\b(?:done|completed?|finished|verified|pass(?:es)?|met|achieved)\b", re.I
+)
+DISCUSSION = re.compile(
+    r"\?\s*$|(?:설명|번역|요약)해|(?:방법|의미|뜻).{0,16}알려|\b(?:explain|translate|summari[sz]e|how to|why)\b", re.I
+)
+HOLD = re.compile(
+    r"잠시\s*멈|일시\s*중지|멈춰|(?:중지|보류)(?:해|하자|[.!。\s]*$)|진행하지\s*마"
+    r"|\bpause\b|\bstop(?: now| here| for now| until| this| the work|[.!\s]*$)"
+    r"|\b(?:do not|don['’]t) continue\b", re.I
+)
+SERIAL = re.compile(
+    r"순차|혼자|(?:병렬|서브\s*에이전트).{0,18}(?:없이|금지|말고|지\s*마|지\s*말)"
+    r"|\b(?:serially|sequentially|alone|(?:no|without) (?:sub[- ]?agents?|parallel(?:ism)?|delegation)"
+    r"|(?:do not|don['’]t|never) (?:delegate|(?:use|spawn|launch) (?:any )?(?:sub[- ]?agents?|parallel)))\b", re.I
+)
 REVOKE = re.compile(r"먼저\s*(?:질문|물어|확인받)|(?:진행|작업)\s*전에\s*(?:물어|확인)|\bask me first\b", re.I)
 CANCEL = re.compile(r"(?:작업|의뢰|요청|전부|모두)\s*(?:은|는|을|를)?\s*(?:취소|그만|중단)|\bcancel (?:everything|the task)\b", re.I)
 RESUME = re.compile(
@@ -32,7 +52,15 @@ RESUME = re.compile(
 HANDOFF = re.compile(
     r"(?:계속|진행|시작|해드|해\s*드|수정|병합|처리|할까|할지|해볼).{0,16}(?:할까요|릴까요|볼까요|까요\?|알려\s*주|알려줘)"
     r"|원하(?:시|신다)면.{0,50}(?:진행|처리|해드|하겠|해\s*드|할게)"
-    r"|\b(?:shall I|would you like me to|let me know if I should)\s+(?:continue|finish|proceed|do|fix|run|start)\b", re.I
+    r"|\b(?:shall I|should I|would you like me to|let me know if I should)\s+(?:continue|finish|proceed|do|fix|run|start)\b", re.I
+)
+DECISION = re.compile(
+    r"(?:승인|권한|로그인|인증|결정|선택|동의|추가\s*비용).{0,12}(?:필요|요청|대기|발생|없어)"
+    r"|(?<!no )\b(?:approval|permission|consent|authentication|sign[- ]in|decision)\b"
+    r"(?: is| still| now| remains){0,3} (?:required|needed|pending|missing)\b"
+    r"|\b(?:need|await|waiting for|require)(?:s|ing)?\b.{0,18}\b(?:approval|permission|consent|decision)\b"
+    r"|\b(?:extra cost|additional cost|uncertain outcome)\b",
+    re.I,
 )
 LIMIT = re.compile(
     r"(?:분석|설명|이유|검토|계획|원인|방법)만|(?:진행|작업|실행|수정|테스트|검증)(?:은|는)?\s*"
@@ -44,14 +72,23 @@ TOTAL = re.compile(r"(?:전체|전부|모든|모두|다 끝).{0,24}(?:완료|해
 NUMERIC = re.compile(r"(?m)^\s*(?:\d+[.)]|[-*])\s+")
 ACTION_LIMIT = re.compile(r"^(?:왜|어떻게|무엇|what|how|why).{0,160}\?\s*$", re.I)
 HINT = " Reconcile all active requests, including earlier omissions. Continue authorized work without routine handoffs. Respect limits."
+GOAL_HINT = (
+    " Resume from verified effects. Observe active work without replay. Collect results, resolve failures "
+    "and verify the goal. Honor stops and required decisions. No new authority."
+)
 
 
 def named(clean, review):
     if not review and (not TASK.search(clean) or ACTION_LIMIT.search(clean)):
         return []
-    if LIMIT.search(clean):
+    if LIMIT.search(clean) or HOLD.search(clean) or REVOKE.search(clean):
         return []
-    found = items.items(clean)
+    # In a coordinated goal, the second imperative introduces a subject.
+    # "Fix the build and verify the upgrade" names build and upgrade.
+    subjects = clean
+    if GOAL.search(clean):
+        subjects = re.sub(r"\band\s+(?:verify|test|fix|update)\s+the\s+(?=\w)", "and ", clean, flags=re.I)
+    found = items.items(subjects)
     # In a coordinated pair of multi-word package names the words adjacent to
     # the conjunction are fragments. Package verification handles these.
     if not review and not NUMERIC.search(clean) and re.search(
@@ -92,9 +129,16 @@ def load(raw):
 def submit(store, cwd, event, clean, groups):
     """Anchor only named obligations. A new question never inherits work or permission."""
     db = store / "feedback-scope-v1.sqlite3"
-    delegate, report = bool(DELEGATE.search(clean)), bool(REPORT.search(clean))
+    report = bool(REPORT.search(clean))
     cancel, revoke = bool(CANCEL.search(clean)), bool(REVOKE.search(clean))
-    resume = report or delegate or bool(RESUME.search(clean))
+    if not (cancel or revoke) and HOLD.search(clean):
+        return ""
+    limited = bool(DISCUSSION.search(clean))
+    if not (report or cancel or revoke or groups) and limited:
+        return ""
+    goal = not (limited or revoke) and bool(GOAL.search(clean))
+    delegate = bool(DELEGATE.search(clean)) or goal
+    resume = not revoke and (report or delegate or bool(RESUME.search(clean)))
     if not (groups or delegate or report or cancel or revoke or resume or TASK.search(clean)):
         return ""
     if not checked(db) and not (groups or delegate or report):
@@ -110,8 +154,17 @@ def submit(store, cwd, event, clean, groups):
             return ""
         existing = con.execute("SELECT auto FROM turns WHERE session=? ORDER BY rowid DESC LIMIT 1",
                                (session,)).fetchone()
-        auto = bool(delegate or (existing and existing[0])) and not revoke
-        if not (groups or auto or report or resume or revoke):
+        # 1 preserves the existing session reminder. 2 is goal-local, carried
+        # only by explicit continuations. Neither value represents authority.
+        prior = existing[0] if existing else 0
+        auto = 0
+        if not revoke and not limited:
+            if prior == 1 or (delegate and not goal):
+                auto = 1
+            elif goal or (prior == 2 and RESUME.search(clean)):
+                auto = 2
+        end_goal = prior == 2 and not auto and bool(TASK.search(clean))
+        if not (groups or auto or report or resume or revoke or end_goal):
             return ""
         current = [sorted(items.digest(salt, "item:" + x) for x in group) for group in groups]
         pending = []
@@ -126,7 +179,7 @@ def submit(store, cwd, event, clean, groups):
                 if len(pending) + len(current) >= items.MAX_ITEMS:
                     break
         pending = pending[:items.MAX_ITEMS - len(current)]
-        if not (auto or report or pending or current or revoke):
+        if not (auto or report or pending or current or revoke or end_goal):
             return ""
         packed = json.dumps(current + pending)
         con.execute("INSERT OR IGNORE INTO turns VALUES(?,?,?,?,?,?,?)",
@@ -134,6 +187,10 @@ def submit(store, cwd, event, clean, groups):
         con.execute("DELETE FROM turns WHERE rowid IN (SELECT rowid FROM turns ORDER BY rowid DESC LIMIT -1 OFFSET 256)")
         auto, count, report = con.execute("SELECT auto,resume,report FROM turns WHERE id=?", (turn,)).fetchone()
         hint = HINT if auto or report or count else ""
+        if auto and (goal or auto == 2):
+            hint += GOAL_HINT
+            if goal and not SERIAL.search(clean):
+                hint += " Use authorized subagents for independent work when useful."
         if count:
             hint += f" Recheck {count} earlier unresolved item(s) from this conversation before closing."
         return hint
@@ -178,6 +235,11 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
         position, auto, raw, resumed, report = row
         groups = load(raw)
         answer = items.prose(event.get("last_assistant_message") or "")
+        # A real pending decision must not turn a pause into an instruction
+        # to proceed. Preserve outstanding items for the next explicit resume.
+        if (auto and DECISION.search(answer) and not TOTAL.search(answer)
+                and not items.CHECK.search(answer) and not items.ACTION.search(answer)):
+            return result
         missing, complete = items.assess(answer, salt, groups) if groups else ([], set())
         # A private adapter may supply a binding only after the actual, current
         # tests passed for every named item. This never comes from host JSON.
@@ -192,12 +254,15 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
             complete.update(i for i in missing if i <= len(groups) - resumed)
             missing = [i for i in missing if i > len(groups) - resumed]
         reason = ""
-        if auto and HANDOFF.search(answer) and not (items.BLOCKED.search(answer) or UNFINISHED.search(answer)):
-            reason = "Routine handoff despite delegation. Complete authorized work now. Preserve required approvals."
+        if (auto and HANDOFF.search(answer)
+                and not (items.BLOCKED.search(answer) or DECISION.search(answer) or HOLD.search(answer))):
+            reason = ("Routine handoff despite delegation. Continue eligible work and observe active checks. "
+                      "Preserve stops and approvals.")
         if report and TOTAL.search(answer) and not UNFINISHED.search(answer) and not items.CHECK.search(answer):
             reason = "Unsupported completion after a missed request. Reconcile every outstanding action and its evidence."
         if missing and (not checked_here or any(i > len(groups) - resumed for i in missing)):
-            reason = ("Unaccounted request item(s) " + ", ".join(map(str, missing)) + f" of {len(groups)}. "
+            reason = ((reason + " " if reason else "") +
+                      "Unaccounted request item(s) " + ", ".join(map(str, missing)) + f" of {len(groups)}. "
                       "Check current items first, then unresolved earlier ones. Verify each or state a concrete blocker.")
         if reason:
             issue = "FBK-040 SCOPE: " + reason + " Do not repeat effects, invent evidence or infer new authority."

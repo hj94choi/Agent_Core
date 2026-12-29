@@ -9,7 +9,7 @@ Read the [Specification](Specification/SPECIFICATION.md) at the designated revis
 | Before the first reply | Check each required source and personal format ([USR-010](Specification/SPECIFICATION.md#usr-010--private-user-context-source)). |
 | Each message before planning and finishing | Investigate reported errors, omissions and missed reviews immediately. Respect stops and explanation-only requests ([FBK-040](Specification/SPECIFICATION.md#fbk-040--classify-root-causes-precisely)). |
 | [Multi-stage intake](Engineering_Standards/DEVELOPMENT.md#ownership-from-request-to-delivery) | Pin the original outcomes and targets. [Reconcile](QUICKSTART.md#reconcile-delivery) after progress or handoff and before closing. Supplemental checks cannot replace original outcomes. |
-| Authorized collaboration | Keep one writer per resource and one integrator. Use [parallel sessions](QUICKSTART.md#parallel-sessions) for useful overlap and [cross-checks](QUICKSTART.md#cross-check-a-fixed-candidate) for required independent review. |
+| [Delegated goals](Specification/SPECIFICATION.md#aut-080--coordinate-work-against-the-product-goal) | Continue eligible work through verification. Assign useful [parallel work](QUICKSTART.md#parallel-sessions) proactively, keep one writer per resource and collect [independent reviews](QUICKSTART.md#cross-check-a-fixed-candidate). |
 | Before sending | Match sources, actual format, evidence and pending checks to each requested outcome ([FIN-030](Specification/SPECIFICATION.md#fin-030--verify-outputs-and-distinguish-delivery-states)). |
 
 ## Verification and approval
