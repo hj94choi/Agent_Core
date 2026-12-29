@@ -389,6 +389,15 @@ Require exit zero and `desktop.status` equal to `PASS`. A `DESKTOP_CONTROLS` fin
 
 Use the same `verify --repo PROJECT`, `--desktop` or Core Desk diagnosis across projects. No per-project instruction or new switch is needed. Run from the current reviewed Core checkout. For a shared Codex installation with a reviewed copy at `~/.codex/agent-core/desktop-current`, use its `Tools/core.py` with the same arguments. Retain older pinned checks and verify the shared copy against the reviewed revision before use.
 
+On each PC with a preconfigured bare mirror at `~/.codex/agent-core/repository.git`, use Python 3.12 or later from the reviewed checkout. Replace `FULL_REVIEWED_SHA` with the full commit ID already verified on that PC as `refs/agent-core/verified`.
+
+```sh
+python -I -B Tools/sync_desktop.py --commit FULL_REVIEWED_SHA
+python -I -B Tools/sync_desktop.py --commit FULL_REVIEWED_SHA --apply
+```
+
+The first command previews the refresh. The second installs the exact Git files and keeps the previous copy in a unique sibling directory. Run the preview again to confirm `CURRENT`. The helper works offline, leaves hooks unchanged and refuses modified installations or a rollback to older or unrelated history. Resolve discrepancies before retrying.
+
 Once a desktop workspace is identified, Core checks tracked and staged application sources for common Tk and Qt selectors, Qt Designer, XAML, WinForms, QML and Electron controls, numeric steppers, playback buttons and Light/Dark/System options. It checks each detected category separately. A missing inventory, uncovered input or missing measurement blocks acceptance. A caption-only project without these signals keeps its previous checks. Core never runs application code to discover controls.
 
 Discovery is a hint. It reads up to 1 MiB per candidate, including differing Git versions up to that size. It skips conventional test, documentation and dependency paths. Web sources are considered only for Electron or when listed in the desktop inventory. Register custom, generated, split or localized controls explicitly. Review the actual inventory even when detection finds one control. A project still needs native tests to produce observations.
