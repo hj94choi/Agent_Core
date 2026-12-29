@@ -152,7 +152,7 @@ def _validate(plan, raw, report, tracked, locate, digest):
             raise type(exc)(f"{label}/{exc}") from exc
 
 
-def _python_entry(text):
+def _python_entry(text, *, named_launcher=False):
     """Ignore imports and calls in comments and examples without importing the project."""
     import io
     import tokenize
@@ -166,6 +166,9 @@ def _python_entry(text):
     except (tokenize.TokenError, IndentationError, SyntaxError):
         pass  # A truncated prefix can still contain a complete entry point.
     code = " ".join(code)
+    # A product launcher can import a project's window module that re-exports Qt.
+    if named_launcher and re.search(r"\bQApplication\s*\(", code):
+        return True
     if not re.search(r"\b(?:from|import)\s+(?:tkinter|customtkinter|PySide[26]|PyQt[56])\b", code):
         return False
     constructors = {"Tk", "CTk", "QApplication"}
@@ -242,12 +245,23 @@ def _clone_aliases(folder, index):
         if not name.startswith("Build_") or not name.endswith(".cmd") or "/" in name:
             continue
         product = name[6:-4]
+        package = re.sub(r"[^a-zA-Z0-9_]", "_", product).lower()
         if (product.casefold() != folder.casefold() and key(product) == key(folder)
                 and product + ".py" in index and
                 (f"_project/assets/icons/{product}.ico" in index or
-                 f"_project/src/{product.lower()}/__init__.py" in index)):
+                 f"_project/src/{package}/__init__.py" in index)):
             products.add(product)
     return products
+
+
+def _desktop_launcher(aliases, files):
+    for product in aliases:
+        path = files.get(product + ".py")
+        if path is not None:
+            with path.open("rb") as stream:
+                if _python_entry(stream.read(65536), named_launcher=True):
+                    return True
+    return False
 
 
 def inspect_desktop(root, before, index, required, desktop_files, locate, digest, *,
@@ -255,9 +269,10 @@ def inspect_desktop(root, before, index, required, desktop_files, locate, digest
     """A positive finding blocks the existing workspace verdict, including Core Desk."""
     try:
         aliases = _clone_aliases(root.name, index)
-        extra = (interactions or aliases or INTERACTIONS in before or INTERACTIONS in index
+        extra = (interactions or INTERACTIONS in before or INTERACTIONS in index
                  or locate(INTERACTIONS) is not None)
-        if not (required or desktop_files or extra or PLAN in before or PLAN in index or locate(PLAN)):
+        if not (required or desktop_files or extra or PLAN in before or PLAN in index
+                or locate(PLAN) or _desktop_launcher(aliases, files)):
             return None
         from .desktop_discovery import discover
         spec, raw = _inventory(root, before, index, locate, PLAN)
@@ -267,7 +282,7 @@ def inspect_desktop(root, before, index, required, desktop_files, locate, digest
         _validate(spec, raw, report, index, locate, digest)
         sources = set(spec["sources"])
         detected, changed = discover(root, files, before, index, sizes, sources, desktop_files)
-        if extra or detected:
+        if extra or detected or aliases:
             from .desktop_interactions import verify_interactions
             required_sections = set().union(*detected.values())
             if aliases:
@@ -275,7 +290,7 @@ def inspect_desktop(root, before, index, required, desktop_files, locate, digest
             if detected.keys() - sources:
                 missing = ", ".join(sorted(detected.keys() - sources))
                 raise _Missing(f"{PLAN}: include interaction sources: {missing}")
-            if detected and not extra:
+            if required_sections and not extra:
                 raise _Missing(f"Commit {INTERACTIONS} for detected {', '.join(sorted(required_sections))} "
                                "and run the native interaction tests")
             plan, data = _inventory(root, before, index, locate, INTERACTIONS)

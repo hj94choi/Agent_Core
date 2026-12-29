@@ -158,8 +158,12 @@ def _identity(spec, folder, aliases, windows, locate):
              and (not aliases or aliases == {product}), "identity: wrong checkout or ambiguous product")
     wrapper, launcher = f"Build_{product}.cmd", product + ".py"
     module, icon = spec["version_file"], spec["icon"]
-    _require(module == f"_project/src/{product.lower()}/__init__.py"
+    package = re.sub(r"[^a-zA-Z0-9_]", "_", product).lower()
+    _require(module == f"_project/src/{package}/__init__.py"
              and icon == f"_project/assets/icons/{product}.ico", "identity: package or icon stem differs")
+    packaged = windows["builds"].get("packaged")
+    _require(not packaged or packaged.rsplit("/", 1)[-1] == product + ".exe",
+             "identity: packaged name differs from product")
     bound = set(windows["sources"]) | set(windows["builds"].values())
     _require({wrapper, launcher, module, icon} <= bound, "identity: bind all identity files in Desktop_Windows.json")
 
@@ -176,8 +180,15 @@ def _identity(spec, folder, aliases, windows, locate):
                          read(wrapper).decode("utf-8-sig"))
     _require([s.strip() for s in entries] == [launcher], "identity: conflicting or missing source declaration")
     versions = set(_version_constants(read(module), module))
-    _require(len(versions) == 1 and set(_version_constants(read(launcher), launcher)) <= versions,
-             "identity: missing or conflicting application version")
+    _require(len(versions) == 1, "identity: missing or conflicting application version")
+    # Both product and checkout can be inspected by a project list. Bind any
+    # coexisting source declarations, even when the launcher has no literal.
+    alias = re.sub(r"[^a-zA-Z0-9_]", "_", folder).lower()
+    candidates = {launcher, folder + ".py", f"_project/src/{alias}/__init__.py"} - {module}
+    for name in sorted(candidates):
+        if locate(name) is not None:
+            _require(name in bound and set(_version_constants(read(name), name)) <= versions,
+                     f"identity: unbound or conflicting version source {name}")
     image = read(icon)
     count = int.from_bytes(image[4:6], "little")
     start = 6 + count * 16

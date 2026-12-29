@@ -222,7 +222,7 @@ class InteractionProject(unittest.TestCase):
         self.root.mkdir()
         self.git("init", "-qb", "main")
         self.git("config", "core.autocrlf", "false")
-        self.builds = {"development": "_build/dev.exe", "packaged": "_build/pkg.exe"}
+        self.builds = {"development": "_build/dev.exe", "packaged": "_build/DemoPlayer.exe"}
         (self.root / "fixture.txt").write_bytes(b"original")
         self.write(PLAN, dict(version=1, builds=self.builds, sources=["fixture.txt"],
                              windows={"dialog": {"kind": "dialog", "reason": "Fixed prompt"}}))
@@ -314,6 +314,19 @@ class InteractionProject(unittest.TestCase):
         self.write(OBSERVATIONS, self.report)
         self.assertIn("development/play/light/hover", self.verify("FAIL")["reason"])
 
+    def test_alias_requires_a_desktop_marker_outside_reviewed_desktop_projects(self):
+        self.git("rm", "-q", PLAN)
+        (self.root / "_project/src/demoplayer").mkdir(parents=True)
+        (self.root / "_project/src/demoplayer/__init__.py").write_bytes(b'VERSION = "1.2.3"')
+        (self.root / "Build_DemoPlayer.cmd").write_bytes(b"rem Agent-Studio-Source: DemoPlayer.py")
+        launcher = self.root / "DemoPlayer.py"
+        launcher.write_bytes(b'print("QApplication()")')
+        self.git("add", "Build_DemoPlayer.cmd", "DemoPlayer.py", "_project")
+        self.git("commit", "-qm", "Add a command-line application")
+        self.assertNotIn("desktop", audit_workspace(self.root))
+        launcher.write_bytes(b"from window import W\napp = W.QApplication([])")
+        self.assertIn(PLAN, self.verify("UNVERIFIED")["reason"])
+
     def test_checkout_alias_checks_real_version_declaration_and_visible_icon(self):
         product = "DemoPlayer"
         module = "_project/src/demoplayer/__init__.py"
@@ -333,6 +346,11 @@ class InteractionProject(unittest.TestCase):
                    icon_visible=True)
         self.register(dict(version=1, identity=spec), dict(identity=row))
         self.verify("PASS", "--desktop")
+        alias = self.root / "_project/src/demo_player/__init__.py"
+        alias.parent.mkdir()
+        alias.write_bytes(b'VERSION = "2.0.0"')
+        self.assertIn("conflicting", self.verify("FAIL")["reason"])
+        alias.unlink()
         for key, wrong in (("version", ""), ("version", "1.2.2"), ("product", "Demo_Player"),
                            ("folder", "DemoPlayer"), ("icon_sha256", "0" * 64), ("icon_visible", False)):
             self.report["builds"]["packaged"]["identity"] = dict(row, **{key: wrong})
