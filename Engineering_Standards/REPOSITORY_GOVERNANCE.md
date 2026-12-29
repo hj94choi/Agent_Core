@@ -26,6 +26,14 @@ Before creating a repository or the first build, resolve the display name, repos
 
 A change to an existing name is a migration. Inventory downstream references, published links, update and rollback paths, signing and package identity, stored data and automation first. Preserve compatibility or verify a transition with the affected consumers. This convention grants no rename, deletion or publication authority.
 
+### Public application names and downloads
+
+Before choosing a new public application name, describe the job it does in one sentence. Check that a reader can infer that job from the proposed title without seeing an internal project or character name. Record any established brand, requested name or language exception with its reason. Put the function in the repository description and opening paragraph in every case.
+
+Before publishing a downloadable app, review the actual repository home page, release notes and first install steps as a new visitor. Use English first for a general international audience unless the project explicitly targets another language. Keep translations easy to reach. A localized application can have a different default interface language. Check the release title, platform, version, download links, extracted filenames and integrity instructions together.
+
+For GitHub ZIP releases with a SHA-256 sidecar, run the [public release check](../QUICKSTART.md#verify-a-public-application-release) with the candidate files and again with the published text and fresh downloads. Include these checks in the project's release procedure. For other formats verify equivalent inputs through their native distribution channel. Record the reviewed purpose, exceptions and actual result. A successful build or upload alone leaves this review open.
+
 ## Branch naming (adopted for new branches)
 
 Use a small set of descriptive branch names across repositories. The name should tell a reader **what the work changes** without requiring a date, ticket lookup, or knowledge of an internal abbreviation.

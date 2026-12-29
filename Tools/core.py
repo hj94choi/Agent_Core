@@ -196,6 +196,20 @@ def command_parser():
     for name, description in SOURCE_COMMANDS.items():
         source_options(command(name, description, allow_abbrev=True), name)
 
+    release = command("public-release", "Check public app documentation and optional local ZIP assets offline.")
+    release.add_argument("--repo", required=True, type=Path, help="Project directory containing README.md")
+    release.add_argument("--notes", required=True, type=Path, help="Reader-facing release notes in Markdown")
+    release.add_argument("--repository", required=True, metavar="OWNER/REPO", help="Target GitHub repository")
+    release.add_argument("--version", required=True, help="Release tag, including the leading v")
+    release.add_argument("--asset", required=True, help="Exact versioned ZIP filename")
+    release.add_argument("--description", required=True, help="Current or proposed repository description")
+    release.add_argument("--purpose", required=True, action="append", metavar="WORD",
+                         help="Specific function word expected in the description and README introduction. Repeatable.")
+    release.add_argument("--reviewed-title", help="Exact independently reviewed README title for a brand or alias")
+    release.add_argument("--locale-exception", action="append", choices=("readme", "notes", "description"),
+                         default=[], help="Allow a localized opening for this surface only. Repeatable.")
+    release.add_argument("--artifacts", type=Path, help="Check the named ZIP and its .sha256 file in this directory")
+
     command("orchestrate", "Plan the next stage from a JSON request on stdin.")
     outcome = command("outcome", "Assess one project result and its corrections from JSON on stdin.")
     outcome.add_argument("--accepted", required=True, help="Original delivery commitment saved at intake")
@@ -248,6 +262,13 @@ def main(argv=None, *, root=ROOT):
 
     parser = command_parser()
     args = parser.parse_args(command_first(argv))
+    if args.mode == "public-release":
+        from Agent_Harness.public_release import check_release
+        report = check_release(args.repo, args.notes, args.repository, args.version, args.asset,
+                               args.description, args.purpose, reviewed_title=args.reviewed_title,
+                               locale_exception=args.locale_exception, artifacts=args.artifacts)
+        print(json.dumps(report))
+        return int(report["status"] != "PASS")
     if args.mode == "delivery":
         return coordinate(args.mode, accepted=args.accepted, sessions=args.sessions,
                           write_ids=args.write_id, durations=args.duration_ms)

@@ -8,6 +8,7 @@
 | Planning a change | [Coordinate work](#coordinate-a-substantial-change) · [Parallel sessions](#parallel-sessions) |
 | Reviewing a result or resuming work | [Review a project change](#review-a-project-change) · [Reconcile delivery](#reconcile-delivery) |
 | Diagnosing a problem | [Respond to corrections](#respond-to-corrections) · [Local observations](#learn-from-project-work) · [Core Desk](#core-desk) |
+| Publishing a downloadable app | [Name, first steps and download verification](#verify-a-public-application-release) |
 | Testing Core itself | [Fast checks](#fast-checks) · [Verify Agent Core changes](#verify-agent-core-changes) |
 | Working on UI, integrations or builds | [Desktop window controls](Engineering_Standards/UI_STANDARD.md#desktop-window-controls) · [Responsive web](Engineering_Standards/UI_STANDARD.md#responsive-web-design) · [MCP and APIs](Engineering_Standards/AI_TOOL_ADOPTION.md#tools-mcp-and-api-calls) · [Build time](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time) |
 
@@ -281,6 +282,19 @@ Pin the lowercase SHA-256 of the reviewed bytes in the task record, **not** from
 All four roles must contribute and review. Each finding needs a unique ID (1–64 ASCII letters, digits, dots, underscores or hyphens), a rationale and no open conflict. At least one finding and every mandatory finding must be `accepted`. Assign each accepted finding one or more distinct explicit `--require-test` IDs; do not reuse an ID across findings. Optional `deferred` and `rejected` findings use `proof: []`. See the [complete fixture](Tools/Tests/test_project_unittest.py) (`role_plan`).
 
 An invalid review stops before project imports. The final scoped test receipt adds `role_review` with the pin, finding IDs, decisions and current case outcomes in input order. Require exit zero and `CONSISTENT`; a failing or incomplete suite cannot satisfy the review. A prior receipt adds obligations only. The pin detects substitution, not authorship, independent agents or relevance of assertions. Provenance stays `UNVERIFIED` and completion stays `NOT_RUN`. This offline check does not dispatch agents, enforce chat behavior, establish performance gains or native acceptance, or authorize integration, publication or deployment. Keep quantitative benchmarks and real-host checks separate.
+
+## Verify a public application release
+
+Follow [repository naming and migration rules](Engineering_Standards/REPOSITORY_GOVERNANCE.md#public-application-names-and-downloads). Choose a concrete function word independently of the proposed name. For example, a build monitor should tell readers it monitors builds. Verify a GitHub ZIP release from the Core checkout with the actual About description, Markdown files and artifacts.
+
+```sh
+python -I -B Tools/core.py public-release --repo ../Build_Monitor --notes ../release/notes.md --repository example/Build_Monitor --version v1.2.3 --asset Build_Monitor-v1.2.3-windows-x64.zip --description "A desktop monitor that tracks build results." --purpose monitor --artifacts ../release
+```
+
+- Supply one or more `--purpose` words. Check that the README title describes the function, and that the description and opening prose explain it. Use `--reviewed-title "Exact Brand"` only for a reviewed naming exception. Other checks still apply.
+- In the first 20 nonblank lines and 2,000 characters of both the README and release notes, introduce the app in English, link the versioned ZIP and its `.sha256` file directly using inline Markdown, and explain how to extract and run it. An intentional language exception uses `--locale-exception readme`, `--locale-exception notes` or `--locale-exception description` for the relevant document. Review the rendered language, meaning and installer steps yourself. The text checks are heuristics.
+- Require exit zero, `PASS` and a matching digest for release verification. Omitting `--artifacts` runs a text preview only. The command checks the ZIP directory and digest offline. Run the project's package tests for payload contents and integrity. It cannot confirm a remote ID, tag, permissions or link availability.
+- After authorized publication, check the owner, repository ID, visibility, title, tag commit and release assets. Open the rendered pages signed out, follow the links, and repeat the check with the published files. Confirm the extracted names and test the documented installation. For a rename, verify the previous download, upgrade, retained settings and rollback path.
 
 ## Verify a rendered design
 
