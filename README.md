@@ -34,6 +34,7 @@ An assistant can get this right with or without the starter. To check what the a
 | I want to… | Open |
 | --- | --- |
 | Use ChatGPT for one chat, a project or all chats | [Setup and troubleshooting](CHATGPT.md#one-time-setup) |
+| Publish a downloadable app | [Check the name, first steps and download](QUICKSTART.md#verify-a-public-application-release) |
 | Use Codex or another coding assistant in my repository | [Project setup](QUICKSTART.md#start-in-an-ai-host) and [example project instructions](Specification/Examples/AGENTS.md) |
 | Use another chat assistant | [Portable checklist](#portable-checklist) |
 | Keep preferences private | [Optional private context](QUICKSTART.md#optional-private-user-context) |

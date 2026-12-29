@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Check public application releases
+
+- The [public release check](QUICKSTART.md#verify-a-public-application-release) checks a proposed name and introduction against the project's stated function. It also checks installation steps, direct versioned links and optional local ZIP and SHA-256 files. The release procedure includes a signed-out review of the published pages and downloads.
+
 ### Verify rendered interface changes
 
 - Design requests receive the applicable interface and icon guidance. Non-design work keeps the existing reminders. Hosts with independent adapters need to adopt the updated hook or task instructions.
