@@ -389,7 +389,7 @@ Require exit zero and `desktop.status` equal to `PASS`. A `DESKTOP_CONTROLS` fin
 
 Use the same `verify --repo PROJECT`, `--desktop` or Core Desk diagnosis across projects. No per-project instruction or new switch is needed. Run from the current reviewed Core checkout. For a shared Codex installation with a reviewed copy at `~/.codex/agent-core/desktop-current`, use its `Tools/core.py` with the same arguments. Retain older pinned checks and verify the shared copy against the reviewed revision before use.
 
-Once a desktop workspace is identified, Core checks tracked and staged application sources for common Tk and Qt selectors, Qt Designer, XAML, WinForms, QML and Electron controls, and Light/Dark/System options. It checks each detected category separately. A missing inventory, uncovered input or missing measurement blocks acceptance. A caption-only project without these signals keeps its previous checks. Core never runs application code to discover controls.
+Once a desktop workspace is identified, Core checks tracked and staged application sources for common Tk and Qt selectors, Qt Designer, XAML, WinForms, QML and Electron controls, numeric steppers, playback buttons and Light/Dark/System options. It checks each detected category separately. A missing inventory, uncovered input or missing measurement blocks acceptance. A caption-only project without these signals keeps its previous checks. Core never runs application code to discover controls.
 
 Discovery is a hint. It reads up to 1 MiB per candidate, including differing Git versions up to that size. It skips conventional test, documentation and dependency paths. Web sources are considered only for Electron or when listed in the desktop inventory. Register custom, generated, split or localized controls explicitly. Review the actual inventory even when detection finds one control. A project still needs native tests to produce observations.
 
@@ -413,6 +413,41 @@ Ignore `_build/Desktop_Interactions.json` in Git. Regenerate it from native test
 - `version` is 1.
 - `inputs` maps `Desktop_Interactions.json` and `_build/Desktop_Controls.json` to the lowercase SHA-256 digest of each file's current bytes.
 - `builds` contains every declared build label, such as `development` and `packaged`. Each build object has the same `sha256` as its controls report entry and the observations for each declared section.
+
+**Numeric and playback controls.** Use the [button and numeric input standard](Engineering_Standards/UI_STANDARD.md#button-shapes-and-numeric-inputs). For a player with one stepper and one playback button, add the following sections to the plan. List the other affected controls by distinct ID.
+
+```json
+{
+  "spinners": {"gain": {"minimum": -1, "maximum": 1, "step": 0.05}},
+  "transports": ["play"]
+}
+```
+
+Each build records `spinners.gain.light` and `spinners.gain.dark`. Observe the glyphs from the rendered field. Check that the targets are separate. Starting at `before`, click up and down, then press Up and Down. At each limit, try to step past it and record the retained value. A typical row follows.
+
+```json
+{
+  "up_visible": true, "down_visible": true, "separate_targets": true,
+  "before": 0.15, "up": 0.20, "down": 0.15, "key_up": 0.20, "key_down": 0.15,
+  "at_minimum": -1, "at_maximum": 1
+}
+```
+
+Each build also records `transports.play.light` and `transports.play.dark`, for example `{"normal":6,"hover":6,"pressed":6,"focus":6}`. Measure the visible contour of each state in logical pixels. Check the keyboard focus outline separately from pointer hover. The compact reference allows one logical pixel of measurement error. A completely transparent idle action can use `null` for `normal` only. At 150% scale convert a measured 9 device pixels to 6 logical pixels. Keep the independently reviewed native screenshots and regressions. An observation validator cannot tell whether a test actually sampled the screen.
+
+**Clone identity.** For Python products with a named Windows build wrapper, test the actual checkout before relying on an executable. Core detects a separator mismatch such as `Demo_Player` and `DemoPlayer` from the tracked wrapper, launcher and package or deployment icon. Include all four files in the window inventory as sources or build paths. Use one `rem Agent-Studio-Source: DemoPlayer.py` declaration in `Build_DemoPlayer.cmd`. Add the following section to the interaction plan.
+
+```json
+{
+  "identity": {
+    "folder": "Demo_Player", "product": "DemoPlayer",
+    "version_file": "_project/src/demoplayer/__init__.py",
+    "icon": "_project/assets/icons/DemoPlayer.ico"
+  }
+}
+```
+
+Each build records `identity` with `folder`, `product`, displayed `version` without a leading v, lowercase `icon_sha256` of the actual ICO and `icon_visible` from the rendered control. Verification checks for one unambiguous literal application version in the package, a compatible launcher, a bounded ICO directory and matching measurements. A different checkout name requires its own reviewed comparison. Native tests must still decode the image and verify the [project row and fallback behavior](Engineering_Standards/ICONS.md#build-and-verification). Other layouts use their project's native checks.
 
 **Pull-downs.** In each build's `pulldowns` object, record a result for each declared control. For example, `appearance` can contain the following measurements.
 

@@ -30,6 +30,10 @@ Compare related products side by side on light and dark backgrounds. Check that 
 
 ## Build and verification
 
+For project lists, test a fresh checkout under the repository's exact name. Use one reviewed product identity for the launcher, source version, deployment icon and build. Keep existing product names when repository separators differ. Prefer explicit, corroborated declarations. Read bounded tracked inputs without executing project code. Reject ambiguous matches and links outside the project. Display discovery grants no authority to launch or build.
+
+Check the rendered project row before any executable exists. Compare the displayed version with its source and the decoded image with the expected asset. Test a missing icon, a conflicting version, a correctly named checkout and one with different separators. Keep a safe fallback for unknown projects. See [desktop interaction verification](../QUICKSTART.md#verify-desktop-interactions) for the supported Python layout.
+
 Configure and check both executable and runtime window icons. Python packagers may need separate executable icon settings and packaged GUI resources; WPF uses distinct application and window icon settings. Verify Windows Explorer, running windows, taskbar, Alt+Tab and restart behavior. Distinguish icon cache/shortcut effects from actual asset or configuration defects.
 
 Confirm the exact asset diff, frame sizes, transparency and packaged resources. A file path or successful Git commit is not proof of real display. Preserve working icons and unrelated application source; report actual Windows display as UNVERIFIED if it has not been observed.

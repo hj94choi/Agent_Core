@@ -232,11 +232,30 @@ def _inventory(root, before, index, locate, name):
     return spec, raw
 
 
+def _clone_aliases(folder, index):
+    """Recognize conventional packaged Python apps whose checkout uses different separators."""
+    def key(name):
+        return re.sub(r"[-_.]", "", name).casefold()
+
+    products = set()
+    for name in index:
+        if not name.startswith("Build_") or not name.endswith(".cmd") or "/" in name:
+            continue
+        product = name[6:-4]
+        if (product.casefold() != folder.casefold() and key(product) == key(folder)
+                and product + ".py" in index and
+                (f"_project/assets/icons/{product}.ico" in index or
+                 f"_project/src/{product.lower()}/__init__.py" in index)):
+            products.add(product)
+    return products
+
+
 def inspect_desktop(root, before, index, required, desktop_files, locate, digest, *,
                     files, sizes, interactions=False):
     """A positive finding blocks the existing workspace verdict, including Core Desk."""
     try:
-        extra = (interactions or INTERACTIONS in before or INTERACTIONS in index
+        aliases = _clone_aliases(root.name, index)
+        extra = (interactions or aliases or INTERACTIONS in before or INTERACTIONS in index
                  or locate(INTERACTIONS) is not None)
         if not (required or desktop_files or extra or PLAN in before or PLAN in index or locate(PLAN)):
             return None
@@ -251,6 +270,8 @@ def inspect_desktop(root, before, index, required, desktop_files, locate, digest
         if extra or detected:
             from .desktop_interactions import verify_interactions
             required_sections = set().union(*detected.values())
+            if aliases:
+                required_sections.add("identity")
             if detected.keys() - sources:
                 missing = ", ".join(sorted(detected.keys() - sources))
                 raise _Missing(f"{PLAN}: include interaction sources: {missing}")
@@ -264,7 +285,8 @@ def inspect_desktop(root, before, index, required, desktop_files, locate, digest
             staged = {s for s in sources if s not in before or before[s][0] != index[s]}
             if staged & changed:
                 raise _Missing("Staged and measured desktop sources differ")
-            verify_interactions(INTERACTIONS, plan, data, report, caption_raw, locate)
+            verify_interactions(INTERACTIONS, plan, data, report, caption_raw, locate,
+                                folder=root.name, aliases=aliases, windows=spec)
             return {"status": "PASS", "interactions": "PASS"}
         return {"status": "PASS"}
     except _Missing as error:

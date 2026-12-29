@@ -4,6 +4,7 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -46,6 +47,19 @@ def observations():
     return dict(sha256="a" * 64, pulldowns={"theme": combo}, appearance=trace)
 
 
+def body():
+    def pair(row):
+        return {"light": row.copy(), "dark": row.copy()}
+
+    plan = dict(version=1, spinners={"gain": dict(minimum=-1, maximum=1, step=.05)},
+                transports=["play", "next"])
+    step = dict(up_visible=True, down_visible=True, separate_targets=True,
+                before=.15, up=.20, down=.15, key_up=.20, key_down=.15, at_minimum=-1, at_maximum=1)
+    button = dict(normal=6, hover=6, pressed=6, focus=6)
+    return plan, dict(sha256="a" * 64, spinners={"gain": pair(step)},
+                      transports={"play": pair(button), "next": pair(dict(button, normal=None))})
+
+
 class InteractionChecks(unittest.TestCase):
     def test_source_hints_distinguish_controls_themes_and_examples(self):
         for suffix, code, sections in (
@@ -74,9 +88,54 @@ class InteractionChecks(unittest.TestCase):
              {"appearance"}),
             (".tsx", "<select name='export' />", {"pulldowns"}),
             (".qml", "ComboBox { model: ['Light', 'Dark', 'System'] }", {"pulldowns", "appearance"}),
+            (".py", "x = Qt.QDoubleSpinBox()", {"spinners"}),
+            (".py", "from PyQt6.QtWidgets import QSpinBox as Step\nx = Step()", {"spinners"}),
+            (".py", "class Speed(W.QDoubleSpinBox): pass", {"spinners"}),
+            (".py", "s = ttk.Spinbox(parent)", {"spinners"}),
+            (".py", "class Transport(W.QPushButton): pass", {"transports"}),
+            (".py", "client = Transport()\n# QSpinBox()\nprint('TransportButton()')", set()),
+            (".py", "from PySide6.QtWidgets import QSpinBox", set()),
+            (".xaml", '<StackPanel><ui:IntegerUpDown/><MediaTransportControls/></StackPanel>',
+             {"spinners", "transports"}),
+            (".ui", '<widget class="QSpinBox" name="gain"/>', {"spinners"}),
+            (".cs", "new System.Windows.Forms.NumericUpDown();", {"spinners"}),
+            (".cpp", "speed = new QDoubleSpinBox;", {"spinners"}),
+            (".qml", "SpinBox { value: 2 }", {"spinners"}),
+            (".tsx", '<input type="number" /><PlaybackButton />', {"spinners", "transports"}),
+            (".html", '<!-- <input type="number"> --><input type="text">', set()),
         ):
             with self.subTest(suffix=suffix, code=code):
                 self.assertEqual(detect_sections(suffix, code.encode()), sections)
+
+    def test_spinner_visibility_step_keys_and_bounds_are_independent(self):
+        plan, valid = body()
+        validate_interactions(plan, valid)
+        for key, wrong in (("up_visible", False), ("down_visible", 1), ("separate_targets", False),
+                           ("before", True), ("up", .15), ("down", .2), ("key_up", float("nan")),
+                           ("key_down", .20), ("at_minimum", -1.05), ("at_maximum", .95)):
+            bad = deepcopy(valid)
+            bad["spinners"]["gain"]["dark"][key] = wrong
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "gain/dark"):
+                validate_interactions(plan, bad)
+        for key, wrong in (("step", 0), ("step", True), ("step", float("inf")), ("minimum", 2)):
+            bad = deepcopy(plan)
+            bad["spinners"]["gain"][key] = wrong
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "gain"):
+                validate_interactions(bad, valid)
+
+    def test_all_transport_states_are_measured_in_logical_pixels(self):
+        plan, valid = body()
+        valid["transports"]["next"]["dark"]["hover"] = 9 / 1.5
+        validate_interactions(plan, valid)
+        for state, radius in (("normal", 20), ("hover", 21), ("focus", 0),
+                              ("pressed", None), ("focus", True), ("hover", 9)):
+            bad = deepcopy(valid)
+            bad["transports"]["play"]["light"][state] = radius
+            with self.subTest(state=state, value=radius), self.assertRaisesRegex(ValueError, "play/light"):
+                validate_interactions(plan, bad)
+        del valid["transports"]["play"]["dark"]
+        with self.assertRaisesRegex(ValueError, "dark"):
+            validate_interactions(plan, valid)
 
     def test_sections_can_be_adopted_separately(self):
         for omit in (None, "pulldowns", "appearance"):
@@ -144,11 +203,14 @@ class InteractionChecks(unittest.TestCase):
     def test_scoped_reminder_does_not_change_ordinary_work(self):
         for text in ("프로그램의 풀다운 버튼이 안 보여", "설정 창의 시스템 모드가 적용되지 않아",
                      "풀다운 버튼이 안 보여", "앱의 시스템 모드가 반영되지 않아",
-                     "Check the desktop app combo box", "Fix the desktop app dark theme"):
+                     "Check the desktop app combo box", "Fix the desktop app dark theme",
+                     "업다운 버튼 디자인이 불편해", "재생 버튼의 원형 하이라이트 수정",
+                     "Fix the desktop spin box", "Check desktop app transport controls"):
             self.assertIn("--desktop-interactions", route(text)[1])
         for text in ("Check the website dropdown", "파일 이름 변경", "Fix the title bar",
                      'Translate "fix the desktop dropdown" into French.', "Check system uptime",
-                     "Add a pull-down resistor", "풀다운 저항 추가"):
+                     "Add a pull-down resistor", "풀다운 저항 추가", "Check the network transport",
+                     "Update the website spin box", "Translate 'fix circular highlights'"):
             self.assertNotIn("--desktop-interactions", route(text)[1])
 
 
@@ -156,7 +218,8 @@ class InteractionProject(unittest.TestCase):
     def setUp(self):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name).resolve()
+        self.root = Path(folder.name).resolve() / "Demo_Player"
+        self.root.mkdir()
         self.git("init", "-qb", "main")
         self.git("config", "core.autocrlf", "false")
         self.builds = {"development": "_build/dev.exe", "packaged": "_build/pkg.exe"}
@@ -188,16 +251,17 @@ class InteractionProject(unittest.TestCase):
     def hashes(self, *names):
         return {name: self.digest(name) for name in names}
 
-    def register(self):
-        self.write(INTERACTIONS, reference())
+    def register(self, plan=None, data=None):
+        self.write(INTERACTIONS, plan or reference())
         self.git("add", INTERACTIONS)
         self.git("commit", "-qm", "Add interaction checks")
         self.report = dict(version=1, inputs=self.hashes(INTERACTIONS, REPORT),
-                           builds={k: dict(observations(), sha256=self.digest(f)) for k, f in self.builds.items()})
+                           builds={k: dict(deepcopy(data) if data else observations(), sha256=self.digest(f))
+                                   for k, f in self.builds.items()})
         self.write(OBSERVATIONS, self.report)
 
     def source(self, code, name="settings.py", *, include=True):
-        (self.root / name).write_text(code, encoding="utf-8")
+        (self.root / name).write_bytes(code if isinstance(code, bytes) else code.encode())
         if include:
             plan = json.loads((self.root / PLAN).read_bytes())
             plan["sources"].append(name)
@@ -230,6 +294,64 @@ class InteractionProject(unittest.TestCase):
         self.assertEqual(self.verify("PASS"), {"status": "PASS"})
         self.source("<ComboBox/>", "Settings.xaml", include=False)
         self.assertIn("Settings.xaml", self.verify("UNVERIFIED")["reason"])
+
+    def test_new_controls_require_both_builds_and_do_not_replace_dropdowns(self):
+        self.source("spin = QSpinBox()\nplay = TransportButton()\nmode = QComboBox()")
+        self.register()
+        reason = self.verify("UNVERIFIED", "--desktop")["reason"]
+        self.assertIn("spinners", reason)
+        self.assertIn("transports", reason)
+        plan, data = body()
+        self.register(plan, data)
+        self.assertIn("pulldowns", self.verify("UNVERIFIED")["reason"])
+        self.register({**plan, **reference()}, {**data, **observations()})
+        self.verify("PASS", "--desktop")
+        self.report["builds"]["packaged"]["spinners"]["gain"]["dark"]["up_visible"] = False
+        self.write(OBSERVATIONS, self.report)
+        self.assertIn("packaged/gain/dark/up_visible", self.verify("FAIL")["reason"])
+        self.report["builds"]["packaged"]["spinners"]["gain"]["dark"]["up_visible"] = True
+        self.report["builds"]["development"]["transports"]["play"]["light"]["hover"] = 20
+        self.write(OBSERVATIONS, self.report)
+        self.assertIn("development/play/light/hover", self.verify("FAIL")["reason"])
+
+    def test_checkout_alias_checks_real_version_declaration_and_visible_icon(self):
+        product = "DemoPlayer"
+        module = "_project/src/demoplayer/__init__.py"
+        icon = "_project/assets/icons/DemoPlayer.ico"
+        (self.root / module).parent.mkdir(parents=True)
+        (self.root / icon).parent.mkdir(parents=True)
+        self.source('VERSION = "1.2.3"\nraise Exception("never import")', module)
+        self.source("rem Agent-Studio-Source: DemoPlayer.py", "Build_DemoPlayer.cmd")
+        self.source("print('hello')", "DemoPlayer.py")
+        # Structural ICO fixture. Rendering remains the responsibility of the native tests.
+        image = struct.pack("<HHHBBBBHHII", 0, 1, 1, 16, 16, 0, 0, 1, 32, 3, 22) + b"abc"
+        self.source(image, icon)
+        self.register()
+        self.assertIn("identity", self.verify("UNVERIFIED")["reason"])
+        spec = dict(folder=self.root.name, product=product, version_file=module, icon=icon)
+        row = dict(folder=self.root.name, product=product, version="1.2.3", icon_sha256=self.digest(icon),
+                   icon_visible=True)
+        self.register(dict(version=1, identity=spec), dict(identity=row))
+        self.verify("PASS", "--desktop")
+        for key, wrong in (("version", ""), ("version", "1.2.2"), ("product", "Demo_Player"),
+                           ("folder", "DemoPlayer"), ("icon_sha256", "0" * 64), ("icon_visible", False)):
+            self.report["builds"]["packaged"]["identity"] = dict(row, **{key: wrong})
+            self.write(OBSERVATIONS, self.report)
+            self.assertIn("packaged/identity", self.verify("FAIL")["reason"])
+        self.report["builds"]["packaged"]["identity"] = row
+        for name, bad, reason in (("DemoPlayer.py", b'VERSION = "2.0.0"', "conflicting"),
+                                  ("Build_DemoPlayer.cmd", b"rem Agent-Studio-Source: Other.py", "source"),
+                                  (icon, image[:-1], "ICO frame")):
+            path = self.root / name
+            original = path.read_bytes()
+            path.write_bytes(bad)
+            self.caption["inputs"][name] = self.digest(name)
+            self.write(REPORT, self.caption)
+            self.report["inputs"][REPORT] = self.digest(REPORT)
+            self.write(OBSERVATIONS, self.report)
+            self.assertIn(reason, self.verify("FAIL")["reason"])
+            path.write_bytes(original)
+            self.caption["inputs"][name] = self.digest(name)
 
     def test_worktree_cannot_hide_staged_or_committed_controls(self):
         name = "settings.py"

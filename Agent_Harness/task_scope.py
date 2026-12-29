@@ -69,6 +69,8 @@ INTERFACE = re.compile(
 )
 DESKTOP_INTERACTION = re.compile(
     r"풀\s*다운(?!\s*저항)|드롭\s*다운|드랍\s*다운|콤보\s*(?:박스|상자)|(?:다크|라이트|시스템)\s*(?:모드|테마)|"
+    r"업\s*다운\s*버튼|스핀\s*(?:박스|버튼)|(?:원형|재생)\s*(?:버튼|하이라이트)|"
+    r"\b(?:spin[- ]?(?:box|buttons?)|up[-/ ]?down buttons?|transport controls?|circular highlights?)\b|"
     r"\b(?:pull[- ]?down(?!\s+resistors?\b)|drop[- ]?down|combo[- ]?box|(?:system|light|dark) (?:mode|theme)|appearance settings)\b"
 )
 CONTROL = re.compile(
@@ -122,8 +124,8 @@ def _design(clean):
         parts.append("Desktop: check body and window controls separately. Use current Core --desktop "
                      "for automatic selector and appearance checks.")
     if interaction and (desktop or not web):
-        parts.append("For affected desktop selectors and themes use --desktop-interactions. "
-                     "Check popup selection and rendered palettes during live appearance changes.")
+        parts.append("Use --desktop-interactions for affected desktop controls. Check rendered arrows, "
+                     "step changes, popup selection, button states and live palettes where applicable.")
     parts.append("For authorized UI changes compare rendered results with Design_Reference.json "
                  "and require verify --repo PROJECT_ROOT --design before claiming a match.")
     return " " + " ".join(parts)
