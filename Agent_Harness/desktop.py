@@ -247,9 +247,8 @@ def _clone_aliases(folder, index):
         product = name[6:-4]
         package = re.sub(r"[^a-zA-Z0-9_]", "_", product).lower()
         if (product.casefold() != folder.casefold() and key(product) == key(folder)
-                and product + ".py" in index and
-                (f"_project/assets/icons/{product}.ico" in index or
-                 f"_project/src/{package}/__init__.py" in index)):
+                and product + ".py" in index and f"_project/assets/icons/{product}.ico" in index
+                and f"_project/src/{package}/__init__.py" in index):
             products.add(product)
     return products
 
@@ -301,7 +300,7 @@ def inspect_desktop(root, before, index, required, desktop_files, locate, digest
             if staged & changed:
                 raise _Missing("Staged and measured desktop sources differ")
             verify_interactions(INTERACTIONS, plan, data, report, caption_raw, locate,
-                                folder=root.name, aliases=aliases, windows=spec)
+                                root=root, aliases=aliases, windows=spec)
             return {"status": "PASS", "interactions": "PASS"}
         return {"status": "PASS"}
     except _Missing as error:

@@ -3,10 +3,12 @@
 import ast
 import hashlib
 import math
+from pathlib import Path
 import re
 import struct
 
 from .desktop import REPORT, _fields, _load, _Missing, _require
+from .git_source import git
 
 OBSERVATIONS = "_build/Desktop_Interactions.json"
 _ACTIONS = ("arrow_visible", "arrow_open", "field_open", "keyboard_open",
@@ -149,14 +151,52 @@ def _version_constants(raw, name):
             yield node.value.value.removeprefix("v")
 
 
-def _identity(spec, folder, aliases, windows, locate):
+def _checkout_matches(root, folder, product):
+    """A linked review can have its own name. Verify its actual primary checkout."""
+    names = {folder, product}
+    if root.name in names:
+        return True
+    paths = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir", "--git-dir").splitlines()
+    if len(paths) != 2:
+        return False
+    common, active = map(Path, paths)
+    return (common.name == ".git" and common.parent.name in names
+            and active.parent == common / "worktrees")
+
+
+def _version_files(stem):
+    package = re.sub(r"[^a-zA-Z0-9_]", "_", stem).lower()
+    yield stem + ".py"
+    yield f"_project/src/{stem}.py"
+    for directory in ("", "src/", "_project/src/", "SourceCode/"):
+        yield f"{directory}{package}/__init__.py"
+
+
+def _project_version(raw):
+    try:
+        import tomllib
+    except ImportError as exc:
+        raise _Missing("Use Python 3.11+ to check a pyproject.toml version") from exc
+    project = tomllib.loads(raw.decode("utf-8-sig")).get("project", {})
+    _require(isinstance(project, dict), "identity: invalid pyproject.toml project")
+    version = project.get("version")
+    _require(version is None or isinstance(version, str), "identity: invalid pyproject.toml version")
+    return {version.strip().removeprefix("v")} if version is not None else set()
+
+
+def _identity(spec, root, aliases, windows, locate):
     """Resolve a checked-in Python launcher, version and icon without executing the application."""
     _fields(spec, ("folder", "product", "version_file", "icon"), "identity")
-    product = spec["product"]
-    _require(spec["folder"] == folder and isinstance(product, str)
-             and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", product)
-             and (not aliases or aliases == {product}), "identity: wrong checkout or ambiguous product")
+    folder, product = spec["folder"], spec["product"]
+    _require(all(isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", name)
+                 for name in (folder, product))
+             and re.sub(r"[-_.]", "", folder).casefold() == re.sub(r"[-_.]", "", product).casefold()
+             and (not aliases or aliases == {product}) and _checkout_matches(root, folder, product),
+             "identity: wrong checkout or ambiguous product")
     wrapper, launcher = f"Build_{product}.cmd", product + ".py"
+    wrappers = {entry.name for entry in root.iterdir() if entry.name.casefold().startswith("build_")
+                and entry.name.casefold().endswith(".cmd")}
+    _require(wrappers == {wrapper}, "identity: missing or conflicting Build wrapper")
     module, icon = spec["version_file"], spec["icon"]
     package = re.sub(r"[^a-zA-Z0-9_]", "_", product).lower()
     _require(module == f"_project/src/{package}/__init__.py"
@@ -167,13 +207,13 @@ def _identity(spec, folder, aliases, windows, locate):
     bound = set(windows["sources"]) | set(windows["builds"].values())
     _require({wrapper, launcher, module, icon} <= bound, "identity: bind all identity files in Desktop_Windows.json")
 
-    def read(name):
+    def read(name, *, optional=False):
         path = locate(name)
         if path is None:
             raise _Missing(f"identity: missing {name}")
         with path.open("rb") as stream:
             raw = stream.read(1_048_577)
-        _require(0 < len(raw) <= 1_048_576, f"identity: empty or oversized {name}")
+        _require((optional or raw) and len(raw) <= 1_048_576, f"identity: empty or oversized {name}")
         return raw
 
     entries = re.findall(r"(?im)^[ \t]*rem[ \t]+Agent-Studio-Source:[ \t]*([^\r\n]*)",
@@ -183,11 +223,12 @@ def _identity(spec, folder, aliases, windows, locate):
     _require(len(versions) == 1, "identity: missing or conflicting application version")
     # Both product and checkout can be inspected by a project list. Bind any
     # coexisting source declarations, even when the launcher has no literal.
-    alias = re.sub(r"[^a-zA-Z0-9_]", "_", folder).lower()
-    candidates = {launcher, folder + ".py", f"_project/src/{alias}/__init__.py"} - {module}
-    for name in sorted(candidates):
+    candidates = {file for stem in {product, folder, root.name} for file in _version_files(stem)}
+    for name in sorted((candidates - {module}) | {"pyproject.toml"}):
         if locate(name) is not None:
-            _require(name in bound and set(_version_constants(read(name), name)) <= versions,
+            raw = read(name, optional=name != launcher)
+            other = _project_version(raw) if name == "pyproject.toml" else set(_version_constants(raw, name))
+            _require(not other or (name in bound and other <= versions),
                      f"identity: unbound or conflicting version source {name}")
     image = read(icon)
     count = int.from_bytes(image[4:6], "little")
@@ -196,7 +237,7 @@ def _identity(spec, folder, aliases, windows, locate):
     for i in range(count):
         size, offset = struct.unpack_from("<II", image, 14 + i * 16)
         _require(size and offset >= start and offset + size <= len(image), "identity: invalid ICO frame")
-    return dict(folder=folder, product=product, version=versions.pop(),
+    return dict(folder=root.name, product=product, version=versions.pop(),
                 icon_sha256=hashlib.sha256(image).hexdigest(), icon_visible=True)
 
 
@@ -217,7 +258,7 @@ def validate_interactions(plan, data, *, identity=None):
                  "identity: verify checkout name, product, displayed version and visible icon against source")
 
 
-def verify_interactions(name, plan, raw, caption, caption_raw, locate, *, folder, aliases, windows):
+def verify_interactions(name, plan, raw, caption, caption_raw, locate, *, root, aliases, windows):
     """Bind the companion observations to the verified caption report and builds."""
     report, _ = _load(locate(OBSERVATIONS), OBSERVATIONS)
     _fields(report, ("version", "inputs", "builds"), OBSERVATIONS)
@@ -227,7 +268,7 @@ def verify_interactions(name, plan, raw, caption, caption_raw, locate, *, folder
         if report["inputs"][path] != hashlib.sha256(source).hexdigest():
             raise _Missing(f"{path}: stale interaction evidence")
     _fields(report["builds"], caption["builds"], "interaction builds")
-    identity = _identity(plan["identity"], folder, aliases, windows, locate) if "identity" in plan else None
+    identity = _identity(plan["identity"], root, aliases, windows, locate) if "identity" in plan else None
     for label, verified in caption["builds"].items():
         build = report["builds"][label]
         if not isinstance(build, dict) or build.get("sha256") != verified["sha256"]:

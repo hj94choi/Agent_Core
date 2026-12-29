@@ -4,13 +4,14 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from Agent_Harness.desktop import INTERACTIONS, PLAN, REPORT
+from Agent_Harness.desktop import INTERACTIONS, PLAN, REPORT, _clone_aliases
 from Agent_Harness.desktop_discovery import detect_sections
 from Agent_Harness.desktop_interactions import OBSERVATIONS, validate_interactions
 from Agent_Harness.task_scope import route
@@ -61,6 +62,15 @@ def body():
 
 
 class InteractionChecks(unittest.TestCase):
+    def test_partial_layouts_are_not_assumed_to_be_aliases(self):
+        full = {"DemoPlayer.py", "Build_DemoPlayer.cmd", "_project/src/demoplayer/__init__.py",
+                "_project/assets/icons/DemoPlayer.ico"}
+        for missing in full:
+            self.assertFalse(_clone_aliases("Demo_Player", full - {missing}))
+        self.assertFalse(_clone_aliases("Unrelated", full))
+        self.assertFalse(_clone_aliases("DemoPlayer", full))
+        self.assertEqual(_clone_aliases("Demo_Player", full), {"DemoPlayer"})
+
     def test_source_hints_distinguish_controls_themes_and_examples(self):
         for suffix, code, sections in (
             (".py", "from PySide6.QtWidgets import QComboBox as Choice\nbox = Choice()", {"pulldowns"}),
@@ -318,6 +328,8 @@ class InteractionProject(unittest.TestCase):
         self.git("rm", "-q", PLAN)
         (self.root / "_project/src/demoplayer").mkdir(parents=True)
         (self.root / "_project/src/demoplayer/__init__.py").write_bytes(b'VERSION = "1.2.3"')
+        (self.root / "_project/assets/icons").mkdir(parents=True)
+        (self.root / "_project/assets/icons/DemoPlayer.ico").write_bytes(b"icon")
         (self.root / "Build_DemoPlayer.cmd").write_bytes(b"rem Agent-Studio-Source: DemoPlayer.py")
         launcher = self.root / "DemoPlayer.py"
         launcher.write_bytes(b'print("QApplication()")')
@@ -327,7 +339,7 @@ class InteractionProject(unittest.TestCase):
         launcher.write_bytes(b"from window import W\napp = W.QApplication([])")
         self.assertIn(PLAN, self.verify("UNVERIFIED")["reason"])
 
-    def test_checkout_alias_checks_real_version_declaration_and_visible_icon(self):
+    def register_player(self):
         product = "DemoPlayer"
         module = "_project/src/demoplayer/__init__.py"
         icon = "_project/assets/icons/DemoPlayer.ico"
@@ -340,17 +352,53 @@ class InteractionProject(unittest.TestCase):
         image = struct.pack("<HHHBBBBHHII", 0, 1, 1, 16, 16, 0, 0, 1, 32, 3, 22) + b"abc"
         self.source(image, icon)
         self.register()
-        self.assertIn("identity", self.verify("UNVERIFIED")["reason"])
+        self.assertIn("identity", audit_workspace(self.root)["desktop"]["reason"])
         spec = dict(folder=self.root.name, product=product, version_file=module, icon=icon)
         row = dict(folder=self.root.name, product=product, version="1.2.3", icon_sha256=self.digest(icon),
                    icon_visible=True)
         self.register(dict(version=1, identity=spec), dict(identity=row))
+        return row, icon, image
+
+    def test_identity_allows_product_folder_and_linked_worktree_only_with_actual_evidence(self):
+        self.register_player()
+        primary = self.root
+        for name, status in (("DemoPlayer", "PASS"), ("Unrelated", "FAIL")):
+            self.root = self.root.rename(primary.parent / name)
+            for data in self.report["builds"].values():
+                data["identity"]["folder"] = name
+            self.write(OBSERVATIONS, self.report)
+            self.verify(status)
+        self.root = self.root.rename(primary)
+        linked = primary.parent / "feature-review"
+        self.git("worktree", "add", "-q", "--detach", str(linked), "HEAD")
+        shutil.copytree(primary / "_build", linked / "_build")
+        self.root = linked
+        self.assertIn("identity", self.verify("FAIL")["reason"])
+        for data in self.report["builds"].values():
+            data["identity"]["folder"] = linked.name
+        self.write(OBSERVATIONS, self.report)
+        self.verify("PASS")
+
+    def test_conflicting_alias_sources_manifest_and_wrapper(self):
+        self.register_player()
+        for name in ("_project/src/demo_player/__init__.py", "demo_player/__init__.py",
+                     "src/demoplayer/__init__.py", "SourceCode/demo_player/__init__.py",
+                     "_project/src/DemoPlayer.py", "Demo_Player.py", "pyproject.toml", "Build_Other.cmd"):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'[project]\nversion = "2.0.0"' if name.endswith(".toml") else b'VERSION = "2.0.0"')
+            result = audit_workspace(self.root)["desktop"]
+            with self.subTest(name=name):
+                if name.endswith(".toml") and sys.version_info < (3, 11):
+                    self.assertEqual(result["status"], "UNVERIFIED")
+                else:
+                    self.assertEqual(result["status"], "FAIL")
+                    self.assertIn("conflicting", result["reason"])
+            path.unlink()
+
+    def test_checkout_alias_checks_real_version_declaration_and_visible_icon(self):
+        row, icon, image = self.register_player()
         self.verify("PASS", "--desktop")
-        alias = self.root / "_project/src/demo_player/__init__.py"
-        alias.parent.mkdir()
-        alias.write_bytes(b'VERSION = "2.0.0"')
-        self.assertIn("conflicting", self.verify("FAIL")["reason"])
-        alias.unlink()
         for key, wrong in (("version", ""), ("version", "1.2.2"), ("product", "Demo_Player"),
                            ("folder", "DemoPlayer"), ("icon_sha256", "0" * 64), ("icon_visible", False)):
             self.report["builds"]["packaged"]["identity"] = dict(row, **{key: wrong})

@@ -435,7 +435,9 @@ Each build records `spinners.gain.light` and `spinners.gain.dark`. Observe the g
 
 Each build also records `transports.play.light` and `transports.play.dark`, for example `{"normal":6,"hover":6,"pressed":6,"focus":6}`. Measure the visible contour of each state in logical pixels. Check the keyboard focus outline separately from pointer hover. The compact reference allows one logical pixel of measurement error. A completely transparent idle action can use `null` for `normal` only. At 150% scale convert a measured 9 device pixels to 6 logical pixels. Keep the independently reviewed native screenshots and regressions. An observation validator cannot tell whether a test actually sampled the screen.
 
-**Clone identity.** For desktop Python products with a named Windows build wrapper, test the actual checkout before relying on an executable. Core detects a separator mismatch such as `Demo_Player` and `DemoPlayer` from the tracked wrapper, launcher and package or deployment icon. A command-line project with only a naming difference stays outside desktop discovery. Include all four files and any coexisting checkout-named version sources in the window inventory as sources or build paths. Use one `rem Agent-Studio-Source: DemoPlayer.py` declaration in `Build_DemoPlayer.cmd`. Keep the packaged name `DemoPlayer.exe`. Add the following section to the interaction plan.
+**Clone identity.** For desktop Python products with a named Windows build wrapper, test the actual checkout before relying on an executable. Core detects a separator mismatch such as `Demo_Player` and `DemoPlayer` when the wrapper, launcher, package and deployment icon are all tracked. A command-line project with only a naming difference stays outside desktop discovery. Single-file apps keep their native checks. A committed identity section remains required if an input later disappears.
+
+Include all four files and any coexisting version declarations in the window inventory as sources or build paths. Use one `rem Agent-Studio-Source: DemoPlayer.py` declaration in `Build_DemoPlayer.cmd`. Keep the packaged name `DemoPlayer.exe`. Check the repository-named clone even when users also have older product-named folders. Add the following section to the interaction plan.
 
 ```json
 {
@@ -447,7 +449,9 @@ Each build also records `transports.play.light` and `transports.play.dark`, for 
 }
 ```
 
-Each build records `identity` with `folder`, `product`, displayed `version` without a leading v, lowercase `icon_sha256` of the actual ICO and `icon_visible` from the rendered control. Verification checks for one unambiguous literal application version in the package, a compatible launcher, a bounded ICO directory and matching measurements. A different checkout name requires its own reviewed comparison. Native tests must still decode the image and verify the [project row and fallback behavior](Engineering_Standards/ICONS.md#build-and-verification). Other layouts use their project's native checks.
+Each build records `identity` with the actual `folder`, `product`, displayed `version` without a leading v, lowercase `icon_sha256` of the actual ICO and `icon_visible` from the rendered control. The plan keeps the canonical repository name. A product-named checkout is valid. A linked worktree may use another name when Git confirms the primary checkout uses one of these two names. Regenerate evidence with the observed name in each location.
+
+Verification checks for one unambiguous literal application version in the package, a single compatible launcher, a bounded ICO directory and matching measurements. It checks both names for conflicts in root and `_project/src` launchers and packages under the root, `src`, `_project/src` and `SourceCode`. For a root `pyproject.toml`, use Python 3.11 or newer to compare `[project].version`. Native tests must still decode the image and verify the [project row and fallback behavior](Engineering_Standards/ICONS.md#build-and-verification). Other layouts use their project's native checks.
 
 **Pull-downs.** In each build's `pulldowns` object, record a result for each declared control. For example, `appearance` can contain the following measurements.
 
