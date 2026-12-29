@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.30.0
+**Version:** 0.31.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -111,7 +111,7 @@ At intake, on each result and before waiting or closing, take the next authorize
 
 When the Owner delegates a goal and time window, choose the highest-value authorized work that fits, including verification and recovery. Reassess at milestones. Decide when to open and merge reviewed changes under existing integration authority. Stop new work at the boundary, preserve unresolved effects and report actual results. Finish early when nothing useful remains.
 
-Proactively assign useful independent work to authorized subagents when available. Choose distinct owners before pinning the plan. Respect serial requests, cost and data limits. Keep the lead working on the critical path and refill free slots as results arrive. When delegation is unavailable, continue eligible work locally. Match models and reasoning effort to risk. Send only the context needed for the task. Keep exclusive write ownership. Bind consequential actions to distinct reviews of the same fixed candidate by people or sessions independent of authorship and integration. Give reviewers the original evidence before sharing conclusions. Recheck a changed candidate. Verify starts and collect results. A missing required review holds its dependent action.
+Decide whether to delegate separately from how long to continue. Keep short related checks together. Before pinning owners, weigh independent verification needs and expected overlap against startup, repeated context and collection costs. Proactively use authorized subagents when an independent check is needed or the expected saving justifies it. With uncertain savings, keep optional work local. Respect serial requests, cost and data limits. Keep the lead on the critical path and reassess as results arrive. When delegation is unavailable, continue eligible work locally. Match models and reasoning effort to risk. Send only the context needed for the task. Keep exclusive write ownership. Bind consequential actions to distinct reviews of the same fixed candidate by people or sessions independent of authorship and integration. Give reviewers the original evidence before sharing conclusions. Recheck a changed candidate. Verify starts and collect results. A missing required review holds its dependent action.
 
 For repeated independent checks, consider one bounded assignment per worker. Preserve per-item control, evidence and required barriers. Compare correctness, elapsed time and available token usage per verified outcome including coordination. Keep the simpler path without reliable gains. Follow the applicable engineering standards for scheduling, measurement and integration.
 

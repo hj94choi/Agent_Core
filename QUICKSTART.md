@@ -585,7 +585,7 @@ Read `continuation.action` alongside the original outcomes, receipts and current
 
 | Action | Lead responsibility |
 | --- | --- |
-| `PIN` / `RESTORE` | Before initial acceptance, consider separate owners for useful `parallel_reads`. With existing receipts, recover the original commitment. Never replace it to clear pending work. |
+| `PIN` / `RESTORE` | Before initial acceptance, inspect the existing owners and [optional read groups](#parallel-sessions). With existing receipts, recover the original commitment. Never replace it to clear pending work. |
 | `PLAN_READS` / `RESERVE` | Check independent reads against actual capacity or reserve the explicit session batch. Verify starts. Work locally where appropriate. |
 | `OBSERVE` / `RECONCILE` | Collect active results or establish uncertain effects before any retry. Continue independent work first. |
 | `CHECK_SCOPE` / `CHECK_CAPACITY` / `CHECK_LIMIT` | Check existing grants, free slots and remaining budget. Keep authorized local work moving. Preserve limits and ask only for a genuinely missing decision. |
@@ -595,6 +595,16 @@ Read `continuation.action` alongside the original outcomes, receipts and current
 For example, while a package builds, an authorized worker can inspect the upgrade path on the fixed source. The lead can prepare the acceptance cases. Collect both results before testing the package. If the worker becomes unavailable, check for partial effects and continue the eligible checks locally. Keep mandatory independent reviews separate.
 
 ## Parallel sessions
+
+Continue a long task even when all optional work stays local. First reserve any independent checks, including required reviews. Before accepting a fresh plan, keep unassigned reads with the lead. By default `parallel_reads` lists already assigned external reads. Empty hints leave the reads in `next`. They never cancel a task.
+
+To compare queues, supply total available slots including the lead, a conservative per-peer cost in milliseconds for dispatch, repeated context and collection, and estimates for each ready lead-owned read. For example, on a draft with three such reads:
+
+```sh
+python -B Tools/core.py delivery --sessions 3 --handoff-ms 5000 --duration-ms suite 60000 --duration-ms docs 2000 --duration-ms audit 40000 < draft.json
+```
+
+The first `continuation.read_groups` queue stays with the lead. Here it holds the suite, while a peer gets the audit and docs. The estimate is the longest queue plus the cost of each extra worker. Missing timings, ties and insufficient savings favor fewer workers. With a split, `parallel_reads` includes both sides. These are suggestions only. Check the token budget separately, assign each additional queue to a distinct authorized worker and pin the resulting plan before dispatch. Already assigned reads stay with their owners and consume slots. A missing required reviewer holds the protected action. Never pass `--handoff-ms` when resuming an accepted plan.
 
 One lead owns the request. In Codex, check worker availability, active tasks, budget and data boundaries. Reuse authorized idle workers. Start long independent reads early when comparable runs show how long they take. Send each worker a short assignment without waiting for the first result. Keep work with the lead if workers are unavailable or coordination would cost more than the overlap saves.
 

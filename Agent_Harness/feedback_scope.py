@@ -190,7 +190,8 @@ def submit(store, cwd, event, clean, groups):
         if auto and (goal or auto == 2):
             hint += GOAL_HINT
             if goal and not SERIAL.search(clean):
-                hint += " Use authorized subagents for independent work when useful."
+                hint += (" Keep required reviews independent. Use authorized subagents for optional work"
+                         " when expected overlap outweighs startup, context and collection costs.")
         if count:
             hint += f" Recheck {count} earlier unresolved item(s) from this conversation before closing."
         return hint

@@ -580,11 +580,86 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.decide(capacity=2, writes=["publish"]),
                          dict(action="RESERVE", steps=["publish"]))
         self.assertEqual(self.drive(writes=["publish"])["continuation"], dict(action="FINISH"))
+
         self.assertEqual(self.calls, ["a", "b", "publish"])
         self.assertEqual(self.decide(control="stop"), dict(action="STOP"))
         self.assertEqual(self.decide(control="pause"), dict(action="PAUSE"))
         unbound = delivery.delivery(self.plan, self.targets, self.rows)
         self.assertEqual(unbound["continuation"]["action"], "RESTORE")
+
+    def test_optional_split_needs_real_overlap_and_never_changes_the_pin(self):
+        self.add("a", owner="lead")
+        self.add("b", owner="lead")
+        original = deepcopy(self.plan)
+        pin = commitment(self.plan, self.targets)
+
+        def draft(**opts):
+            result = delivery.delivery(self.plan, self.targets, {}, **opts)
+            self.assertNotIn("sessions", result)
+            self.assertEqual(result["commitment"], pin)
+            return result["continuation"]
+
+        self.assertEqual(draft()["parallel_reads"], [])
+        opts = dict(capacity=3, handoff_ms=10)
+        for hints in ({}, {"a": 100}, {"a": 100, "b": 10}, {"a": 5, "b": 6}):
+            decision = draft(duration_ms=hints, **opts)
+            self.assertEqual(decision["read_groups"], [["a", "b"]])
+            self.assertEqual(decision["parallel_reads"], [])
+        hints = {"a": 100, "b": 11}
+        decision = draft(duration_ms=hints, **opts)
+        self.assertEqual(decision["read_groups"], [["a"], ["b"]])
+        self.assertEqual(decision["parallel_reads"], ["a", "b"])
+        self.assertEqual(draft(capacity=1, handoff_ms=0, duration_ms=hints)["parallel_reads"], [])
+        for control in ("stop", "pause"):
+            self.assertEqual(draft(control=control, **opts), {"action": control.upper()})
+        self.assertEqual(self.plan, original)
+        self.assertEqual(self.decide(capacity=2), {"action": "RESERVE", "steps": ["a"]})
+        self.assertEqual(self.drive()["continuation"], {"action": "FINISH"})
+
+    def test_reserved_reviewers_do_not_compete_with_optional_work(self):
+        for k in ("a", "b", "c", "d"):
+            self.add(k, target="a", owner="lead")
+        self.add("publish", target="a", kind="write")
+        self.plan["review"] = dict(author="author", reviewers=["first", "second"],
+                                   checks=["a", "b"], effects=["publish"])
+
+        def draft(slots):
+            return delivery.delivery(self.plan, self.targets, {}, capacity=slots,
+                                     handoff_ms=5, duration_ms={"c": 30, "d": 20})
+        result = draft(3)
+        self.assertEqual(result["continuation"]["parallel_reads"], ["a", "b"])
+        self.assertEqual(result["continuation"]["read_groups"], [["c", "d"]])
+        self.assertEqual(draft(4)["continuation"]["read_groups"], [["c"], ["d"]])
+        self.assertEqual([step["owner"] for step in result["next"]], ["first", "second", "lead", "lead"])
+        self.assertEqual(result["waiting"]["publish"], ["a", "b"])
+
+    def test_draft_estimates_cannot_grant_or_replan(self):
+        self.add("a", owner="lead")
+        self.add("publish", kind="write")
+        for changes in (dict(handoff_ms=-1), dict(handoff_ms=True), dict(capacity=0),
+                        dict(capacity=5), dict(writes=["publish"]), dict(duration_ms={"a": False}),
+                        dict(duration_ms={"publish": 1}), dict(duration_ms={"missing": 5}),
+                        dict(accepted=commitment(self.plan, self.targets))):
+            opts = dict(capacity=2, handoff_ms=10)
+            opts.update(changes)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                delivery.delivery(self.plan, self.targets, {}, **opts)
+        self.assertEqual(self.calls, [])
+
+    def test_draft_cli_groups_reads_without_creating_sessions(self):
+        for key in ("a", "b", "c"):
+            self.add(key, owner="lead")
+        request = dict(plan=self.plan, targets=self.targets, receipts={}, control="continue")
+        cmd = [sys.executable, "-B", "Tools/core.py", "delivery", "--sessions", "3",
+               "--handoff-ms", "5", "--duration-ms", "a", "20",
+               "--duration-ms", "b", "20", "--duration-ms", "c", "2"]
+        p = subprocess.run(cmd, input=json.dumps(request), text=True, capture_output=True,
+                           cwd=Path(__file__).resolve().parents[2], timeout=30)
+        self.assertEqual(p.returncode, 1, p.stdout)
+        result = json.loads(p.stdout)
+        self.assertEqual(result["continuation"]["read_groups"], [["a", "c"], ["b"]])
+        self.assertFalse(result["bound"])
+        self.assertNotIn("sessions", result)
 
     def test_active_worker_does_not_hide_an_independent_local_write(self):
         self.add("b", kind="write")

@@ -6,6 +6,8 @@ Agent Core gives an AI assistant instructions for checking answers, reporting ev
 
 **What improved in tests?** On seven workflow decisions, the [starter](EVALUATION.md#where-first-answers-changed) raised first passes from 5 to 11 out of 21 in one local run and from 6 to 10 in a repeat. On fourteen project questions, first passes fell in both runs. [ChatGPT tied](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks) on ten bundled tasks. These results do not establish a general speed or accuracy gain.
 
+**When should I delegate?** [Grouping short checks](EVALUATION.md#choosing-when-to-split-a-queue) cut elapsed time and worker tokens in six tasks. A longer job used fewer worker tokens but took more time overall. Keep independent checks on consequential actions.
+
 ## What do I get?
 
 | When you ask… | What to look for in the answer |

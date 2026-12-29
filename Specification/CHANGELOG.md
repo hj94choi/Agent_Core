@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.31.0 | AUT-080 separates sustained execution from optional delegation and preserves independent verification. No IDs added or retired. |
 | 0.30.0 | AUT-080 keeps delegated goals active through verification and calls for proactive use of independent workers within the original authority. No IDs added or retired. |
 | 0.29.0 | VIS-010 requires automatic verification failure for missing desktop controls and absent or failed checks. No IDs added or retired. |
 | 0.28.2 | VIS-010 requires separate checks of desktop window controls and their actions against the applicable reference. No IDs added or retired. |

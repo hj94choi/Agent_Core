@@ -26,7 +26,8 @@ from Agent_Harness.contracts import _unique_fields
 from Agent_Harness.git_source import SourceError, check_change_scope, resolve_commit
 
 
-def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=(), durations=()):
+def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=(), durations=(),
+               handoff_ms=None):
     try:
         data = sys.stdin.buffer.read(1_048_577)
         if len(data) > 1_048_576:
@@ -48,7 +49,7 @@ def coordinate(mode="orchestrate", *, accepted=None, sessions=None, write_ids=()
             elif write_ids or durations:
                 raise ValueError("Supply --sessions with --write-id or --duration-ms")
             result = delivery(**request, accepted=accepted, capacity=sessions,
-                              writes=write_ids, duration_ms=estimates)
+                              writes=write_ids, duration_ms=estimates, handoff_ms=handoff_ms)
             if result["status"] == "COMPLETE" and not result["deliverable"]:
                 result["status"] = "UNBOUND"
         else:
@@ -229,6 +230,8 @@ def command_parser():
     delivery = command("delivery", "Reconcile a plan and its receipts from JSON on stdin.")
     delivery.add_argument("--accepted", help="Commitment saved at intake, independent of receipts")
     delivery.add_argument("--sessions", type=int, help="Plan assignments for 0 to 4 total host slots")
+    delivery.add_argument("--handoff-ms", type=int,
+                          help="Draft only: overhead per extra worker, with --sessions and --duration-ms")
     delivery.add_argument("--duration-ms", action="append", nargs=2, default=[],
                           metavar=("STEP", "MS"), help="Estimated duration of an independent read")
     delivery.add_argument("--write-id", action="append", default=[],
@@ -271,7 +274,7 @@ def main(argv=None, *, root=ROOT):
         return int(report["status"] != "PASS")
     if args.mode == "delivery":
         return coordinate(args.mode, accepted=args.accepted, sessions=args.sessions,
-                          write_ids=args.write_id, durations=args.duration_ms)
+                          write_ids=args.write_id, durations=args.duration_ms, handoff_ms=args.handoff_ms)
     if args.mode == "orchestrate":
         return coordinate(args.mode)
     if args.mode == "outcome":

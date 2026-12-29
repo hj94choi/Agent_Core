@@ -20,7 +20,7 @@ Follow all applicable rules at the designated revision.
 - [AUT-010](SPECIFICATION.md#aut-010--execute-within-available-authority) Consent — check whether approval still applies
 - [AUT-040](SPECIFICATION.md#aut-040--risk-based-verification-and-release-gates) Gates — select tests by risk
 - [AUT-050](SPECIFICATION.md#aut-050--investigate-failures-before-retrying) Retry — check earlier effects
-- [AUT-080](SPECIFICATION.md#aut-080--coordinate-work-against-the-product-goal) Coordination — continue long goals, assign subagents and collect results
+- [AUT-080](SPECIFICATION.md#aut-080--coordinate-work-against-the-product-goal) Coordination — continue long goals, weigh delegation costs and preserve independent review
 - [COD-010](SPECIFICATION.md#cod-010--make-minimal-source-changes) Edits — minimize source changes
 - [DIA-010](SPECIFICATION.md#dia-010--document-symptoms-and-expectations) Diagnosis — investigate reported symptoms
 - [RSK-020](SPECIFICATION.md#rsk-020--protect-secrets-and-private-data) Privacy — protect sensitive data
