@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Continue delegated goals
+
+- [Delivery planning](QUICKSTART.md#continue-after-each-result) identifies independent reads before assignment and distinguishes active work, recovery, exhausted limits and verified completion. The optional feedback hook checks for routine handoffs during delegated work while respecting real decisions and stops.
+
 ### Check public application releases
 
 - The [public release check](QUICKSTART.md#verify-a-public-application-release) checks a proposed name and introduction against the project's stated function. It also checks installation steps, direct versioned links and optional local ZIP and SHA-256 files. The release procedure includes a signed-out review of the published pages and downloads.

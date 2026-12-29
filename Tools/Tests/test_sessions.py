@@ -552,8 +552,68 @@ class SessionTests(unittest.TestCase):
     def test_failure_retried_once_only_on_another_invocation(self):
         result = self.drive(dispatch=lambda t: ("FAIL", "diagnose"))
         self.assertEqual(result["calls_used"], 2)
+        self.assertEqual(result["continuation"], dict(action="DIAGNOSE", steps=["a", "b"]))
         self.assertEqual([t["action"] for t in result["next"]], ["diagnose", "diagnose"])
         self.assertTrue(self.drive()["deliverable"])
+
+    def decide(self, **options):
+        pin = commitment(self.plan, self.targets)
+        return delivery.delivery(self.plan, self.targets, self.rows, accepted=pin,
+                                 **options)["continuation"]
+
+    def test_pin_before_parallel_work_and_preserve_assignments(self):
+        self.add("b", target="a", owner="a")
+        self.add("publish", kind="write", after=["a", "b"])
+        draft = delivery.delivery(self.plan, self.targets, self.rows)
+        self.assertEqual(draft["continuation"], dict(action="PIN", parallel_reads=["a", "b"]))
+        self.assertEqual(self.decide(), dict(action="PLAN_READS", steps=["a"]))
+        self.assertEqual(self.decide(capacity=2), dict(action="RESERVE", steps=["a"]))
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.drive()["continuation"], dict(action="CHECK_SCOPE", steps=["publish"]))
+        self.assertEqual(self.decide(capacity=2, writes=["publish"]),
+                         dict(action="RESERVE", steps=["publish"]))
+        self.assertEqual(self.drive(writes=["publish"])["continuation"], dict(action="FINISH"))
+        self.assertEqual(self.calls, ["a", "b", "publish"])
+        self.assertEqual(self.decide(control="stop"), dict(action="STOP"))
+        self.assertEqual(self.decide(control="pause"), dict(action="PAUSE"))
+        unbound = delivery.delivery(self.plan, self.targets, self.rows)
+        self.assertEqual(unbound["continuation"]["action"], "RESTORE")
+
+    def test_active_worker_does_not_hide_an_independent_local_write(self):
+        self.add("b", kind="write")
+        task = session_batch(self.plan, self.targets, {}, capacity=1,
+                             accepted=commitment(self.plan, self.targets))[0]
+        self.rows["a"] = dict(binding=task["binding"], state="RUNNING", evidence="job 1")
+        self.assertEqual(self.decide(), dict(action="CHECK_SCOPE", steps=["b"]))
+        self.assertEqual(self.decide(capacity=1), dict(action="OBSERVE", steps=["a"]))
+        self.assertEqual(self.drive(writes=["b"])["continuation"], dict(action="OBSERVE", steps=["a"]))
+        self.assertEqual(self.calls, ["b"])
+
+    def test_resume_around_running_uncertain_or_blocked_work(self):
+        self.add("c", owner="a")
+        task = session_batch(self.plan, self.targets, {}, capacity=1,
+                             accepted=commitment(self.plan, self.targets))[0]
+        self.rows["a"] = dict(binding=task["binding"], state="RUNNING", evidence="job 1")
+        self.assertEqual(self.decide(), dict(action="PLAN_READS", steps=["b"]))
+        self.assertEqual(self.decide(capacity=1), dict(action="OBSERVE", steps=["a"]))
+        self.assertEqual(self.drive()["continuation"], dict(action="OBSERVE", steps=["a"]))
+        self.assertEqual(self.calls, ["b"])
+        self.rows["a"]["state"] = "UNCERTAIN"
+        self.assertEqual(self.drive()["continuation"], dict(action="RECONCILE", steps=["a"]))
+        self.rows["a"]["state"] = "BLOCKED"
+        self.assertEqual(self.drive()["continuation"], dict(action="BLOCKED", steps=["a"]))
+        self.assertEqual(self.calls, ["b", "c"])
+        self.rows["a"]["state"] = "PASS"
+        self.assertEqual(self.drive()["continuation"], dict(action="FINISH"))
+        self.assertEqual(self.calls, ["b", "c"])
+
+    def test_no_silent_restart_after_call_limit_or_zero_capacity(self):
+        self.assertEqual(self.drive(capacity=0)["continuation"], dict(action="CHECK_CAPACITY"))
+        self.assertEqual(self.drive(max_calls=0)["continuation"], dict(action="CHECK_LIMIT"))
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.drive(max_calls=1)["continuation"], dict(action="CHECK_LIMIT"))
+        self.assertEqual(self.drive(max_calls=1)["continuation"], dict(action="FINISH"))
+        self.assertEqual(self.calls, ["a", "b"])
 
     def test_limits_and_intake(self):
         for change in (dict(capacity=-1), dict(capacity=True), dict(capacity=5), dict(accepted=None),
@@ -581,9 +641,12 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(call("--sessions", "2")[0], 2)
         self.assertEqual(call("--write-id", "b")[0], 2)
         self.assertNotIn("sessions", call("--accepted", pin)[1])
+        self.assertEqual(call("--accepted", pin)[1]["continuation"],
+                         dict(action="PLAN_READS", steps=["a"]))
         code, out = call("--accepted", pin, "--sessions", "2", "--write-id", "b")
         self.assertEqual(code, 1)
         self.assertEqual([t["id"] for t in out["sessions"]], ["a", "b"])
+        self.assertEqual(out["continuation"], dict(action="RESERVE", steps=["a", "b"]))
         self.assertFalse(out["deliverable"])
         self.assertEqual(out["running"], {})
 
