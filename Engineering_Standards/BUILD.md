@@ -85,6 +85,10 @@ For an update-readiness or update-success claim, select checks from the actual i
 
 ## C# / WPF
 
+- For SDK projects, enable `TreatWarningsAsErrors` for each affected compiler invocation, including referenced libraries and tests. Use a shared project setting or pass `-p:TreatWarningsAsErrors=true` through each build and publish entry point. Use `-warnaserror` as well when all MSBuild warnings must fail the command. MSBuild alone can return failure after the compiler has emitted output that a later incremental invocation reuses. For direct Roslyn calls use `-warnaserror+`. Propagate nonzero exits before staging or replacing artifacts.
+- Verify a clean build for each affected configuration, including package-specific targets. Use `dotnet build --no-incremental` or clean the corresponding configuration and runtime before compiling. A quick incremental run can skip compilation. When introducing enforcement, prove a deliberate warning fails in an isolated fixture and that the corrected input passes. Run the normal regression tests.
+- Inspect diagnostics from application, test, generated and vendored inputs even if a layout review excludes those directories. Separate repeated summary lines from distinct diagnostics by file, location, code and message. Preserve absent values and lifetime contracts. Cover the failure and a valid case. Avoid blanket suppressions, turning off nullable checks, or adding null-forgiving operators to silence warnings. If an external issue cannot be fixed within scope, record the exact diagnostic, affected build and remaining action.
+- See [checking MSBuild logs](../QUICKSTART.md#check-c-compiler-warnings) for a supplementary local check. Keep raw logs private.
 - Choose framework-dependent or self-contained .NET deployment according to target-host runtime availability and size.
 - Verify the distinct display roles of executable `ApplicationIcon` and WPF window `Icon`.
 - Do not make blanket changes to runtime, target framework or deployment mode of working projects without separate approval.

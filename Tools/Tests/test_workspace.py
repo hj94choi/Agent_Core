@@ -49,6 +49,48 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(r.returncode, code, r.stderr + r.stdout)
         return r.stdout
 
+    def test_csharp_logs_are_opt_in_and_separate_from_build_execution(self):
+        build = self.src / "build.log"
+        publish = self.src / "publish.log"
+        clean = "Build succeeded.\n    0 Warning(s)\n    0 Error(s)\n"
+        build.write_text(clean, encoding="utf-8-sig")
+        publish.write_text("빌드했습니다.\n    경고 0개\n    오류 0개\n", encoding="utf-16")
+        flags = ("verify", "--csharp", "--csharp-log", build.name, "--csharp-log", publish.name)
+        report = json.loads(self.cli(*flags))
+        self.assertEqual(report["tests"], "NOT_RUN")
+        self.assertEqual([log["status"] for log in report["csharp_logs"]], ["PASS", "PASS"])
+        warning = "vendor/Model.cs(9,7): warning CS8618: missing privateField\n"
+        pair = warning + warning.replace("privateField", "otherField")
+        publish.write_text("1>" + pair + "Build succeeded.\n  " + pair + "    2 Warning(s)\n    0 Error(s)\n",
+                           encoding="utf-8")
+        report = json.loads(self.cli(*flags, code=1))
+        self.assertEqual(report["csharp"]["status"], "PASS")
+        self.assertEqual(report["csharp_logs"][1]["diagnostics"], {"CS8618": 2})
+        self.assertNotIn("privateField", str(report))
+        self.assertIn("Log 2", str(report["findings"]))
+        self.assertNotIn("csharp_logs", audit_workspace(self.src))
+        self.cli("verify", "--csharp-log", "../other.log", code=2)
+        self.cli("verify", "--csharp-log", build.name, "--baseline-receipt", "unused", code=2)
+
+    def test_csharp_log_rejects_missing_incomplete_or_contradictory_results(self):
+        log = self.src / "build.log"
+        clean = "Build succeeded.\n0 Warning(s)\n0 Error(s)\n"
+        for data in (None, b"", b"\xff", b"Build succeeded.\n", (clean * 2).encode(),
+                     clean.replace("0 Warning", "1 Warning").encode(),
+                     clean.replace("0 Error", "1 Error").encode(),
+                     ("CSC : error CS1030: warning as error\n" + clean).encode(),
+                     ("CSC : fatal error CS0001: invalid input\n" + clean).encode(),
+                     ("1>warning CS8618: field\n" + clean).encode(),
+                     ("warning NU1234: dependency\n" + clean).encode(),
+                     ("Model.cs(9,7): 경고 CS8618: field\n" + clean).encode(),
+                     ("MSBUILD : warning : message\n" + clean).encode()):
+            with self.subTest(data=data):
+                if data is not None:
+                    log.write_bytes(data)
+                report = audit_workspace(self.src, csharp_logs=[log.name])
+                self.assertEqual(report["status"], "REVIEW")
+                self.assertEqual(report["findings"][0][0], "CSHARP_LOG")
+
     def test_all_regular_files_and_empty_small_file(self):
         for name in ("run", "page.tsx", "style.css"):
             (self.src / name).write_bytes(b"data" * 100)

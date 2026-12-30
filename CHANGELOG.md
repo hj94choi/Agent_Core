@@ -4,6 +4,10 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Prevent C# warning regressions
+
+- AOS 0.34.0 requires [compiler warning checks](Engineering_Standards/BUILD.md#c--wpf) in the normal build. [Workspace verification](QUICKSTART.md#check-c-compiler-warnings) can also inspect one or more plain MSBuild logs without executing project code.
+
 ### Review C# source placement
 
 - [Workspace verification](QUICKSTART.md#review-source-placement-for-c) reports likely C# layout problems and offers an explicit check for changes to source and test paths. The [directory guide](Engineering_Standards/DIRECTORY.md#source-and-test-folders-for-c) covers native layouts and migration checks.

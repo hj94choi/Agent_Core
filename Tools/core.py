@@ -152,6 +152,8 @@ def source_options(parser, mode):
     if mode in (None, "verify"):
         parser.add_argument("--csharp", action="store_true",
                             help="Review C# project roots and test file placement")
+        parser.add_argument("--csharp-log", action="append", default=[], metavar="FILE",
+                            help="Check a plain MSBuild log relative to the project root (repeatable)")
         parser.add_argument("--design", action="store_true",
                             help="Require reviewed design references and current rendered measurements")
         parser.add_argument("--desktop-interactions", action="store_true",
@@ -357,6 +359,8 @@ def review(args, root, parser):
         parser.error("--observations needs project verification or a scoped project test run")
     if args.mode == "verify" and args.csharp and (not args.repo or args.baseline_receipt):
         parser.error("--csharp requires plain verify --repo")
+    if args.mode == "verify" and args.csharp_log and (not args.repo or args.baseline_receipt):
+        parser.error("--csharp-log requires plain verify --repo")
     if args.mode == "verify" and args.design and (not args.repo or args.baseline_receipt):
         parser.error("--design requires plain verify --repo")
     if args.mode == "verify" and args.desktop_interactions and (not args.repo or args.baseline_receipt):
@@ -372,7 +376,8 @@ def review(args, root, parser):
                     parser.error("Plain verify --repo accepts only the project root")
                 from Agent_Harness.workspace import audit_workspace
                 started = time.monotonic_ns()
-                result = audit_workspace(args.repo, csharp=args.csharp, desktop=args.desktop, design=args.design,
+                result = audit_workspace(args.repo, csharp=args.csharp, csharp_logs=args.csharp_log,
+                                         desktop=args.desktop, design=args.design,
                                          desktop_interactions=args.desktop_interactions)
                 attach_observations(args, result, started)
                 print(json.dumps(result))

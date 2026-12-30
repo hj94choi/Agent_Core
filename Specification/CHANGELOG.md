@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.34.0 | COD-010 requires compiler warning enforcement and clean verification across affected C# build paths. No IDs added or retired. |
 | 0.33.1 | CAN-010 aligns the shared desktop verifier with the verified local source on configured hosts. No IDs added or retired. |
 | 0.33.0 | COD-010 calls for reviewing C# source and test placement as a project grows and verifying the inputs after moves. No IDs added or retired. |
 | 0.32.0 | VIS-010 extends desktop verification to rendered control states and application identity in the actual checkout. No IDs added or retired. |
