@@ -42,7 +42,7 @@ def _regular_path(root, name, *, create=False):
     return path
 
 
-def audit_workspace(root, *, csharp=False, desktop=False, design=False, desktop_interactions=False):
+def audit_workspace(root, *, csharp=False, csharp_logs=(), desktop=False, design=False, desktop_interactions=False):
     """Include staged edits, staged additions and losses hidden by an unstaged copy."""
     root = _root(root)
     head = resolve_commit(root, "HEAD")
@@ -128,6 +128,15 @@ def audit_workspace(root, *, csharp=False, desktop=False, design=False, desktop_
         checks["csharp"] = dict(inspect_layout(names), required=csharp)
         if csharp:
             findings.extend(["CSHARP_LAYOUT", reason] for reason in checks["csharp"]["reasons"])
+    if csharp_logs:
+        from .csharp import inspect_build_log
+        reports = checks["csharp_logs"] = []
+        for number, name in enumerate(csharp_logs, 1):
+            path = _regular_path(root, name)
+            report = (inspect_build_log(path) if path else
+                      dict(status="REVIEW", reasons=["Missing log. Supply a current project-relative file."]))
+            reports.append(report)
+            findings.extend(["CSHARP_LOG", f"Log {number}: {reason}"] for reason in report["reasons"])
     if resolve_commit(root, "HEAD") != head:
         raise SourceError("HEAD changed during workspace review.")
     return dict(check="working_files", head=head, status="REVIEW" if findings else "PASS",

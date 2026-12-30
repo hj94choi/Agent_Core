@@ -356,6 +356,18 @@ Add the following `web` data to each observation. Include every declared target.
 
 Use the layout viewport's client width (excluding scrollbars) and document scroll width. A declared target must fit that viewport. Inspect cropped descendants as well. Obtain names from the accessibility tree, press Tab, inspect the focus indicator, hit-test the center and exercise activation on a safe fixture. Measure rendered bounds and composited text colors. The check uses a 24 CSS pixel minimum per dimension for controls and a text contrast floor of 4.5. These conservative checks cover selected interactions. Keep project checks for touch, focus order, loading and error states, zoom, assistive technology and supported devices. See [the tests](Tools/Tests/test_design.py) for complete example records and negative cases.
 
+## Check C# compiler warnings
+
+Use the [native warning settings](Engineering_Standards/BUILD.md#c--wpf) in each project's normal commands. Confirm clean compilation, exit codes and tests for the current source. For MSBuild, keep one fresh plain log per command, including the success line and warning and error counts. Use normal verbosity and disable the terminal logger where supported. From Agent Core, check the logs using paths relative to the Git checkout with forward slashes.
+
+```console
+python -I -B Tools/core.py verify --repo PROJECT --csharp-log _build/build.log --csharp-log _build/publish.log
+```
+
+Check each `csharp_logs` entry in argument order. Missing logs, diagnostics or an unrecognized summary cause a nonzero exit. The check accepts English and Korean MSBuild summaries in UTF-8 or BOM-marked UTF-16. Identical diagnostic lines count once per log after trimming whitespace and removing the MSBuild node prefix. For other formats and direct compiler calls, use the native result and inspect the diagnostics directly.
+
+Log inspection cannot establish source identity, freshness, command exit status or whether compilation ran. It leaves `tests` at `NOT_RUN`. Use `--csharp` separately or alongside these options to require a source placement review.
+
 ## Review source placement for C#
 
 For a new C# project or an added feature, review the [project layout](Engineering_Standards/DIRECTORY.md#source-and-test-folders-for-c) before adding files and before integration. From Agent Core, run this command against a Git checkout with a commit.

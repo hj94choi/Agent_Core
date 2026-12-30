@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.33.1
+**Version:** 0.34.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -124,6 +124,8 @@ For repeated independent checks, consider one bounded assignment per worker. Pre
 Use the actual project technology and established entry points. Make the smallest complete change, preserve unrelated files/configuration/behavior and avoid new dependencies or duplicate implementations. Reuse applicable engineering standards for UI, performance, build, version and Git. Verify the actual intended version, not merely a branch name.
 
 When creating or expanding a C# project, check source placement before adding files and again before integration. Group related implementations by feature and keep tests identifiable in their own tree or project. Preserve justified native layouts and entry points. Verify the actual compile inputs and test coverage after moves. Follow the [C# layout guidance](../Engineering_Standards/DIRECTORY.md#source-and-test-folders-for-c).
+
+For C# changes, enforce compiler warnings as errors through the normal build and verify the affected application, test, dependency and publish paths with a clean compilation. Fix causes without hiding diagnostics. Report any unresolved warnings or unverified paths explicitly. Follow the [C# build guidance](../Engineering_Standards/BUILD.md#c--wpf).
 
 ## 10. Diagnosis [DIA]
 
