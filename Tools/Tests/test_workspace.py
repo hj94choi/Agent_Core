@@ -100,6 +100,54 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaises(SourceError):
             audit_workspace(self.src)
 
+    def test_csharp_checks_staged_untracked_and_ignored_root_regressions(self):
+        self.assertNotIn("csharp", audit_workspace(self.src))
+        self.assertEqual(json.loads(self.cli("verify", "--csharp"))["csharp"]["status"], "PASS")
+        (self.src / "App.csproj").write_text("<Project />")
+        (self.src / "MainTests.cs").write_text("class MainTests {}")
+        self.git("add", "App.csproj", "MainTests.cs")
+        auto = json.loads(self.cli("verify"))
+        self.assertEqual(auto["status"], "PASS")
+        self.assertEqual(auto["csharp"]["status"], "REVIEW")
+        self.assertFalse(auto["csharp"]["required"])
+        report = json.loads(self.cli("verify", "--csharp", code=1))
+        self.assertTrue(report["csharp"]["required"])
+        self.assertIn("MainTests.cs", str(report["findings"]))
+        folder = self.src / "_project"
+        (folder / "tests").mkdir(parents=True)
+        (folder / "src" / "Audio").mkdir(parents=True)
+        self.a.rename(folder / "src" / "Audio" / "Player.cs")
+        (self.src / "MainTests.cs").rename(folder / "tests" / "PlayerTests.cs")
+        (self.src / ".gitignore").write_text("/*.cs\n")
+        self.commit()
+        self.assertEqual(audit_workspace(self.src)["csharp"]["status"], "PASS")
+        self.assertEqual(json.loads(self.cli("verify", "--csharp"))["csharp"]["source_files"], 2)
+        for name in ("_project/src/Stray.cs", "Ignored.cs"):
+            (self.src / name).write_text("class Stray {}")
+        before = self.git("status", "--porcelain")
+        report = json.loads(self.cli("verify", "--csharp", code=1))
+        self.assertEqual(report["csharp"]["status"], "REVIEW")
+        self.assertIn("Ignored.cs", str(report["findings"]))
+        self.assertIn("_project/src/Stray.cs", str(report["findings"]))
+        self.assertEqual(self.git("status", "--porcelain"), before)
+        self.cli("verify", "--csharp", "--baseline-receipt", "unused", code=2)
+
+    def test_ignored_sources_beside_nested_project(self):
+        app = self.src / "src" / "App"
+        (app / "Audio").mkdir(parents=True)
+        (app / "App.csproj").write_text("<Project />")
+        self.a.rename(app / "Audio" / "Player.cs")
+        (self.src / ".gitignore").write_text("/src/App/*.cs\n")
+        self.commit()
+        (app / "Program.cs").write_text("class Program {}")
+        self.assertEqual(audit_workspace(self.src, csharp=True)["csharp"]["status"], "PASS")
+        (app / "Orphan.cs").write_text("class Orphan {}")
+        self.assertFalse(self.git("status", "--porcelain").strip())
+        self.assertEqual(audit_workspace(self.src)["csharp"]["status"], "PASS")
+        check = audit_workspace(self.src, csharp=True)
+        self.assertEqual(check["csharp"]["status"], "REVIEW")
+        self.assertIn("src/App/Orphan.cs", str(check["findings"]))
+
     def test_recover_only_missing_selected_bytes(self):
         draft = self.src / "scratch.txt"
         expected = b"\x00draft\r\n"

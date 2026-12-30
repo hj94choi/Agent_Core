@@ -150,6 +150,8 @@ def source_options(parser, mode):
     parser.add_argument("--test-timeout", type=int, metavar="SECONDS",
                         help="Project test runner timeout in seconds (default 1800, maximum 86400)")
     if mode in (None, "verify"):
+        parser.add_argument("--csharp", action="store_true",
+                            help="Review C# project roots and test file placement")
         parser.add_argument("--design", action="store_true",
                             help="Require reviewed design references and current rendered measurements")
         parser.add_argument("--desktop-interactions", action="store_true",
@@ -353,6 +355,8 @@ def review(args, root, parser):
 
     if args.observations and (not args.repo or args.mode == "audit" and not args.unit_test):
         parser.error("--observations needs project verification or a scoped project test run")
+    if args.mode == "verify" and args.csharp and (not args.repo or args.baseline_receipt):
+        parser.error("--csharp requires plain verify --repo")
     if args.mode == "verify" and args.design and (not args.repo or args.baseline_receipt):
         parser.error("--design requires plain verify --repo")
     if args.mode == "verify" and args.desktop_interactions and (not args.repo or args.baseline_receipt):
@@ -368,7 +372,7 @@ def review(args, root, parser):
                     parser.error("Plain verify --repo accepts only the project root")
                 from Agent_Harness.workspace import audit_workspace
                 started = time.monotonic_ns()
-                result = audit_workspace(args.repo, desktop=args.desktop, design=args.design,
+                result = audit_workspace(args.repo, csharp=args.csharp, desktop=args.desktop, design=args.design,
                                          desktop_interactions=args.desktop_interactions)
                 attach_observations(args, result, started)
                 print(json.dumps(result))

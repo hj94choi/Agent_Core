@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.32.0
+**Version:** 0.33.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -120,6 +120,8 @@ For repeated independent checks, consider one bounded assignment per worker. Pre
 ### COD-010 — Make minimal source changes
 
 Use the actual project technology and established entry points. Make the smallest complete change, preserve unrelated files/configuration/behavior and avoid new dependencies or duplicate implementations. Reuse applicable engineering standards for UI, performance, build, version and Git. Verify the actual intended version, not merely a branch name.
+
+When creating or expanding a C# project, check source placement before adding files and again before integration. Group related implementations by feature and keep tests identifiable in their own tree or project. Preserve justified native layouts and entry points. Verify the actual compile inputs and test coverage after moves. Follow the [C# layout guidance](../Engineering_Standards/DIRECTORY.md#source-and-test-folders-for-c).
 
 ## 10. Diagnosis [DIA]
 

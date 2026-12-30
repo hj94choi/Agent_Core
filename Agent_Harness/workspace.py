@@ -42,7 +42,7 @@ def _regular_path(root, name, *, create=False):
     return path
 
 
-def audit_workspace(root, *, desktop=False, design=False, desktop_interactions=False):
+def audit_workspace(root, *, csharp=False, desktop=False, design=False, desktop_interactions=False):
     """Include staged edits, staged additions and losses hidden by an unstaged copy."""
     root = _root(root)
     head = resolve_commit(root, "HEAD")
@@ -94,7 +94,7 @@ def audit_workspace(root, *, desktop=False, design=False, desktop_interactions=F
     if caption is not None and caption["status"] != "PASS":
         findings.append(["DESKTOP_CONTROLS", caption["reason"]])
     # No browser, GUI toolkit or design module on ordinary non-UI work.
-    visual = {}
+    checks = {}
     web = {name for name in ("index.html", "public/index.html") if name in before or name in index}
     ui_entry = any(name not in before or index.get(name) != before[name][0] for name in desktop_files)
     if (design or web or ui_entry or any(name in before or name in index or _regular_path(root, name)
@@ -103,16 +103,36 @@ def audit_workspace(root, *, desktop=False, design=False, desktop_interactions=F
         required = {"web"} if web else set()
         if caption is not None:
             required.add("desktop")
-        visual["design"] = inspect_design(root, before, index,
-                                          lambda name: _regular_path(root, name), _digest, required,
-                                          web | desktop_files)
-        if visual["design"]["status"] != "PASS":
-            findings.append(["DESIGN", visual["design"]["reason"]])
+        checks["design"] = inspect_design(root, before, index,
+                                         lambda name: _regular_path(root, name), _digest, required,
+                                         web | desktop_files)
+        if checks["design"]["status"] != "PASS":
+            findings.append(["DESIGN", checks["design"]["reason"]])
+    if csharp or any(name.casefold().endswith(".csproj") for name in index.keys() | before.keys()):
+        from .csharp import inspect_layout
+        names = {name for name in files if name.casefold().endswith((".cs", ".csproj"))}
+        if csharp:
+            others = git(root, "ls-files", "--others", "--exclude-standard", "-z",
+                         "--", ":(icase)*.cs", ":(icase)*.csproj")
+            extra = set(filter(None, others.split("\0")))
+            names.update(name for name in extra - names if _regular_path(root, name) is not None)
+            # Ignore rules can hide new sources beside a project. Only inspect the
+            # immediate children of directories reached through validated paths.
+            folders = {root} | {(root / name).parent for name in names if name.casefold().endswith(".csproj")}
+            for folder in folders:
+                for item in folder.iterdir():
+                    if item.suffix.casefold() == ".cs":
+                        name = item.relative_to(root).as_posix()
+                        if name not in names and _regular_path(root, name) is not None:
+                            names.add(name)
+        checks["csharp"] = dict(inspect_layout(names), required=csharp)
+        if csharp:
+            findings.extend(["CSHARP_LAYOUT", reason] for reason in checks["csharp"]["reasons"])
     if resolve_commit(root, "HEAD") != head:
         raise SourceError("HEAD changed during workspace review.")
     return dict(check="working_files", head=head, status="REVIEW" if findings else "PASS",
                 findings=findings, tests="NOT_RUN", completion="NOT_RUN",
-                **({"desktop": caption} if caption is not None else {}), **visual)
+                **({"desktop": caption} if caption is not None else {}), **checks)
 
 
 def _digest(path):

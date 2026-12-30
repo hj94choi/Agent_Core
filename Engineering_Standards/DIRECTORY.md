@@ -41,6 +41,16 @@ This is a reference layout, not a requirement to create unused folders. Preserve
 
 Track source, tests, build scripts and project assets. Exclude generated executable and runtime files where appropriate. A legacy directory may contain tracked source, updater or compatibility code: inspect the actual tree before changing ignore rules or removing anything. Preserve its project-specific contract.
 
+### Source and test folders for C#
+
+Before scaffolding or adding a feature, locate the owning project, entry point, production code and tests. Place new files beside the feature they implement. A small entry point can stay beside the project file. When distinct responsibilities accumulate there, group them before adding more. Moving a flat list wholesale into `src/` leaves the same navigation problem.
+
+For a new standalone app, a useful starting point is `_project/src/Program.cs`, `_project/src/Audio/Player.cs` and `_project/tests/Audio/PlayerTests.cs`. A solution with `src/App/Audio/` and `tests/App.Tests/` already expresses the same split. Keep framework companions together, preserve generated and vendor boundaries, and record an intentional exception in the existing project guide. In-process tests may need to remain in the production assembly even when their files live in a separate tree.
+
+Before integration, [check the layout](../QUICKSTART.md#review-source-placement-for-c) and include a placement regression in the normal project tests when practical. Exercise a misplaced file and a valid feature. For an existing project, limit moves to the authorized scope.
+
+For a move, map old paths to new ones. Check ignore rules, source allowlists, explicit and default compile items, resources, test discovery, evidence inventories and packaging. On supported MSBuild versions, compare `dotnet msbuild App.csproj -getItem:Compile` before and after for each affected configuration. Account for exclusions, generated inputs and duplicates. Run the normal build and tests and check the resulting archive when its contents depend on these paths. Preserve earlier commits in history audits without allowing stale paths in new work.
+
 ## Distribution layout
 
 A standalone executable may require bundled runtime files; a OneDir distribution is not necessarily one file. Do not require development source or a separate asset repository at runtime. Shared source does not automatically reduce packaged runtime duplication; see [SHARED_MODULES.md](SHARED_MODULES.md).

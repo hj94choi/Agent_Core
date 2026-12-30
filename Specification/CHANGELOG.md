@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.33.0 | COD-010 calls for reviewing C# source and test placement as a project grows and verifying the inputs after moves. No IDs added or retired. |
 | 0.32.0 | VIS-010 extends desktop verification to rendered control states and application identity in the actual checkout. No IDs added or retired. |
 | 0.31.0 | AUT-080 separates sustained execution from optional delegation and preserves independent verification. No IDs added or retired. |
 | 0.30.0 | AUT-080 keeps delegated goals active through verification and calls for proactive use of independent workers within the original authority. No IDs added or retired. |
