@@ -8,6 +8,10 @@ Entries record integrated source changes and their evidence, not formal releases
 
 - [Workspace verification](QUICKSTART.md#review-source-placement-for-c) reports likely C# layout problems and offers an explicit check for changes to source and test paths. The [directory guide](Engineering_Standards/DIRECTORY.md#source-and-test-folders-for-c) covers native layouts and migration checks.
 
+### Keep the desktop verifier aligned with verified source
+
+- AOS 0.33.1 specifies automatic alignment on configured hosts. The [host integration guide](QUICKSTART.md#automatic-desktop-verifier-refresh) covers startup, scheduled sync and existing installations that update only the mirror. The offline installer and its preview default are unchanged.
+
 ### Check desktop control states and checkout identity
 
 - AOS 0.32.0 extends VIS-010. The [desktop interaction check](QUICKSTART.md#verify-desktop-interactions) recognizes numeric steppers, media controls and conventional Python checkout aliases. It verifies per-build observations alongside the existing pull-down and theme checks.

@@ -397,6 +397,18 @@ Plain `verify --repo` and Core Desk diagnosis include this check automatically f
 
 Require exit zero and `desktop.status` equal to `PASS`. A `DESKTOP_CONTROLS` finding gives the reason, sets the workspace to `REVIEW` and returns exit 1. Missing evidence stays `UNVERIFIED`. Rebuild and repeat the checks after changes. The verifier reads files locally and does not launch project code. Hashes bind measurements to files but cannot authenticate a producer, discover every window or establish visual acceptance. Review the inventory and native test coverage separately.
 
+### Automatic desktop verifier refresh
+
+For hosts already configured to synchronize Core and its shared verifier, use the existing sync or project entry point. No separate user command is needed. A source fetch alone only changes the mirror. The local host must perform the offline step.
+
+1. After a successful startup or scheduled sync, resolve the full local `refs/agent-core/verified` commit. Use it even when a code-only change leaves the rules version unchanged. Release the database write lock before checking files. Keep prompt notifications free of Git and network calls.
+2. Use a locally reviewed copy of [the offline installer](Tools/sync_desktop.py). For an existing mirror, the reviewed Git blob at `709e8ddf09145ddae8570916063d4bb28dc789ec:Tools/sync_desktop.py` has SHA-256 `944e2aac698b781504939a9e3c3f90bf1fa11d7c98b670b497df8e66c64bbb37`. Check the raw bytes against an independently approved pin before use. Keep the installer pin separate from the changing target commit. Never execute arbitrary code from a newly fetched branch.
+3. Have the host invoke the reviewed installer with Python 3.12 or later, isolated mode, bytecode disabled and `--commit FULL_VERIFIED_SHA --apply`. It validates an existing copy, stages raw Git files, preserves the previous copy and checks the result. Check the exit status and the exact installed revision. A repeated successful check must leave the files and backup count unchanged.
+4. On older installations that only synchronize the mirror, the authorized project agent performs this local step at project entry. A build that consumes a managed copy must check it before use. Preserve independent pinned checks. Leave unmanaged machines on their project-native path. Do not install hooks or change machine trust.
+5. Keep the last verified copy on network failure. On a busy lock, mismatched ref, modified installation or incomplete checkout, keep the existing files, report the unresolved check and retry on the next successful sync. Never mark a failed gate as passed.
+
+Test the normal trigger with a stale installation, repeat it unchanged, then exercise a modified copy and offline fallback. Check the mirror, `desktop-current/Revision.json`, installed bytes and the consuming build independently. The explicit commands below remain available for diagnosis.
+
 ## Verify desktop interactions
 
 Use the same `verify --repo PROJECT`, `--desktop` or Core Desk diagnosis across projects. No per-project instruction or new switch is needed. Run from the current reviewed Core checkout. For a shared Codex installation with a reviewed copy at `~/.codex/agent-core/desktop-current`, use its `Tools/core.py` with the same arguments. Retain older pinned checks and verify the shared copy against the reviewed revision before use.
