@@ -356,6 +356,18 @@ Add the following `web` data to each observation. Include every declared target.
 
 Use the layout viewport's client width (excluding scrollbars) and document scroll width. A declared target must fit that viewport. Inspect cropped descendants as well. Obtain names from the accessibility tree, press Tab, inspect the focus indicator, hit-test the center and exercise activation on a safe fixture. Measure rendered bounds and composited text colors. The check uses a 24 CSS pixel minimum per dimension for controls and a text contrast floor of 4.5. These conservative checks cover selected interactions. Keep project checks for touch, focus order, loading and error states, zoom, assistive technology and supported devices. See [the tests](Tools/Tests/test_design.py) for complete example records and negative cases.
 
+## Review source placement for C#
+
+For a new C# project or an added feature, review the [project layout](Engineering_Standards/DIRECTORY.md#source-and-test-folders-for-c) before adding files and before integration. From Agent Core, run this command against a Git checkout with a commit.
+
+```sh
+python -I -B Tools/core.py verify --repo PROJECT --csharp
+```
+
+Ordinary workspace verification reports an advisory `csharp` result for a tracked or staged `.csproj`. The explicit flag also checks untracked, non-ignored paths and ignored C# files directly at the repository root or beside a detected project file. Layout findings then cause a nonzero exit status. Read `csharp.status` and `csharp.reasons` separately from unrelated workspace checks. Review the file list directly before the first commit or when the tool is unavailable.
+
+The check uses paths to flag flat implementation files and likely misplaced tests. It allows entry points, framework companions and dedicated test projects. It cannot infer every project convention, evaluate MSBuild conditions or prove test discovery. Review any exception against the native project and check actual build inputs and behavior.
+
 ## Verify desktop controls
 
 Use the [window control standard](Engineering_Standards/UI_STANDARD.md#desktop-window-controls) when a desktop interface changes. Make the regular project build or test command exercise the real controls, stop on failure and write fresh measurements only after success. Then run the following command from Agent Core against the trusted, idle Git checkout.
