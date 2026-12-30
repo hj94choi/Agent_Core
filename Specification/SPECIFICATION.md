@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.33.0
+**Version:** 0.33.1
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -28,6 +28,8 @@ A short, execution-method-neutral contract. Rules are instructions, not automati
 Use the Owner-designated current source and its version. A verified local copy is a fallback. When identity verification is required, provide a usable metadata location with the expected ID. Read the actual ID there before relying on the live document. Distinguish an identity match, a document read and a confirmed revision. A link alone establishes none of them. If unavailable, identify any authorized snapshot used and its limits. Continue independent work.
 
 Reuse current verified content and refresh on change or before a sensitive effect. Git history preserves old decisions. Do not treat superseded plans as current. Maintain stable identifiers, retire unused IDs, and change the version when the rules change.
+
+On hosts configured for automatic Core and desktop verification updates, align the shared verifier with the verified local revision as part of synchronization. On older hosts, perform the same check automatically at project entry and before desktop builds. Use the reviewed offline refresh procedure in QUICKSTART.md within existing authority. Preserve local edits, pinned checks and machine trust. Report verifier failures separately from source freshness.
 
 ## 2. Authority and scope [GOV]
 
