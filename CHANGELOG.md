@@ -4,6 +4,12 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Check desktop control states and checkout identity
+
+- AOS 0.32.0 extends VIS-010. The [desktop interaction check](QUICKSTART.md#verify-desktop-interactions) recognizes numeric steppers, media controls and conventional Python checkout aliases. It verifies per-build observations alongside the existing pull-down and theme checks.
+- The [regression suite](Tools/Tests/test_desktop_interactions.py) exercises invisible but clickable arrows, circular highlights, missing build coverage and conflicting project metadata. Native projects remain responsible for measuring their rendered controls.
+- The optional [offline refresh](Tools/sync_desktop.py) installs the desktop verifier from a reviewed local commit and preserves the previous copy.
+
 ### Select independent work before dispatch
 
 - [Draft delivery plans](QUICKSTART.md#parallel-sessions) keep short checks together and account for worker overhead before assigning extra queues. Existing owners, required reviews and long-running continuation remain in force.

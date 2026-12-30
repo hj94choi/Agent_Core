@@ -14,6 +14,12 @@ _SUFFIXES = _PYTHON | _MARKUP | _WEB | _NATIVE
 _IGNORE = {"test", "tests", "fixtures", "node_modules", "vendor", "_build", "examples", "docs"}
 _PICKER = re.compile(r"\b(?:(?:[A-Z]\w*)?ComboBox|CTkOptionMenu|OptionMenu|Combobox|"
                      r"DropDownList|ToolStripComboBox)\s*[\(\{]|\bnew\s+QComboBox\b")
+_SPIN = r"(?:(?:[A-Z]\w*)?Spin[Bb]ox|(?:Numeric|Double|Integer)UpDown|NumberBox|SpinButton)"
+_TRANSPORT = r"(?:\w*TransportButton|PlaybackButton|MediaTransportControls)"
+_STEPPER = re.compile(rf"\b{_SPIN}\s*[\(\{{]|\bnew\s+{_SPIN}\b|"
+                      rf"\bclass\s+\w+\s*\(\s*(?:\w+\s*\.\s*)*{_SPIN}\b")
+_PLAYBACK = re.compile(rf"\b{_TRANSPORT}\s*[\(\{{]|\bnew\s+{_TRANSPORT}\b|"
+                       r"\bclass\s+\w*Transport\s*\(\s*(?:\w+\s*\.\s*)*\w*Button\b")
 _THEME = re.compile(r"theme|appearance|colou?r_?scheme|addItems\b|ComboBoxItem\b|테마", re.I)
 _MODES = re.compile(r"(?<![a-z])(?:light|dark|system)(?![a-z])|라이트|다크|시스템", re.I)
 _LABELS = {"라이트": "light", "다크": "dark", "시스템": "system"}
@@ -22,8 +28,9 @@ _LIMIT = 1_048_576
 
 
 def _python(text):
-    if not any(word in text for word in ("Combo", "OptionMenu", "시스템")) and "system" not in text.lower():
-        return False, ""
+    if not any(word in text for word in ("Combo", "OptionMenu", "시스템", "Spin", "UpDown",
+                                         "NumberBox", "Transport", "Playback")) and "system" not in text.lower():
+        return False, False, ""
     code, values = [], []
     try:
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
@@ -40,24 +47,30 @@ def _python(text):
     aliases = set(re.findall(r"\b(?:(?:[A-Z]\w*)?ComboBox|CTkOptionMenu|OptionMenu|Combobox)"
                              r"\s+as\s+(\w+)", code))
     picker = bool(_PICKER.search(code) or aliases.intersection(re.findall(r"\b(\w+)\s*\(", code)))
-    return picker, code + " " + " ".join(values)
+    steppers = set(re.findall(rf"\b{_SPIN}\s+as\s+(\w+)", code))
+    spinner = bool(_STEPPER.search(code) or steppers.intersection(re.findall(r"\b(\w+)\s*\(", code)))
+    return picker, spinner, code + " " + " ".join(values)
 
 
 def _mode_literal(match):
     value = match.group()
-    return value if not value.startswith("/") and _MODES.fullmatch(value[1:-1]) else " "
+    return value if not value.startswith("/") and (
+        _MODES.fullmatch(value[1:-1]) or value[1:-1] == "number") else " "
 
 
 def detect_sections(suffix, data):
     """Hints require measurements. They never stand in for a measured result."""
     text = data.decode("utf-8-sig", errors="replace").replace("\0", "")
     if suffix in _PYTHON:
-        picker, text = _python(text)
+        picker, spinner, text = _python(text)
+        transport = _PLAYBACK.search(text)
     elif suffix in _MARKUP:
         text = re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S)
         text = re.sub(r"""\bxmlns(?::[\w.-]+)?\s*=\s*(?:"[^"]*"|'[^']*')""", "", text)
         picker = bool(re.search(r"""<(?:\w+:)?(?:(?:[A-Z]\w*)?ComboBox|DropDownList)\b|"""
                                 r"""<widget\s+[^>]*\bclass=['"]QComboBox['"]""", text))
+        spinner = re.search(rf"""<(?:\w+:)?{_SPIN}\b|<widget\s+[^>]*\bclass=['"]{_SPIN}['"]""", text)
+        transport = re.search(rf"<(?:\w+:)?{_TRANSPORT}\b", text)
     else:
         if suffix in _WEB:
             text = re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S)
@@ -68,9 +81,17 @@ def detect_sections(suffix, data):
             text = re.sub(r"\b(?:using\s+|Imports\s+)System\b|\bSystem\.", "", text)
         if suffix in _WEB:
             picker = bool(re.search(r"<(?:select|Select|ComboBox|Dropdown)\b", text))
+            spinner = re.search(rf"""<{_SPIN}\b|<input\b[^>]*\btype\s*=\s*['"]number['"]""", text)
+            transport = re.search(rf"<{_TRANSPORT}\b", text)
         else:
             picker = bool(_PICKER.search(text))
+            spinner = _STEPPER.search(text)
+            transport = _PLAYBACK.search(text)
     sections = {"pulldowns"} if picker else set()
+    if spinner:
+        sections.add("spinners")
+    if transport:
+        sections.add("transports")
     if picker or _THEME.search(text):
         modes = {_LABELS.get(word, word) for word in _MODES.findall(text.lower())}
         if modes == {"light", "dark", "system"}:
