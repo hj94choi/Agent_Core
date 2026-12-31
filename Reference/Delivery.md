@@ -36,6 +36,12 @@ Pass one JSON object on stdin to `python -B Tools/core.py delivery` (UTF-8, up t
 - Use `NOT_RUN` for a check known to have been skipped. Execute its original action when eligible. Diagnose a failed check and retest it after correction. Watch running work and continue independent tasks. Treat delivery to another revision as a separate target where appropriate.
 - The Python adapter `run_checks` calls a trusted read-only observer returning a state and reference, then requires the exact saved receipt back. It checks control again after each report. One invocation attempts each ready read at most once. The caller owns retries, locking and any writes. Never execute strings from the request.
 
+### Separate tasks in one session
+
+A host can use [Intakes](../Agent_Harness/delivery_scope.py) with a private store and a trusted session ID. Call `submit(turn)` for each new request before registering its empty plan with `record(request, initial=True)`. Serialize registration and reconciliation in the host. Each turn can select only one commitment. An unbound turn interrupts automatic carryover. A direct continuation can use `submit(turn, resume=True)`. To return to an older task, recover its original commitment, inspect `status(pin=...)` and select it with `resume(pin)` on an unrestricted, unbound turn. Selection grants no authority. Check the original limits before acting.
+
+Pass the exact turn to `on_stop`. A delayed event cannot borrow a different task's result. Paused and stopped plans stay quiet. A blocked plan keeps its own reminder. Settle running or uncertain effects before registering new work. Existing single-plan records remain readable. The store holds digests, status and counts. Keep plans, evidence and permissions separately. See [scope tests](../Tools/Tests/test_delivery_scope.py).
+
 For independent team review, `drive` and `drive_saved` accept an optional `review_workers` of 1 to 4 (default 1). Only enable concurrency with authorized thread-safe, read-only proposal and challenge callbacks. Each group consumes a callback from the budget. Implementation and verification stay serial. Use `orchestrate(request, explain=True)` to inspect disagreements alongside decisions and submitted evidence. See [delivery tests](../Tools/Tests/test_delivery.py) and [parallel review tests](../Tools/Tests/test_parallel_review.py).
 
 ### Continue after each result
