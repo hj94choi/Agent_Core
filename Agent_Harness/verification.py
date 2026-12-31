@@ -102,7 +102,7 @@ def audit_python(root, base_ref, ref, *, reviewed_moves=()):
     return audit_files(root, base_ref, ref, reviewed_moves=reviewed_moves, python_only=True)
 
 
-def audit_files(root, base_ref, ref, *, reviewed_moves=(), python_only=False):
+def audit_files(root, base_ref, ref, *, reviewed_moves=(), reviewed_split=(), python_only=False):
     base = resolve_commit(root, base_ref)
     candidate = resolve_commit(root, ref)
     inventory = python_files if python_only else regular_files
@@ -112,6 +112,14 @@ def audit_files(root, base_ref, ref, *, reviewed_moves=(), python_only=False):
         raise SourceError("Reviewed moves require exact baseline and candidate commit IDs.")
     reviewed = reviewed_renames(root, before, after, reviewed_moves)
     reviewed_destinations = {new for new, _ in reviewed.values()}
+    split = None
+    if reviewed_split:
+        from .document_split import prove
+        if (python_only or base != base_ref or candidate != ref
+                or reviewed_destinations.intersection(reviewed_split)):
+            raise SourceError("Expected exact split revisions and independent destinations.")
+        split = prove(root, before, after, reviewed_split)
+        reviewed_destinations.update(reviewed_split[1:])
     added_paths = defaultdict(deque)
     for path in sorted(after.keys() - before.keys() - reviewed_destinations):
         added_paths[_kind(path), after[path][0]].append(path)
@@ -127,6 +135,8 @@ def audit_files(root, base_ref, ref, *, reviewed_moves=(), python_only=False):
                 notes.append(f"IDENTICAL_MOVE {label} -> {json.dumps(new)} ({object_id})")
             else:
                 findings.append(f"REMOVED {label}")
+        elif split and path == reviewed_split[0]:
+            notes.append(split)
         elif shrunk(old_size, after[path][1]):
             findings.append(f"SHRUNK {label} ({old_size} -> {after[path][1]} bytes)")
 
@@ -244,13 +254,16 @@ def run_checks(root, baseline):
     return success
 
 
-def verify_core(root, base_ref, ref, *, reviewed_moves=()):
+def verify_core(root, base_ref, ref, *, reviewed_moves=(), reviewed_split=()):
     baseline = resolve_commit(root, base_ref)
     commit = resolve_commit(root, ref)
     require_checkout(root, commit)
     if reviewed_moves and (base_ref != baseline or ref != commit):
         raise SourceError("Reviewed moves require exact baseline and candidate commit IDs.")
-    summary, status = audit_files(root, baseline, commit, reviewed_moves=reviewed_moves)
+    if reviewed_split and (base_ref != baseline or ref != commit):
+        raise SourceError("Reviewed splits require exact commit IDs.")
+    summary, status = audit_files(root, baseline, commit, reviewed_moves=reviewed_moves,
+                                  reviewed_split=reviewed_split)
     print(summary, end="", flush=True)
     if status:
         return status
