@@ -90,6 +90,9 @@ def context(text):
 
 
 def handle(event, repo, store, *, check=None):
+    if type(event) is dict and check is not None and event.get("hook_event_name") == "Interrupt":
+        from .completion_gate import apply
+        return apply(event, repo, store, check, {})
     if type(event) is not dict or event.get("hook_event_name") not in ("UserPromptSubmit", "Stop"):
         raise ValueError
     for key in ("cwd", "session_id", "turn_id"):
@@ -107,6 +110,8 @@ def handle(event, repo, store, *, check=None):
         if check is None:
             return result
         from .completion_gate import apply
+        if submit:
+            limited = limited or bool(feedback_scope.HOLD.search(clean) or feedback_scope.REVOKE.search(clean))
         return apply(event, repo, store, check, result, limited=limited)
 
     if submit:
@@ -177,7 +182,10 @@ def configuration(root, repo, store, *, check=None):
 
     def handler(name):
         timeout = (600 if name == "Stop" else 60) if check else 10
-        return dict(type="command", command=command, timeout=timeout)
+        entry = dict(type="command", command=command, timeout=timeout)
+        if check and os.name == "nt":
+            entry["commandWindows"] = command
+        return entry
     return dict(hooks={name: [dict(hooks=[handler(name)])] for name in ("UserPromptSubmit", "Stop")})
 
 
@@ -192,6 +200,8 @@ def main(args, root):
         check = args.check
         if args.mode == "completion-gate" and check[:1] == ["--"]:
             check = check[1:]
+        if check == []:
+            raise ValueError("Missing check command")
         if generate:
             result = configuration(root, repo, store, check=check)
         else:

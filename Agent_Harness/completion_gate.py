@@ -58,10 +58,12 @@ def execute(command, root, timeout):
             return "fail"
         log.seek(max(0, log.tell() - 65536))
         tail = log.read().decode("utf8", "replace").replace("\r", "")
-    counts = re.findall(r"(?m)^(?:CORE_CHECKS=|Ran )(\d+)(?: tests? in [^\n]+)?$", tail)
-    if not counts or int(counts[-1]) == 0:
+    if re.search(r"(?m)^(?:FAILED|OK \([^\n]*skipped=)", tail):
         return "unknown"
-    return "pass"
+    counts = re.findall(r"(?m)^CORE_CHECKS=(\d+)$", tail)
+    if not counts and tail.rstrip().endswith("\nOK"):
+        counts = re.findall(r"(?m)^Ran (\d+) tests? in [^\n]+$", tail)
+    return "pass" if counts and all(n.strip("0") for n in counts) else "unknown"
 
 
 def combine(result, status, retry):
@@ -71,7 +73,7 @@ def combine(result, status, retry):
         reason = ("Core: the approved project check failed. Inspect the failure, fix the cause "
                   "within scope and verify it. Do not weaken the check or repeat completed effects.")
         return {**result, "decision": "block", "reason": (result.get("reason", "") + " " + reason).strip()}
-    warning = "Core: project check still FAILS. Not complete." if status == "fail" else WARNING
+    warning = "Core: project check still FAILS. Not complete." if status in ("fail", "warn") else WARNING
     return {**result, "systemMessage": (result.get("systemMessage", "") + " " + warning).strip()}
 
 
@@ -107,7 +109,7 @@ def evaluate(event, root, store, command, *, timeout=540, limited=False):
         if name == "UserPromptSubmit":
             if not prior or prior[0] != token:
                 # Keep a pending failure across the host's synthetic follow-up prompt.
-                pending = prior and prior[3] == "fail"
+                pending = prior and prior[3] in ("fail", "pending")
                 save(fingerprint(root), prior[2] if pending else None, "pending" if pending else "idle")
             return "idle"
         retry = event.get("stop_hook_active")
@@ -122,10 +124,10 @@ def evaluate(event, root, store, command, *, timeout=540, limited=False):
             return "unknown"
         now = fingerprint(root)
         if checked == now and status in ("pass", "fail", "pending"):
-            return "fail" if status == "fail" or (retry and status == "pending") else "idle"
+            return "warn" if status == "fail" or (retry and status == "pending") else "idle"
         if now == baseline and not (retry and status in ("fail", "pending")):
             return "idle"
-        if not command:
+        if not command or not command[0]:
             return "unknown"
         save(baseline, now, "running")
         db.commit()
