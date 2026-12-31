@@ -195,6 +195,24 @@ class CorrectionIntake(unittest.TestCase):
         self.assertIn("1 earlier unresolved", self.send("이전 작업을 재개해줘.", turn_id="resume"))
         self.assertIn("1 of 1", self.stop("Alpha를 검증했습니다.", turn_id="resume")["reason"])
 
+    def test_in_flight_legacy_stop_keeps_only_own_obligations(self):
+        from Agent_Harness import feedback_scope as scope
+        self.send("Alpha와 Beta를 수정해줘.")
+        db = self.store / "feedback-scope-v1.sqlite3"
+        event = dict(session_id="private-session", turn_id="legacy")
+        session, legacy = scope.keys(event, self.repo)
+        with closing(sqlite3.connect(db)) as con, con:
+            items, = con.execute("SELECT items FROM turns WHERE session=?", (session,)).fetchone()
+            con.execute("DROP TABLE origins")
+            con.execute("INSERT INTO turns VALUES(?,?,?,?,?,?,?)", (session, legacy, 0, items, 2, 0, items))
+        self.assertIsNone(scope.resumed_items(self.store, self.repo, event))
+        self.assertEqual(self.stop("Gamma를 수정했고 검증했습니다.", turn_id="legacy"), {})
+        with closing(sqlite3.connect(db)) as con, con:
+            con.execute("UPDATE turns SET resume=1 WHERE id=?", (legacy,))
+        self.assertIn("1 of 1", self.stop("Gamma를 검증했습니다.", turn_id="legacy")["reason"])
+        self.assertEqual(self.stop("Alpha를 수정했고 검증했습니다.", turn_id="legacy"), {})
+        self.assertIn("2 earlier unresolved", self.send("이전 작업을 재개해줘.", turn_id="earlier"))
+
     def test_continue_stays_with_the_latest_unnamed_task(self):
         self.send("Alpha와 Beta를 수정해줘.")
         self.assertIn("2 of 2", self.stop("Alpha를 수정했고 검증했습니다.")["reason"])

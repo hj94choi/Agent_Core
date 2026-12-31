@@ -214,9 +214,16 @@ def submit(store, cwd, event, clean, groups):
             if goal and not SERIAL.search(clean):
                 hint += (" Keep required reviews independent. Use authorized subagents for optional work"
                          " when expected overlap outweighs startup, context and collection costs.")
-        if count:
+        if count and _origin(con, turn):
             hint += f" Recheck {count} earlier unresolved item(s) from this conversation before closing."
         return hint
+
+
+def _origin(con, turn):
+    """Legacy copies have no verified source. Their original rows remain intact."""
+    if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='origins'").fetchone():
+        return con.execute("SELECT source FROM origins WHERE id=?", (turn,)).fetchone()
+    return None
 
 
 def resumed_items(store, cwd, event):
@@ -226,6 +233,8 @@ def resumed_items(store, cwd, event):
         return None
     session, turn = keys(event, cwd)
     with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=0.35)) as con:
+        if not _origin(con, turn):
+            return None
         row = con.execute("SELECT items FROM turns WHERE session=? AND id=? AND resume>0",
                           (session, turn)).fetchone()
     return (bytes.fromhex(session), load(row[0])) if row else None
@@ -257,6 +266,10 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
             return result
         auto, raw, resumed, report = row
         groups = load(raw)
+        origin = _origin(con, turn) if resumed else None
+        if resumed and not origin:
+            groups = groups[:-resumed]
+            resumed = 0
         answer = items.prose(event.get("last_assistant_message") or "")
         # A real pending decision must not turn a pause into an instruction
         # to proceed. Preserve outstanding items for the next explicit resume.
@@ -302,10 +315,8 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
             # selected on submission. Never infer it from a reused item name.
             split = len(groups) - resumed
             resolved = {turn: [groups[i - 1] for i in complete if i <= split]}
-            if resumed and con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='origins'").fetchone():
-                origin = con.execute("SELECT source FROM origins WHERE id=?", (turn,)).fetchone()
-                if origin:
-                    resolved[origin[0]] = [groups[i - 1] for i in complete if i > split]
+            if origin:
+                resolved[origin[0]] = [groups[i - 1] for i in complete if i > split]
             for key, done in resolved.items():
                 if not done:
                     continue
