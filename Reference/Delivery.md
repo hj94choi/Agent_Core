@@ -1,0 +1,54 @@
+# Delivery guide
+
+[Quick start](../QUICKSTART.md) · [Command reference](../QUICKSTART.md#command-reference)
+
+## Reconcile delivery
+
+For a delegated goal, keep the lead responsible through verification. Check for a matching host goal and use supported background work. Register a formal goal only when the host permits it and the required instruction exists. A checklist alone does not start a persistent session. If the host cannot resume automatically, preserve the next safe action in the existing project record.
+
+Use the original request to establish the accepted plan in the existing project record. Include every required user path, preservation check and delivery step. One lead reconciles changes in scope. The host supplies the plan, current target revisions and verified observations. A response, proposed change or review verdict alone cannot establish a pass.
+
+Pass one JSON object on stdin to `python -B Tools/core.py delivery` (UTF-8, up to 1 MiB). Start with empty receipts only at initial intake. The planner treats an absent receipt as work that has not started. Example for an isolated checkout
+
+```json
+{
+  "plan": {
+    "goal": "Keep the current selection when reloading the list", "owner": "lead",
+    "steps": {
+      "reload": {
+        "target": "viewer", "kind": "read", "owner": "tester", "after": [],
+        "action": "Reload the filtered list with row B selected",
+        "accept": "Row B stays selected and the filter remains active",
+        "retry": "Compare selected row IDs before and after the refresh"
+      }
+    }
+  },
+  "targets": {"viewer": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+  "control": "continue", "receipts": {}
+}
+```
+
+- For each item in `next`, check authority and the current candidate before acting. Put prerequisite IDs in `after`. Declare all mutations as `write`. Use one target name per shared resource. Pause or stop with `control` set to `pause` or `stop`. The caller handles running processes and explicit resumption.
+- Keep the latest verified receipt by step ID, with `binding` from that task, `state` and a nonempty `evidence` reference or concrete reason. Use PASS, FAIL, BLOCKED, RUNNING, UNCERTAIN, NOT_RUN or UNVERIFIED. The binding detects mismatches. It cannot authenticate a caller or prove a real observation. Keep unresolved attempts across plan changes. Settle their actual effects before replacing receipts.
+- At intake, compare the empty-receipt plan with the request and save its `commitment` separately in the host's existing trusted record. Keep it across reports and handoffs. Never derive the expected value from a candidate report. Pass that original value to `python -B Tools/core.py delivery --accepted DIGEST` on subsequent reads. It covers the full plan and target map. Reconcile drift and outstanding effects before explicitly accepting any replacement.
+- Exit 0 requires the saved commitment and all matching PASS receipts. Exit 1 includes UNBOUND for formerly successful calls without a pin, unfinished, paused or stopped. Exit 2 includes a mismatched plan or target. The Python planner retains its plan-local status for compatibility. Only `deliverable` with the separately supplied `accepted` value qualifies for host closure. A digest cannot establish that the intake was complete or an observation true.
+- On resumption, recover the original plan, target and attempt records before scheduling work. For an acknowledged operation whose outcome is unknown, retain its original binding with `UNCERTAIN` and the acknowledgement as evidence. Restore access or obtain the matching result. If the binding itself is missing, hold that operation outside the planner until the original record can be reconstructed. Never submit an empty map to make lost results eligible again.
+- Use `NOT_RUN` for a check known to have been skipped. Execute its original action when eligible. Diagnose a failed check and retest it after correction. Watch running work and continue independent tasks. Treat delivery to another revision as a separate target where appropriate.
+- The Python adapter `run_checks` calls a trusted read-only observer returning a state and reference, then requires the exact saved receipt back. It checks control again after each report. One invocation attempts each ready read at most once. The caller owns retries, locking and any writes. Never execute strings from the request.
+
+For independent team review, `drive` and `drive_saved` accept an optional `review_workers` of 1 to 4 (default 1). Only enable concurrency with authorized thread-safe, read-only proposal and challenge callbacks. Each group consumes a callback from the budget. Implementation and verification stay serial. Use `orchestrate(request, explain=True)` to inspect disagreements alongside decisions and submitted evidence. See [delivery tests](../Tools/Tests/test_delivery.py) and [parallel review tests](../Tools/Tests/test_parallel_review.py).
+
+### Continue after each result
+
+Read `continuation.action` alongside the original outcomes, receipts and current authority. The planner cannot start a worker or grant permission.
+
+| Action | Lead responsibility |
+| --- | --- |
+| `PIN` / `RESTORE` | Before initial acceptance, inspect the existing owners and [optional read groups](Parallel_Sessions.md#parallel-sessions). With existing receipts, recover the original commitment. Never replace it to clear pending work. |
+| `PLAN_READS` / `RESERVE` | Check independent reads against actual capacity or reserve the explicit session batch. Verify starts. Work locally where appropriate. |
+| `OBSERVE` / `RECONCILE` | Collect active results or establish uncertain effects before any retry. Continue independent work first. |
+| `CHECK_SCOPE` / `CHECK_CAPACITY` / `CHECK_LIMIT` | Check existing grants, free slots and remaining budget. Keep authorized local work moving. Preserve limits and ask only for a genuinely missing decision. |
+| `DIAGNOSE` / `BLOCKED` | Resolve the failed check or specific dependency. Do not rerun unchanged attempts in a loop. |
+| `PAUSE` / `STOP` / `FINISH` | Honor the control immediately. Confirm actual evidence for every outcome before reporting success. |
+
+For example, while a package builds, an authorized worker can inspect the upgrade path on the fixed source. The lead can prepare the acceptance cases. Collect both results before testing the package. If the worker becomes unavailable, check for partial effects and continue the eligible checks locally. Keep mandatory independent reviews separate.

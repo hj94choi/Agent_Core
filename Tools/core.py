@@ -141,6 +141,8 @@ def source_options(parser, mode):
     parser.add_argument("--base-ref", help="Reviewed comparison baseline")
     parser.add_argument("--repo", type=Path, help="Project root. Plain verify checks working files and applicable desktop evidence.")
     parser.add_argument("--observations", type=Path, help="Save compact project outcomes in a local directory")
+    parser.add_argument("--reviewed-split", nargs="+", default=[], metavar="PATH",
+                        help="Original QUICKSTART.md followed by new reference pages in reading order")
     parser.add_argument("--reviewed-move", nargs=2, action="append", default=[], metavar=("OLD", "NEW"),
                         help="Reviewed one-to-one edited move with exact commit IDs and matching file types")
     parser.add_argument("--allow-path", action="append", default=[], metavar="PATH",
@@ -356,6 +358,8 @@ def prepare(args, root, parser):
 
 
 def review(args, root, parser):
+    if args.reviewed_split and (args.baseline_receipt or (args.mode == "verify" and args.repo)):
+        parser.error("--reviewed-split requires a committed source audit")
     from Agent_Harness.verification import (PROJECT_TEST_TIMEOUT, audit_files, baseline_outcomes,
                                             baseline_receipt, checked_outcomes, compare_outcomes,
                                             read_role_review, verify_core, verify_project_unittest)
@@ -412,6 +416,8 @@ def review(args, root, parser):
             parser.error("Project tests require audit, exact refs, --allow-path, --unit-test and --expected-tests")
     if args.allow_path and (args.mode != "audit" or not args.ref):
         parser.error("--allow-path requires audit with explicit --base-ref and --ref")
+    if args.reviewed_split and not args.ref:
+        parser.error("--reviewed-split needs explicit commit IDs and a committed source audit")
     if args.reviewed_move and not args.ref:
         parser.error("--reviewed-move requires audit or verify with explicit --base-ref and --ref")
     if not args.base_ref:
@@ -419,7 +425,8 @@ def review(args, root, parser):
     ref = args.ref or "HEAD"
     try:
         if args.mode == "verify":
-            return verify_core(root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
+            return verify_core(root, args.base_ref, ref, reviewed_moves=args.reviewed_move,
+                               reviewed_split=args.reviewed_split)
         started = time.monotonic_ns()
         if args.allow_path:
             changed, outside = check_change_scope(args.repo or root, args.base_ref, ref, args.allow_path)
@@ -429,7 +436,8 @@ def review(args, root, parser):
             if outside:
                 review_evidence(args, "scope", outside, started)
                 return 1
-        output, status = audit_files(args.repo or root, args.base_ref, ref, reviewed_moves=args.reviewed_move)
+        output, status = audit_files(args.repo or root, args.base_ref, ref, reviewed_moves=args.reviewed_move,
+                                     reviewed_split=args.reviewed_split)
         sys.stdout.buffer.write(output.encode("utf-8"))
         sys.stdout.flush()
         if status:

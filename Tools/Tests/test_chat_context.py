@@ -50,6 +50,51 @@ class ChatContextTests(unittest.TestCase):
                  "-c", "commit.gpgsign=false", "commit", "-qm", "Fixture")
         return self.git("rev-parse", "HEAD")
 
+    def test_reviewed_split_requires_exact_order_contents_links_and_commits(self):
+        from Agent_Harness.document_split import render
+        from Agent_Harness.verification import audit_files
+
+        guide = "# Start\n\n[Next](#one)\n\n## One\n\n" + "Read [two](#two).\n" * 100
+        guide += "\n## Two\n\n[Other](other.md)\n"
+        self.write("QUICKSTART.md", guide)
+        self.write("other.md", "A separate file.\n" * 50)
+        baseline = self.commit()
+        pages = render(guide, {"Reference/A.md": "## One", "Reference/B.md": "## Two"})
+        for path, text in pages.items():
+            self.write(path, text)
+        paths = list(pages)
+        good = self.commit()
+        report, code = audit_files(self.root, baseline, good)
+        self.assertTrue(code)
+        self.assertIn("SHRUNK", report)
+        report, code = audit_files(self.root, baseline, good, reviewed_split=paths)
+        self.assertEqual(code, 0)
+        self.assertIn("REVIEWED_SPLIT", report)
+        self.assertIn("[two](B.md#two)", pages[paths[1]])
+        self.assertIn("[Other](../other.md)", pages[paths[2]])
+        for subset in (paths[:2], [paths[0], paths[2], paths[1]], paths + paths[1:],
+                       paths + ["other.md"], ["other.md", *paths[1:]]):
+            with self.assertRaises(SourceError):
+                audit_files(self.root, baseline, good, reviewed_split=subset)
+        with self.assertRaises(SourceError):
+            audit_files(self.root, baseline, "HEAD", reviewed_split=paths)
+        for index, old, new in ((1, "Read ", ""), (1, "B.md#two", "B.md#one"),
+                                (2, "../other.md", "outside.md"), (0, "#one", "#two")):
+            bad = pages[paths[index]].replace(old, new, 1)
+            self.assertNotEqual(bad, pages[paths[index]])
+            self.write(paths[index], bad)
+            with self.assertRaises(SourceError):
+                audit_files(self.root, baseline, self.commit(), reviewed_split=paths)
+            self.write(paths[index], pages[paths[index]])
+        self.write("other.md", "Short.\n")
+        report, code = audit_files(self.root, baseline, self.commit(), reviewed_split=paths)
+        self.assertTrue(code)
+        self.assertIn('SHRUNK "other.md"', report)
+        (self.root / "other.md").unlink()
+        report, code = audit_files(self.root, baseline, self.commit(), reviewed_split=paths)
+        self.assertTrue(code)
+        self.assertIn('REMOVED "other.md"', report)
+
     def test_snapshot_has_one_commit_and_only_public_sources(self):
         self.write(GUIDE, "Dirty working tree")
         self.write(SPECIFICATION, "Also dirty")

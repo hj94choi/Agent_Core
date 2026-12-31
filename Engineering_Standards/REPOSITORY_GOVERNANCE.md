@@ -32,7 +32,7 @@ Before choosing a new public application name, describe the job it does in one s
 
 Before publishing a downloadable app, review the actual repository home page, release notes and first install steps as a new visitor. Use English first for a general international audience unless the project explicitly targets another language. Keep translations easy to reach. A localized application can have a different default interface language. Check the release title, platform, version, download links, extracted filenames and integrity instructions together.
 
-For GitHub ZIP releases with a SHA-256 sidecar, run the [public release check](../QUICKSTART.md#verify-a-public-application-release) with the candidate files and again with the published text and fresh downloads. Include these checks in the project's release procedure. For other formats verify equivalent inputs through their native distribution channel. Record the reviewed purpose, exceptions and actual result. A successful build or upload alone leaves this review open.
+For GitHub ZIP releases with a SHA-256 sidecar, run the [public release check](../Reference/Release_and_Design.md#verify-a-public-application-release) with the candidate files and again with the published text and fresh downloads. Include these checks in the project's release procedure. For other formats verify equivalent inputs through their native distribution channel. Record the reviewed purpose, exceptions and actual result. A successful build or upload alone leaves this review open.
 
 ## Branch naming (adopted for new branches)
 
