@@ -1,5 +1,5 @@
 # Agent Operations Specification
-**Version:** 0.34.0
+**Version:** 0.35.0
 
 A short, execution-method-neutral contract. Rules are instructions, not automatic enforcement.
 
@@ -29,7 +29,7 @@ Use the Owner-designated current source and its version. A verified local copy i
 
 Reuse current verified content and refresh on change or before a sensitive effect. Git history preserves old decisions. Do not treat superseded plans as current. Maintain stable identifiers, retire unused IDs, and change the version when the rules change.
 
-On hosts configured for automatic Core and desktop verification updates, align the shared verifier with the verified local revision as part of synchronization. On older hosts, perform the same check automatically at project entry and before desktop builds. Use the reviewed offline refresh procedure in QUICKSTART.md within existing authority. Preserve local edits, pinned checks and machine trust. Report verifier failures separately from source freshness.
+For managed desktop verification, apply the [verifier alignment requirements](../Engineering_Standards/UI_STANDARD.md#desktop-verifier-alignment).
 
 ## 2. Authority and scope [GOV]
 
@@ -123,9 +123,9 @@ For repeated independent checks, consider one bounded assignment per worker. Pre
 
 Use the actual project technology and established entry points. Make the smallest complete change, preserve unrelated files/configuration/behavior and avoid new dependencies or duplicate implementations. Reuse applicable engineering standards for UI, performance, build, version and Git. Verify the actual intended version, not merely a branch name.
 
-When creating or expanding a C# project, check source placement before adding files and again before integration. Group related implementations by feature and keep tests identifiable in their own tree or project. Preserve justified native layouts and entry points. Verify the actual compile inputs and test coverage after moves. Follow the [C# layout guidance](../Engineering_Standards/DIRECTORY.md#source-and-test-folders-for-c).
+For new or expanded C# projects, apply the [source and test placement requirements](../Engineering_Standards/DIRECTORY.md#source-and-test-folders-for-c).
 
-For C# changes, enforce compiler warnings as errors through the normal build and verify the affected application, test, dependency and publish paths with a clean compilation. Fix causes without hiding diagnostics. Report any unresolved warnings or unverified paths explicitly. Follow the [C# build guidance](../Engineering_Standards/BUILD.md#c--wpf).
+For C# changes, apply the [compiler warning and clean build requirements](../Engineering_Standards/BUILD.md#c--wpf).
 
 ## 10. Diagnosis [DIA]
 
@@ -145,9 +145,9 @@ Protect credentials, personal and employer information, project data and local-o
 
 Design around the primary user task. Preserve unrequested elements. Inspect rendered content, hierarchy, geometry and interaction. For web changes check relevant wide and narrow layouts, keyboard and touch paths, slow or missing data, overflow and loading cost. Do not infer GUI or visual acceptance from a static check; disclose unavailable real-host checks.
 
-For new or changed desktop interfaces, resolve the title bar from the applicable project and owner references before using a platform default. For each affected window, check minimize, maximize, restore and close separately from the content area. Verify their visible bounds, hit targets and effects in the running application and any packaged build. Explain intentional omissions. Missing evidence leaves the affected check unverified. Make project verification fail automatically when a required control is absent or its current checks are missing or fail.
+For new or changed desktop interfaces, apply the [window control and verification requirements](../Engineering_Standards/UI_STANDARD.md#desktop-window-controls).
 
-Apply the same evidence requirement to affected body controls. Measure the visible glyph, shape and feedback in each supported state independently of the action. When an application is discovered from a checkout, verify the version and icon users see under the actual checkout name. Include a regression that would detect the reported omission.
+Verify affected body controls in the running interface and applicable packages. Measure the visible glyph, shape and feedback in each supported state independently of the action. When an application is discovered from a checkout, verify the version and icon users see under the actual checkout name. Include a regression that would detect the reported omission.
 
 ## 13. Numerical results [NUM]
 

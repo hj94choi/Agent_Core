@@ -24,11 +24,11 @@ In one Windows comparison the host mapped each old draft hint to a separate work
 
 The short tasks used two blocks in opposite orders. Each first submission had to supply five distinct cases with correct expected results against the actual project functions. The longer job ran a 188-test offline suite, a separate verification of damaged and valid inputs, and a packaging check. All four runs passed. The candidate grouped the packaging check with the suite and kept the verifier independent. The first pair exceeded the 15% time tolerance. A follow-up pair reversed execution order to investigate variation in the native suite. Both pairs count. These measurements do not establish a speedup on sustained work.
 
-For each block, time the first host dispatch through the last worker completion. Add input and output tokens across workers, counting cached input once. Exclude the parent session. No corrective user messages appeared inside the timed blocks. Later feedback is outside those intervals. The project inputs and logs are private, so the aggregates permit arithmetic checks but not independent regrading. To test the policy on another host, use the [draft planning example](QUICKSTART.md#parallel-sessions) with local measurements, alternate the order and compare the same outputs and preservation checks.
+For each block, time the first host dispatch through the last worker completion. Add input and output tokens across workers, counting cached input once. Exclude the parent session. No corrective user messages appeared inside the timed blocks. Later feedback is outside those intervals. The project inputs and logs are private, so the aggregates permit arithmetic checks but not independent regrading. To test the policy on another host, use the [draft planning example](Reference/Parallel_Sessions.md#parallel-sessions) with local measurements, alternate the order and compare the same outputs and preservation checks.
 
 ## Using real project results
 
-Keep the first usable output and its later repairs under the same [task commitment](QUICKSTART.md#assess-a-project-result). A change can improve a deliverable even when its first attempt failed. Preserve both observations.
+Keep the first usable output and its later repairs under the same [task commitment](Reference/Results.md#assess-a-project-result). A change can improve a deliverable even when its first attempt failed. Preserve both observations.
 
 | Evidence available | How to use it |
 | --- | --- |
@@ -231,7 +231,7 @@ One earlier diagnostic translation ended with an empty message and was excluded 
 
 ## Dispatch and capacity
 
-Use [workload planning](QUICKSTART.md#plan-capacity-for-the-current-workload) before reserving eligible reads. A small improvement inside the adapter can be much smaller than host scheduling delays.
+Use [workload planning](Reference/Parallel_Sessions.md#plan-capacity-for-the-current-workload) before reserving eligible reads. A small improvement inside the adapter can be much smaller than host scheduling delays.
 
 ### Reservation costs
 
@@ -277,7 +277,7 @@ For the last response in each three-worker trial, the mean time from first assig
 
 ### Independent batches
 
-Use [one assignment per worker](QUICKSTART.md#reuse-sessions-across-different-batches) when repeated activations cost time and all batches are independent. Keep an existing compact assignment for a single suite.
+Use [one assignment per worker](Reference/Parallel_Sessions.md#reuse-sessions-across-different-batches) when repeated activations cost time and all batches are independent. Keep an existing compact assignment for a single suite.
 
 On one Windows host, three available assistant sessions took turns executing local tests. The lead coordinated only. Each study used two fresh blocks in opposite orders, rotating the first worker. Sum each wave from the first assignment to the last worker reply, including stagger, process startup and worker verification. Workers checked the pinned source, successful outcomes and exact test IDs before replying. The lead checked receipt digests and coverage separately. The clock excludes preplanning, between-wave reissue gaps and that final audit. For each row divide total one-worker seconds by three times total three-worker seconds.
 
@@ -300,7 +300,7 @@ Two further blocks repeated the full compact suite twice per condition. Each run
 
 Three-worker time fell by 13.87% and serial time by 7.69%. Efficiency rose by 4.39 percentage points using unrounded totals. Both blocks improved. Mean elapsed time outside all active test intervals fell from 25.368 to 12.013 seconds. Total worker test time per block rose from 209.572 to 214.945 seconds. The gain came mainly from reducing idle time between dispatch and receipt. Including reissue gaps, the control took 105.922 and 108.756 seconds with three workers and the saving was 16.84%.
 
-To repeat either study, use the [test source](https://github.com/hj94choi/Agent_Core/tree/788991bad5c0b68831fc0e59c979434dfd4308f5) with Python 3.12 and the modules below under `Tools.Tests`. Collect timings before freezing the plans. For the complete suites, use mean per-test durations from two compact three-worker runs with observed offsets of 0, 2,900 and 6,376 ms on this host. Compare each control and candidate with [paired scaling](QUICKSTART.md#compare-equal-batches). Require both parallel and efficiency wins in both blocks, at least 5% aggregate parallel saving and no aggregate serial slowdown.
+To repeat either study, use the [test source](https://github.com/hj94choi/Agent_Core/tree/788991bad5c0b68831fc0e59c979434dfd4308f5) with Python 3.12 and the modules below under `Tools.Tests`. Collect timings before freezing the plans. For the complete suites, use mean per-test durations from two compact three-worker runs with observed offsets of 0, 2,900 and 6,376 ms on this host. Compare each control and candidate with [paired scaling](Reference/Parallel_Sessions.md#compare-equal-batches). Require both parallel and efficiency wins in both blocks, at least 5% aggregate parallel saving and no aggregate serial slowdown.
 
 ```text
 test_command_routing test_delivery test_delivery_startup test_feedback_hook
@@ -339,7 +339,7 @@ Omitting the difference counted as a miss. Correctly computing the budget left d
 
 ### What changed
 
-For a fixed candidate, a lead can declare the checks, effects, author and available reviewers in the [delivery plan](QUICKSTART.md#cross-check-a-fixed-candidate). The adapter assigns separate readers and adds the required dependencies before it offers a guarded write. In the earlier workflow the host had to supply the final assignments and dependency list itself. Legacy plans retain that behavior.
+For a fixed candidate, a lead can declare the checks, effects, author and available reviewers in the [delivery plan](Reference/Parallel_Sessions.md#cross-check-a-fixed-candidate). The adapter assigns separate readers and adds the required dependencies before it offers a guarded write. In the earlier workflow the host had to supply the final assignments and dependency list itself. Legacy plans retain that behavior.
 
 ### Matched local comparison
 
@@ -414,7 +414,7 @@ Every third block, return after the reads, pause, restore serialized receipts an
 
 In the sustained comparison above, the project checks finished last in all 90 trials. The two child spans had medians of 92.75 and 46.11 seconds. Only 1.995 of 7,908.59 seconds (0.025%) lay outside their combined span. That excludes work concurrent with a child. Faster assignment alone could have little effect on this workload. The earlier 1.16% difference includes changes in child runtime.
 
-The [verification code](Agent_Harness/verification.py) now gets tracked paths, Python sources and specification entries from one Git tree listing at each boundary. It still reads the checkout and compares committed bytes again after execution. The [new planning guidance](QUICKSTART.md#parallel-sessions) uses the existing queue planner before accepting an assignment. Hosts must supply comparable durations and independent work. The adapter cannot split an opaque callback.
+The [verification code](Agent_Harness/verification.py) now gets tracked paths, Python sources and specification entries from one Git tree listing at each boundary. It still reads the checkout and compares committed bytes again after execution. The [new planning guidance](Reference/Parallel_Sessions.md#parallel-sessions) uses the existing queue planner before accepting an assignment. Hosts must supply comparable durations and independent work. The adapter cannot split an opaque callback.
 
 On Windows with Python 3.12, use [the fixed baseline](https://github.com/hj94choi/Agent_Core/tree/7f3595f7c1a59fd504ca98381d6b3e57c635e4a1) for both test suites above. The baseline now has 31 project tests and 93 in the other group. Keep all 124 IDs and the same tests in each arm. Use two slots in `run_sessions`, two local Python processes, and a single counter after both return successfully.
 
@@ -434,7 +434,7 @@ All 496 test executions passed. The combined change saved 26.73% by total time, 
 ### Other checks on this host
 
 - The [starter](CHATGPT.md#one-time-setup) fell from 1,499 to 1,400 characters by combining source, review, response and recovery wording. Keep the price formulas and first-run instructions in the starter. The full scenario stays in evaluation. Two separate coding assistant sessions returned 12/12 on the same offline order problem, once per version. A tie in these sessions cannot verify ordinary ChatGPT or prove host adoption.
-- On the baseline, `python -B -m unittest discover -s Tools/Tests --durations 10` ran 258 tests in 197.27 seconds. The slowest three were `test_project_verify_reuses_selection_but_runs_every_test_again` (8.10 s), `test_role_review_cannot_promote_incomplete_or_failing_runs` (7.96 s) and `test_real_unit_failures_and_recovery` (6.59 s). Other checks ran on the same host. The [focused suite](QUICKSTART.md#verify-agent-core-changes) ran 139 tests in 4.44 seconds on the candidate. Its coverage differs from the full suite.
+- On the baseline, `python -B -m unittest discover -s Tools/Tests --durations 10` ran 258 tests in 197.27 seconds. The slowest three were `test_project_verify_reuses_selection_but_runs_every_test_again` (8.10 s), `test_role_review_cannot_promote_incomplete_or_failing_runs` (7.96 s) and `test_real_unit_failures_and_recovery` (6.59 s). Other checks ran on the same host. The [focused suite](Reference/Verification.md#verify-agent-core-changes) ran 139 tests in 4.44 seconds on the candidate. Its coverage differs from the full suite.
 - The isolated child monitor produced one subprocess warning in each of three interrupted paths with the original code. The revised monitor produced none after a broken progress stream, interrupted wait or callback exception. Normal completion was warning-free in both versions. This reproduces a possible cause of [the reported warning](https://github.com/hj94choi/Agent_Core/issues/41). The original environment and exact triggering test remain unknown. Windows ran 111 Runtime tests and skipped 17. See [the interrupted-child tests](Runtime/test_pilot.py). Protected deployment, external onboarding and interactive desktop acceptance remain separate.
 
 ## Exact output
@@ -657,7 +657,7 @@ python -B -m unittest -v Tools.Tests.test_orchestration Tools.Tests.test_paralle
 python -B -m unittest -v Tools.Tests.test_delivery Tools.Tests.test_sessions
 ```
 
-Rotate the lead and worker order and alternate control-first and candidate-first pairs. Run pairs at each width sequentially to avoid competing conditions. Use the same eligible processor pool for both versions at a given width. Restore the original worker settings after each condition. Keep scheduling estimates fixed during evaluation. See [parallel sessions](QUICKSTART.md#parallel-sessions) for the host interfaces. Costs and placement depend on the host.
+Rotate the lead and worker order and alternate control-first and candidate-first pairs. Run pairs at each width sequentially to avoid competing conditions. Use the same eligible processor pool for both versions at a given width. Restore the original worker settings after each condition. Keep scheduling estimates fixed during evaluation. See [parallel sessions](Reference/Parallel_Sessions.md#parallel-sessions) for the host interfaces. Costs and placement depend on the host.
 
 ### Recalculate from the observations
 

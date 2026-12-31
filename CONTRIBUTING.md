@@ -27,13 +27,13 @@ For executable or rule changes, use Git and Python 3.10+ from the root of a clea
 python -B Tools/core.py verify --base-ref BASE_COMMIT
 ```
 
-[Core verification](QUICKSTART.md#verify-agent-core-changes) checks committed inputs and runs the Specification and Core regression suites. Use the [maintainer checks](Specification/README.md#maintainer-checks) when editing rules. For Runtime changes, also run the separate [Runtime checks](Runtime/README.md#verify-the-runtime) on the applicable hosts.
+[Core verification](Reference/Verification.md#verify-agent-core-changes) checks committed inputs and runs the Specification and Core regression suites. Use the [maintainer checks](Specification/README.md#maintainer-checks) when editing rules. For Runtime changes, also run the separate [Runtime checks](Runtime/README.md#verify-the-runtime) on the applicable hosts.
 
 ```sh
 python -B -m unittest discover -v -s Runtime -t .
 ```
 
-[Fast checks](QUICKSTART.md#fast-checks) help during editing. Keep all required checks in place. Follow the [local-first policy](Engineering_Standards/DEVELOPMENT.md#github-actions-and-availability-local-first) and obtain Owner approval before optional hosted runs.
+[Fast checks](Reference/Verification.md#fast-checks) help during editing. Keep all required checks in place. Follow the [local-first policy](Engineering_Standards/DEVELOPMENT.md#github-actions-and-availability-local-first) and obtain Owner approval before optional hosted runs.
 
 ## Request review
 
