@@ -54,6 +54,26 @@ The command prints JSON. It does not write configuration or start a session. Rev
 - `Stop` looks up that project and turn even if HEAD changed. When a flagged answer appears to lack a cause, action and result or concrete blocker, it asks the host to continue once. An active continuation gets only a warning. This may use host allowance. Wording can suppress a reminder but never changes an observation to PASS. Verify and settle the issue in its existing authorized record.
 - The hooks read event JSON from standard input (up to 1 MiB). They do not read transcripts or persist message text, replies, session names or paths. They use the existing bounded project observer below. A repeated event in the same turn counts once. Related hints across revisions do not prove a common cause. Storage or input errors surface as UNVERIFIED. A cue can miss reports or flag examples, so the rule applies independently of the cue list.
 
+#### Optional check for changed turns
+
+Use only in a trusted Git project with a reviewed, offline check that is safe to repeat. Project code and its tests can run with the hook process's permissions. Review the command, interpreter, repository and configuration first. Keep the default feedback hook when this is unsuitable. Nothing is installed or trusted automatically.
+
+```sh
+python -I -B Tools/core.py feedback-hooks --repo PROJECT --observations PRIVATE_DIR --check python -B -m unittest discover -s tests
+```
+
+Replace the example with the project's approved argument list. Review the generated pair in the host's hook manager (`/hooks` in Codex). Use one pair in place of the original feedback handlers. Do not add a second Stop handler for this check. The equivalent single-event command reads JSON on standard input.
+
+```sh
+python -I -B Tools/core.py completion-gate --repo PROJECT --state PRIVATE_DIR -- python -B -m unittest discover -s tests
+```
+
+The submit event records a Git fingerprint. Stop compares HEAD, staged entries, status and dirty file content including new unignored files. Ignored files are outside this comparison. There is no staging. A changed turn runs the fixed command. Exit zero needs a positive unittest count with OK and no skips, or a trusted wrapper that prints `CORE_CHECKS=N` with the actual positive count. Route diagnostics to a private location outside the project. The hook does not relay command output.
+
+A nonzero exit requests one correction. Repeated failure produces a warning. A successful check adds no message. Feedback reminders remain independent. Missing evidence, a timeout, concurrent changes, an unsupported file or more than 256 MiB of dirty input produce UNVERIFIED. Explicit stops and limited requests take priority. State in `project-checks.sqlite3` holds digests and outcomes. Keep it private.
+
+Before relying on this option, use a disposable repository to confirm the host actually runs both events, requests one correction after a failing edit and stays silent after a passing edit. A CLI simulation alone does not establish this.
+
 #### Check Unicode in a Windows test runner
 
 A private Windows CPython runner that copies selected extensions needs `unicodedata.pyd` to run the feedback checks. The [staging helper](../Agent_Harness/feedback_runtime.py) copies only that extension from the running interpreter's `DLLs` folder. It does not configure the host or start a process.

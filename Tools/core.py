@@ -255,7 +255,12 @@ def command_parser():
     feedback.add_argument("--repo", action="append", type=Path, required=True, help="Repeat per project root.")
     event = command("feedback-hook", "Process one local hook event from JSON on stdin.")
     config = command("feedback-hooks", "Print local hook configuration without installing it.")
+    gate = command("completion-gate", "Run a reviewed check on changed turns alongside feedback.")
+    gate.add_argument("--state", dest="observations", type=Path, required=True)
+    gate.add_argument("check", nargs=argparse.REMAINDER, help="Fixed command after --")
     for sub in (event, config):
+        sub.add_argument("--check", nargs=argparse.REMAINDER, help="Optional trusted project check")
+    for sub in (event, config, gate):
         sub.add_argument("--repo", type=Path, required=True, help="Trusted project root")
     for sub in (feedback, event, config):
         sub.add_argument("--observations", type=Path, required=True, help="Private observation directory")
@@ -314,7 +319,7 @@ def main(argv=None, *, root=ROOT):
         return int(any(report["event"][key] != "PASS" for key in ("target", "control")))
     if args.mode in ("protect", "recover"):
         return local_copy(args)
-    if args.mode in ("feedback-hook", "feedback-hooks"):
+    if args.mode in ("feedback-hook", "feedback-hooks", "completion-gate"):
         from Agent_Harness.feedback_hook import main as hook
         return hook(args, ROOT)
     if args.mode == "feedback":
