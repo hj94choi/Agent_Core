@@ -6,53 +6,53 @@ Entries record integrated source changes and their evidence, not formal releases
 
 ### Prevent C# warning regressions
 
-- AOS 0.34.0 requires [compiler warning checks](Engineering_Standards/BUILD.md#c--wpf) in the normal build. [Workspace verification](QUICKSTART.md#check-c-compiler-warnings) can also inspect one or more plain MSBuild logs without executing project code.
+- AOS 0.34.0 requires [compiler warning checks](Engineering_Standards/BUILD.md#c--wpf) in the normal build. [Workspace verification](Reference/CSharp.md#check-c-compiler-warnings) can also inspect one or more plain MSBuild logs without executing project code.
 
 ### Review C# source placement
 
-- [Workspace verification](QUICKSTART.md#review-source-placement-for-c) reports likely C# layout problems and offers an explicit check for changes to source and test paths. The [directory guide](Engineering_Standards/DIRECTORY.md#source-and-test-folders-for-c) covers native layouts and migration checks.
+- [Workspace verification](Reference/CSharp.md#review-source-placement-for-c) reports likely C# layout problems and offers an explicit check for changes to source and test paths. The [directory guide](Engineering_Standards/DIRECTORY.md#source-and-test-folders-for-c) covers native layouts and migration checks.
 
 ### Keep the desktop verifier aligned with verified source
 
-- AOS 0.33.1 specifies automatic alignment on configured hosts. The [host integration guide](QUICKSTART.md#automatic-desktop-verifier-refresh) covers startup, scheduled sync and existing installations that update only the mirror. The offline installer and its preview default are unchanged.
+- AOS 0.33.1 specifies automatic alignment on configured hosts. The [host integration guide](Reference/Desktop.md#automatic-desktop-verifier-refresh) covers startup, scheduled sync and existing installations that update only the mirror. The offline installer and its preview default are unchanged.
 
 ### Check desktop control states and checkout identity
 
-- AOS 0.32.0 extends VIS-010. The [desktop interaction check](QUICKSTART.md#verify-desktop-interactions) recognizes numeric steppers, media controls and conventional Python checkout aliases. It verifies per-build observations alongside the existing pull-down and theme checks.
+- AOS 0.32.0 extends VIS-010. The [desktop interaction check](Reference/Desktop.md#verify-desktop-interactions) recognizes numeric steppers, media controls and conventional Python checkout aliases. It verifies per-build observations alongside the existing pull-down and theme checks.
 - The [regression suite](Tools/Tests/test_desktop_interactions.py) exercises invisible but clickable arrows, circular highlights, missing build coverage and conflicting project metadata. Native projects remain responsible for measuring their rendered controls.
 - The optional [offline refresh](Tools/sync_desktop.py) installs the desktop verifier from a reviewed local commit and preserves the previous copy.
 
 ### Select independent work before dispatch
 
-- [Draft delivery plans](QUICKSTART.md#parallel-sessions) keep short checks together and account for worker overhead before assigning extra queues. Existing owners, required reviews and long-running continuation remain in force.
+- [Draft delivery plans](Reference/Parallel_Sessions.md#parallel-sessions) keep short checks together and account for worker overhead before assigning extra queues. Existing owners, required reviews and long-running continuation remain in force.
 
 ### Continue delegated goals
 
-- [Delivery planning](QUICKSTART.md#continue-after-each-result) identifies independent reads before assignment and distinguishes active work, recovery, exhausted limits and verified completion. The optional feedback hook checks for routine handoffs during delegated work while respecting real decisions and stops.
+- [Delivery planning](Reference/Delivery.md#continue-after-each-result) identifies independent reads before assignment and distinguishes active work, recovery, exhausted limits and verified completion. The optional feedback hook checks for routine handoffs during delegated work while respecting real decisions and stops.
 
 ### Check public application releases
 
-- The [public release check](QUICKSTART.md#verify-a-public-application-release) checks a proposed name and introduction against the project's stated function. It also checks installation steps, direct versioned links and optional local ZIP and SHA-256 files. The release procedure includes a signed-out review of the published pages and downloads.
+- The [public release check](Reference/Release_and_Design.md#verify-a-public-application-release) checks a proposed name and introduction against the project's stated function. It also checks installation steps, direct versioned links and optional local ZIP and SHA-256 files. The release procedure includes a signed-out review of the published pages and downloads.
 
 ### Verify rendered interface changes
 
 - Design requests receive the applicable interface and icon guidance. Non-design work keeps the existing reminders. Hosts with independent adapters need to adopt the updated hook or task instructions.
-- [Project verification](QUICKSTART.md#verify-a-rendered-design) now checks shared style values, observed metrics and rendered RGB pixels. Browser evidence includes phone and desktop layouts, keyboard access, hit targets, accessible names and contrast. Invalid, missing or stale evidence blocks a passing design verdict.
+- [Project verification](Reference/Release_and_Design.md#verify-a-rendered-design) now checks shared style values, observed metrics and rendered RGB pixels. Browser evidence includes phone and desktop layouts, keyboard access, hit targets, accessible names and contrast. Invalid, missing or stale evidence blocks a passing design verdict.
 - Projects supply their own observations. See the [regression cases](Tools/Tests/test_design.py) for valid variants and detectable failures.
 
 ### Choose guidance by task
 
-- The project prompt hook now [selects a reminder](QUICKSTART.md#choose-guidance-by-task) for the current task. Verified hosts can request a scoped supplement instead of repeating the starter for each task. Plain `instructions` and strict tasks keep the original starter.
+- The project prompt hook now [selects a reminder](Reference/Feedback.md#choose-guidance-by-task) for the current task. Verified hosts can request a scoped supplement instead of repeating the starter for each task. Plain `instructions` and strict tasks keep the original starter.
 - [Regression cases](Tools/Tests/test_task_scope.py) separate a quoted command from a request to execute it. The selector does not change host permissions or completion checks.
 
 ### Check desktop window controls automatically
 
-- Plain `verify --repo` and Core Desk diagnosis now check [desktop measurements](QUICKSTART.md#verify-desktop-controls) for registered and recognized projects. Missing controls, failed hit tests or effects, and missing or stale evidence block a pass. The CLI exits nonzero.
+- Plain `verify --repo` and Core Desk diagnosis now check [desktop measurements](Reference/Desktop.md#verify-desktop-controls) for registered and recognized projects. Missing controls, failed hit tests or effects, and missing or stale evidence block a pass. The CLI exits nonzero.
 - [Regression cases](Tools/Tests/test_desktop.py) cover both window states, development and packaged builds, documented close-only dialogs and unrelated projects. Host observations come from each project's own tests.
 
 ### Evaluate a usable project result
 
-- [FBK-040](Specification/SPECIFICATION.md#fbk-040--classify-root-causes-precisely) now connects delivery evidence to an actual use check and subsequent corrections. The optional [outcome command](QUICKSTART.md#assess-a-project-result) reads an existing private record. It makes no model calls and leaves [comparative impact](EVALUATION.md#using-real-project-results) unmeasured.
+- [FBK-040](Specification/SPECIFICATION.md#fbk-040--classify-root-causes-precisely) now connects delivery evidence to an actual use check and subsequent corrections. The optional [outcome command](Reference/Results.md#assess-a-project-result) reads an existing private record. It makes no model calls and leaves [comparative impact](EVALUATION.md#using-real-project-results) unmeasured.
 
 ### Verify totals from original quantities
 
@@ -169,7 +169,7 @@ Entries record integrated source changes and their evidence, not formal releases
 ### Recover original outcomes and run skipped checks
 
 - In the [ordinary chat instructions](CHATGPT.md), name each skipped check and call for its first run. Recompute before agreeing with a claim and check the opening answer against the conclusion.
-- Keep an acknowledged request pending when its result cannot be read. Restore access or obtain evidence for that exact request before considering a repeat. [Delivery guidance](QUICKSTART.md#reconcile-delivery) explains how to preserve that distinction during resumption.
+- Keep an acknowledged request pending when its result cannot be read. Restore access or obtain evidence for that exact request before considering a repeat. [Delivery guidance](Reference/Delivery.md#reconcile-delivery) explains how to preserve that distinction during resumption.
 - Identify each skipped check and its first run separately from fixes and retests. Check the distinction in the [ordinary chat instructions](CHATGPT.md) and [delivery tests](Tools/Tests/test_delivery.py).
 
 ### Keep feedback checks out of formatted answers

@@ -36,10 +36,10 @@ An assistant can get this right with or without the starter. To check what the a
 | I want to… | Open |
 | --- | --- |
 | Use ChatGPT for one chat, a project or all chats | [Setup and troubleshooting](CHATGPT.md#one-time-setup) |
-| Publish a downloadable app | [Check the name, first steps and download](QUICKSTART.md#verify-a-public-application-release) |
+| Publish a downloadable app | [Check the name, first steps and download](Reference/Release_and_Design.md#verify-a-public-application-release) |
 | Use Codex or another coding assistant in my repository | [Project setup](QUICKSTART.md#start-in-an-ai-host) and [example project instructions](Specification/Examples/AGENTS.md) |
 | Use another chat assistant | [Portable checklist](#portable-checklist) |
-| Keep preferences private | [Optional private context](QUICKSTART.md#optional-private-user-context) |
+| Keep preferences private | [Optional private context](Reference/Private_Context.md#optional-private-user-context) |
 | Maintain Agent Core itself | [Maintainer entry point](AGENTS.md) and [component map](#components) |
 
 For project work, follow the [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), the project's instructions and the [relevant standards](Engineering_Standards/README.md). Identify the authorized scope and observable result, run the project's checks and report what remains open. Ordinary use requires no specific model, Python environment, separate repository or paid service.
@@ -53,7 +53,7 @@ For project work, follow the [Agent Operations Specification (AOS)](Specificatio
 | [Starter on a local 4B model](EVALUATION.md#six-project-tasks-in-local-chats) | First passes fell from 5 to 0 in 18 pairs. [Eight held-out questions](EVALUATION.md#where-first-answers-changed) also regressed. |
 | [Optional host calculation](EVALUATION.md#computable-answers) | With three formulas supplied in advance, final passes rose from 24 to 33 on 72 drafts. [Replay the check locally](EVALUATION.md#replay-a-check-without-a-model) without a model. |
 
-Try [unseen tasks in matched chats](EVALUATION.md#check-real-tasks-before-expanding-the-starter) before expanding your setup. For [delegated work within a time window](Engineering_Standards/DEVELOPMENT.md#work-within-a-delegated-time-window), reserve time for verification and authorized integration. See [worker selection](Engineering_Standards/DEVELOPMENT.md#assign-independent-work), [independent reviews](QUICKSTART.md#cross-check-a-fixed-candidate) and [measurements of repeated checks](EVALUATION.md#two-complete-suites) when applicable.
+Try [unseen tasks in matched chats](EVALUATION.md#check-real-tasks-before-expanding-the-starter) before expanding your setup. For [delegated work within a time window](Engineering_Standards/DEVELOPMENT.md#work-within-a-delegated-time-window), reserve time for verification and authorized integration. See [worker selection](Engineering_Standards/DEVELOPMENT.md#assign-independent-work), [independent reviews](Reference/Parallel_Sessions.md#cross-check-a-fixed-candidate) and [measurements of repeated checks](EVALUATION.md#two-complete-suites) when applicable.
 
 ### Portable checklist
 
@@ -77,7 +77,7 @@ Use the [starter](CHATGPT.md#starter) in the assistant's saved instructions if a
 
 ## When can I evaluate a result?
 
-Try the first usable output and check one existing behavior at risk. After an export, reopen the saved file and check what you wanted to do with it. Keep the [first result and any corrections](QUICKSTART.md#assess-a-project-result) together. To learn whether Core made a difference, [compare equivalent tasks](EVALUATION.md#using-real-project-results).
+Try the first usable output and check one existing behavior at risk. After an export, reopen the saved file and check what you wanted to do with it. Keep the [first result and any corrections](Reference/Results.md#assess-a-project-result) together. To learn whether Core made a difference, [compare equivalent tasks](EVALUATION.md#using-real-project-results).
 
 ## Components
 
@@ -86,7 +86,7 @@ These advanced tools are optional. Choose one only when you need its capabilitie
 | Component | When to use it |
 | --- | --- |
 | [Agent Harness](Agent_Harness/) via the [Core CLI](Tools/core.py) | Prepare a rules snapshot, coordinate tasks or check a project against its acceptance criteria. |
-| [Core Desk](QUICKSTART.md#core-desk) | Inspect a local Git workspace, back up selected files or preview a restore in a desktop window. |
+| [Core Desk](Reference/Feedback.md#core-desk) | Inspect a local Git workspace, back up selected files or preview a restore in a desktop window. |
 | [Runtime](Runtime/README.md) | Give a cooperating executor explicit checkpoint, recovery and reviewed command interfaces. |
 | [Legacy Harness](Legacy_Harness/README.md) | Maintain a consumer bound to a historical contract at its approved revision. |
 
@@ -102,43 +102,43 @@ Keep Agent Harness and Runtime separate ([decision background](https://github.co
 | How can an executor resume or receive reviewed code? | Runtime manages explicit checkpoint transitions and can transport a reviewed artifact with `guard-render --delivery`. The artifact still needs authorization and execution evidence. |
 | Who decides whether to run or retry? | The host verifies permission and actual effects. Neither component schedules the other or intercepts a chat. |
 
-Combining the two would couple ordinary checks to executor state and host restrictions. Separate entry points keep those checks usable on their own. The host must pass and verify any shared evidence. Revisit the split if a consumer needs the same state transition in both places. Check changes with the [Core suites](QUICKSTART.md#verify-agent-core-changes) and [Runtime suites](Runtime/README.md#verify-the-runtime) independently.
+Combining the two would couple ordinary checks to executor state and host restrictions. Separate entry points keep those checks usable on their own. The host must pass and verify any shared evidence. Revisit the split if a consumer needs the same state transition in both places. Check changes with the [Core suites](Reference/Verification.md#verify-agent-core-changes) and [Runtime suites](Runtime/README.md#verify-the-runtime) independently.
 
 ### Entry points
 
 | Task | Flow |
 | --- | --- |
 | [Prepare context](CHATGPT.md#prepare-context-in-an-executor) | `Tools/core.py prepare --live` retrieves only the public Specification and source identity via [context.py](Agent_Harness/context.py). For a reviewed local revision, [git_source.py](Agent_Harness/git_source.py) reads committed objects. The host supplies project instructions and other authorized context separately. |
-| [Check a rendered interface](QUICKSTART.md#verify-a-rendered-design) | Share style values, check real controls and compare a desktop or responsive web view with its approved reference. |
-| [Choose guidance by task](QUICKSTART.md#choose-guidance-by-task) | The project hook adjusts reminders automatically. A host retaining verified rules can use `instructions --task-stdin`. Permissions and required checks stay in force. |
-| [Coordinate work](QUICKSTART.md#coordinate-a-substantial-change) | `Tools/core.py orchestrate` uses [orchestration.py](Agent_Harness/orchestration.py) to propose tasks and assess observations. The host controls dispatch. |
-| [Reconcile delivery](QUICKSTART.md#reconcile-delivery) | `Tools/core.py delivery` uses [delivery.py](Agent_Harness/delivery.py) to match evidence to the requested outcomes and target revisions. |
-| [Reuse project tests](QUICKSTART.md#reuse-a-project-test-receipt) | `Tools/core.py test-evidence` turns a saved test receipt into an [outcome](Agent_Harness/outcome.py) event and highlights regressions and persistent failures. |
-| [Check multiple results](QUICKSTART.md#check-several-saved-results-together) | `test-evidence-batch` checks the selected [receipts](Agent_Harness/receipts.py) against trusted digests in one invocation. [Reproduce the checks](QUICKSTART.md#reproduce-the-receipt-checks-with-synthetic-data) using temporary examples. |
-| [Return checked values directly](QUICKSTART.md#return-checked-values-directly) | Add `--answer` to `test-evidence` for a final JSON array of verdicts and counts. The host can forward it unchanged. |
-| [Measure read scaling](QUICKSTART.md#compare-equal-batches) | [delivery.py](Agent_Harness/delivery.py) compares serial and parallel timings. [worker_pool.py](Agent_Harness/worker_pool.py) scopes optional placement within disposable workers. |
+| [Check a rendered interface](Reference/Release_and_Design.md#verify-a-rendered-design) | Share style values, check real controls and compare a desktop or responsive web view with its approved reference. |
+| [Choose guidance by task](Reference/Feedback.md#choose-guidance-by-task) | The project hook adjusts reminders automatically. A host retaining verified rules can use `instructions --task-stdin`. Permissions and required checks stay in force. |
+| [Coordinate work](Reference/Planning.md#coordinate-a-substantial-change) | `Tools/core.py orchestrate` uses [orchestration.py](Agent_Harness/orchestration.py) to propose tasks and assess observations. The host controls dispatch. |
+| [Reconcile delivery](Reference/Delivery.md#reconcile-delivery) | `Tools/core.py delivery` uses [delivery.py](Agent_Harness/delivery.py) to match evidence to the requested outcomes and target revisions. |
+| [Reuse project tests](Reference/Results.md#reuse-a-project-test-receipt) | `Tools/core.py test-evidence` turns a saved test receipt into an [outcome](Agent_Harness/outcome.py) event and highlights regressions and persistent failures. |
+| [Check multiple results](Reference/Results.md#check-several-saved-results-together) | `test-evidence-batch` checks the selected [receipts](Agent_Harness/receipts.py) against trusted digests in one invocation. [Reproduce the checks](Reference/Results.md#reproduce-the-receipt-checks-with-synthetic-data) using temporary examples. |
+| [Return checked values directly](Reference/Results.md#return-checked-values-directly) | Add `--answer` to `test-evidence` for a final JSON array of verdicts and counts. The host can forward it unchanged. |
+| [Measure read scaling](Reference/Parallel_Sessions.md#compare-equal-batches) | [delivery.py](Agent_Harness/delivery.py) compares serial and parallel timings. [worker_pool.py](Agent_Harness/worker_pool.py) scopes optional placement within disposable workers. |
 | [Check an exact text answer](CHATGPT.md#verify-a-computable-answer) | [verified_output.py](Agent_Harness/verified_output.py) compares a draft with calculations, file measurements or exit statuses supplied by an executor. [Check source quantities](CHATGPT.md#check-totals-against-the-original-quantities) and see the [measured effect](EVALUATION.md#checking-source-quantities). |
 | [Ask a chat client to check automatically](CHATGPT.md#automatic-checks-in-chat) | The optional [skill](Skills/verify-exact-output/SKILL.md) or a built-in calculator can check a fully specified answer. For [saved test results](CHATGPT.md#check-saved-test-results-automatically), use the receipt skill. See [what each client actually showed](EVALUATION.md#automatic-checks-in-chat). |
 | [Restore native checks on Windows](CHATGPT.md#restore-native-checks-on-windows) | Test sandbox startup and [verify that the installed calculator ran](EVALUATION.md#native-windows-checks) in the existing CLI. |
 | [Check a read-only CLI reply in the caller](CHATGPT.md#check-a-read-only-cli-reply) | [check_cli](Agent_Harness/cli_check.py) can compare a single structured draft with supplied data without asking the CLI to launch a calculator. See [measurements and limits](EVALUATION.md#checking-in-the-cli-caller). |
 | Validate shared inputs | [contracts.py](Agent_Harness/contracts.py) provides request and receipt checks shared by delivery, orchestration and verification. |
-| [Review corrections](QUICKSTART.md#respond-to-corrections) | In a configured local host, [prompt and stop handlers](Agent_Harness/feedback_hook.py) supplement the written feedback rule. |
-| [Inspect local work](QUICKSTART.md#review-a-project-change) | [Core Desk](Tools/core_desk.py) and the CLI commands `verify --repo`, `protect` and `recover` use [workspace.py](Agent_Harness/workspace.py). Project diagnosis includes [desktop verification](QUICKSTART.md#verify-desktop-controls) through [desktop.py](Agent_Harness/desktop.py). Test replay needs a reviewed receipt and candidate. [feedback.py](Agent_Harness/feedback.py) reviews selected observations offline. |
+| [Review corrections](Reference/Feedback.md#respond-to-corrections) | In a configured local host, [prompt and stop handlers](Agent_Harness/feedback_hook.py) supplement the written feedback rule. |
+| [Inspect local work](Reference/Project_Review.md#review-a-project-change) | [Core Desk](Tools/core_desk.py) and the CLI commands `verify --repo`, `protect` and `recover` use [workspace.py](Agent_Harness/workspace.py). Project diagnosis includes [desktop verification](Reference/Desktop.md#verify-desktop-controls) through [desktop.py](Agent_Harness/desktop.py). Test replay needs a reviewed receipt and candidate. [feedback.py](Agent_Harness/feedback.py) reviews selected observations offline. |
 | [Stage builds](Engineering_Standards/BUILD.md#reduce-clone-update-and-repeat-build-time) | [build.py](Agent_Harness/build.py) provides Git and package helpers for approved project integrations. |
-| [Verify Core](QUICKSTART.md#verify-agent-core-changes) | `Tools/core.py verify` calls [verification.py](Agent_Harness/verification.py) for file loss, checkout paths, committed inputs, context, the [Specification validator](Specification/Tools/) and the [Specification](Specification/Tests/) and [Core](Tools/Tests/) regression suites. |
+| [Verify Core](Reference/Verification.md#verify-agent-core-changes) | `Tools/core.py verify` calls [verification.py](Agent_Harness/verification.py) for file loss, checkout paths, committed inputs, context, the [Specification validator](Specification/Tools/) and the [Specification](Specification/Tests/) and [Core](Tools/Tests/) regression suites. |
 | [Use Runtime](Runtime/README.md#source-integration-and-operational-acceptance) | `python -B -m Runtime --help` lists the separate CLI. Check operating conditions before activating any executor. |
 
 The boundary between context, execution and checks follows three reviewed examples. [Codex invokes hooks from turn code](https://github.com/openai/codex/blob/db3c65335f0883a4692eb24dec68b0821f8879fa/codex-rs/core/src/session/turn.rs#L1112-L1133). [The Agents SDK has blocking input guardrails in its runner](https://github.com/openai/openai-agents-python/blob/50ab945f5a32b7cb41b799415354f34798536f04/src/agents/run.py#L1076-L1100). [Aider invokes checks after editing](https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py#L1598-L1625). These are implementation references. In Core, the local Python command and optional manual workflow invoke the same checks. A chat host is responsible for calling context preparation and supplying its result to the model.
 
 ## Language and names
 
-Public guides use English for people adopting or maintaining Agent Core. Keep localized examples where they test language-specific behavior. [Core Desk](QUICKSTART.md#core-desk) keeps its Korean controls so existing users can follow familiar labels. Instructions quote those labels alongside English descriptions.
+Public guides use English for people adopting or maintaining Agent Core. Keep localized examples where they test language-specific behavior. [Core Desk](Reference/Feedback.md#core-desk) keeps its Korean controls so existing users can follow familiar labels. Instructions quote those labels alongside English descriptions.
 
 The project is **Agent Core** and its repository is `hj94choi/Agent_Core`. Keep the [established names](Engineering_Standards/DIRECTORY.md#agent-core-repository-naming), including the Python packages `Agent_Harness` and `Runtime`. Renaming them for style would break imports, scripts and pinned paths without changing behavior.
 
 ## Path migration
 
-For current checkouts use the exact paths in the component and entry point tables. Previous `agent_harness/`, `Harness/`, `tools/`, `Specification/tools/`, `Specification/tests/`, `Specification/examples/` and `tools/tests/` paths belong to earlier revisions. The historical validator `validate_protocol.py` and test module `test_validate_protocol.py` were renamed to `validate_specification.py` and `test_validate_specification.py`. Historical links and pinned integrations must retain their original paths. Update callers, scripts and imports together. Do not copy a second implementation or assume a case-only rename is safe in an existing Windows checkout. Follow the [checkout transition guidance](QUICKSTART.md#checkout-path-transition) and [reviewed-move audit guidance](CHATGPT.md#review-python-cleanup).
+For current checkouts use the exact paths in the component and entry point tables. Previous `agent_harness/`, `Harness/`, `tools/`, `Specification/tools/`, `Specification/tests/`, `Specification/examples/` and `tools/tests/` paths belong to earlier revisions. The historical validator `validate_protocol.py` and test module `test_validate_protocol.py` were renamed to `validate_specification.py` and `test_validate_specification.py`. Historical links and pinned integrations must retain their original paths. Update callers, scripts and imports together. Do not copy a second implementation or assume a case-only rename is safe in an existing Windows checkout. Follow the [checkout transition guidance](Reference/Verification.md#checkout-path-transition) and [reviewed-move audit guidance](CHATGPT.md#review-python-cleanup).
 
 ## Status and licensing
 
@@ -147,9 +147,9 @@ The [AOS version](Specification/SPECIFICATION.md) identifies the rules. Tools an
 | Scope | Evidence and limits |
 | --- | --- |
 | First use | [Unaided setup by a first-time reader](https://github.com/hj94choi/Agent_Core/issues/39) and [wider user testing](https://github.com/hj94choi/Agent_Core/issues/46) remain unverified. |
-| Local tests | [Fast checks](QUICKSTART.md#fast-checks) give early feedback. See [Contributing](CONTRIBUTING.md) for full checks, including the separate Runtime suite. |
-| Windows desktop | [Desk tests](Tools/Tests/test_feedback.py) cover selected actions. Opening `Core_Desk.cmd` and using the [desktop controls](QUICKSTART.md#core-desk) require a separate host check. |
-| Windows checkout | [Path tests](Tools/Tests/test_chat_context.py) check spelling. Verify an actual [checkout transition](QUICKSTART.md#checkout-path-transition) separately on the target filesystem. |
+| Local tests | [Fast checks](Reference/Verification.md#fast-checks) give early feedback. See [Contributing](CONTRIBUTING.md) for full checks, including the separate Runtime suite. |
+| Windows desktop | [Desk tests](Tools/Tests/test_feedback.py) cover selected actions. Opening `Core_Desk.cmd` and using the [desktop controls](Reference/Feedback.md#core-desk) require a separate host check. |
+| Windows checkout | [Path tests](Tools/Tests/test_chat_context.py) check spelling. Verify an actual [checkout transition](Reference/Verification.md#checkout-path-transition) separately on the target filesystem. |
 | Windows execution | [Runtime checks](Runtime/README.md#verify-the-runtime) must confirm ordinary checkpoint writes and generic dispatch stay unavailable. The [pilot](Runtime/test_windows_pilot.py) uses synthetic fixtures. The [Windows comparison](EVALUATION.md#parallel-review) also covers interrupted monitoring of a real child process. Production execution remains unverified. |
 | Hosted checks | Start locally. The optional [workflow](.github/workflows/core-verification.yml) requires [Owner approval](Engineering_Standards/DEVELOPMENT.md#github-actions-and-availability-local-first) for manual dispatch. Check the result for the exact candidate. |
 

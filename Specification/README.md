@@ -27,7 +27,7 @@ Follow all applicable rules at the designated revision.
 - [VIS-010](SPECIFICATION.md#vis-010--separate-observed-visuals-from-guesses) Visuals — inspect rendered layouts
 - [NUM-010](SPECIFICATION.md#num-010--check-calculations-and-numeric-claims) Arithmetic — verify totals and adjustments
 - [FIN-030](SPECIFICATION.md#fin-030--verify-outputs-and-distinguish-delivery-states) Delivery — reconcile original outcomes
-- [FBK-040](SPECIFICATION.md#fbk-040--classify-root-causes-precisely) Feedback — investigate mistakes and recurrence, [assess a project result](../QUICKSTART.md#assess-a-project-result)
+- [FBK-040](SPECIFICATION.md#fbk-040--classify-root-causes-precisely) Feedback — investigate mistakes and recurrence, [assess a project result](../Reference/Results.md#assess-a-project-result)
 
 ## Maintainer checks
 

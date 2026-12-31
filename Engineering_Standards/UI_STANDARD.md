@@ -8,7 +8,7 @@ For a new or changed interface, identify each affected role in the content area,
 
 For desktop work, [resolve the title bar](#desktop-window-controls) for each affected window before implementation, including dialogs and companion windows. Include the frame in the acceptance criteria even if the framework draws it. Inventory affected [pull-downs and appearance controls](#pull-down-and-appearance-checks) at the same time. Use the current reviewed Core workspace check across projects. No extra prompt or project instruction is needed.
 
-Before a desktop build on a managed host, [align the shared verifier](../QUICKSTART.md#automatic-desktop-verifier-refresh) with the verified local source automatically. Confirm the installed contents even if the version string matches. Keep independent pinned checks in place.
+Before a desktop build on a managed host, [align the shared verifier](../Reference/Desktop.md#automatic-desktop-verifier-refresh) with the verified local source automatically. Confirm the installed contents even if the version string matches. Keep independent pinned checks in place.
 
 For a focused fix, preserve the accepted layout outside the affected path. For a redesign, separate the principles users rely on from the presentation they want to change. Compare the current view, a small refinement and a different interaction with the same representative content. Look for one relevant improvement in current platform guidance or comparable products. Record the source, date and reason for adopting or rejecting it. Keep personal preferences in their approved context.
 
@@ -88,13 +88,19 @@ Name the task the user finds difficult, such as matching a value to its heading 
 - **Preserve meaning.** Reuse accessible state cues. If color alone is insufficient, consider a compact shape with an accessible name. Keep unrelated fields free of duplicate labels. On translucent surfaces, check boundaries against bright, dark and busy backgrounds with fills and markers present. Inspect inherited opacity, clipping and scaling. Keep guides distinct from active regions.
 
 
+## Desktop verifier alignment
+
+On hosts with automatic Core and desktop updates, align the shared verifier with the verified local revision during synchronization. On older hosts check automatically at project entry and before desktop builds. Follow the [reviewed offline refresh procedure](../Reference/Desktop.md#automatic-desktop-verifier-refresh) within existing authority. Preserve local edits, pinned checks and machine trust. Report a verifier failure separately from source freshness.
+
 ## Desktop window controls
+
+Before implementation, resolve the title bar against applicable project and owner references. Check each action separately from the content area. Confirm visible bounds, hit targets and actual effects in the running application and each applicable packaged build. Explain intentional omissions. Missing evidence leaves the affected action unverified and must fail the project check automatically.
 
 Start with the window's intended behavior and the approved design for its role. A matching project or owner reference already selects the caption style. Apply it without waiting for the request to repeat it. Use native controls where the platform requires them or no design is specified. Record the reason for any departure, including accessibility constraints.
 
 For a resizable main window, expect minimize, maximize, restore and close. List the expected actions before inspecting the implementation. Account for each action, even when maximize and restore share a button. Document exceptions by role, such as a fixed dialog with only a close button or an application that closes to the tray.
 
-Include these checks in the regular project build or test command. Fail it on a missing control, a blocked or empty target, or an action with the wrong effect. Record each window and applicable build before measuring them. Use [desktop verification](../QUICKSTART.md#verify-desktop-controls) to reject incomplete or stale measurements. Exercise one omission per action and a correct window in regression tests.
+Include these checks in the regular project build or test command. Fail it on a missing control, a blocked or empty target, or an action with the wrong effect. Record each window and applicable build before measuring them. Use [desktop verification](../Reference/Desktop.md#verify-desktop-controls) to reject incomplete or stale measurements. Exercise one omission per action and a correct window in regression tests.
 
 ### Custom title bars
 
@@ -137,7 +143,7 @@ Keep the number, suffix and step controls in one field. Reserve a trailing area 
 
 In each supported theme and display scale, sample rendered pixels inside each target independently of its border. Reject a blank, clipped, reversed or indistinguishable arrow even when clicking changes the value. Check the two targets separately. Click up and down, repeat with the arrow keys and try to go beyond both limits. Include fractional steps and negative values where supported. Check button corners on the rendered background and focus outline. Include a working control with a missing arrow and a correctly sized button with a circular hover fill as failing regressions.
 
-Use the [desktop interaction check](../QUICKSTART.md#verify-desktop-interactions) with the normal project tests. Record custom controls explicitly when source detection misses them. Keep visual comparisons independent of the widget's own style constants.
+Use the [desktop interaction check](../Reference/Desktop.md#verify-desktop-interactions) with the normal project tests. Record custom controls explicitly when source detection misses them. Keep visual comparisons independent of the widget's own style constants.
 
 ### Pull-down and appearance checks
 
@@ -145,7 +151,7 @@ Use a single centered downward chevron in the trailing area of the field. Reserv
 
 For [appearance modes](#appearance-modes-and-shared-dark-reference-tokens), inspect both the settings control and the rendered application. Compare independently sampled colors in the main view, settings, popups and other affected surfaces, including hidden windows when reopened. Keep the application running. Explicit Light and Dark choices must remain active when the system appearance changes. System must follow both transitions without restarting or reselecting it. Exercise the notification path with an isolated event source. Record simulated and real host coverage separately in the existing test log. Leave machine settings untouched.
 
-Run the current reviewed Core [desktop check](../QUICKSTART.md#verify-desktop-interactions) on the project after its normal tests. It detects common controls automatically and requires evidence for each detected category on every build. Keep any required older caption check. If a pinned tool only checks window buttons, also run the current check. Use the reviewed shared installation when available. For custom controls or missed detections, register the interactions explicitly. A missing check or an older caption-only result leaves interactions unverified.
+Run the current reviewed Core [desktop check](../Reference/Desktop.md#verify-desktop-interactions) on the project after its normal tests. It detects common controls automatically and requires evidence for each detected category on every build. Keep any required older caption check. If a pinned tool only checks window buttons, also run the current check. Use the reviewed shared installation when available. For custom controls or missed detections, register the interactions explicitly. A missing check or an older caption-only result leaves interactions unverified.
 
 ## Interaction and accessibility
 
@@ -177,7 +183,7 @@ Store style resources within the owning package. Preserve technology-native reso
 
 ## Verification
 
-Use the [rendered design check](../QUICKSTART.md#verify-a-rendered-design) for project UI changes. It compares [shared style values](Design_Tokens.json), rendered views and interaction measurements with reviewed expectations. Run it alongside the project's existing tests. Treat a failing or unobserved view as incomplete. A passing result covers the measured cases only.
+Use the [rendered design check](../Reference/Release_and_Design.md#verify-a-rendered-design) for project UI changes. It compares [shared style values](Design_Tokens.json), rendered views and interaction measurements with reviewed expectations. Run it alongside the project's existing tests. Treat a failing or unobserved view as incomplete. A passing result covers the measured cases only.
 
 For desktop windows, check **every** expected [window control](#desktop-window-controls) separately in the development build and each applicable packaged build. Record the build, window, state, scale, expected target and observed result.
 
