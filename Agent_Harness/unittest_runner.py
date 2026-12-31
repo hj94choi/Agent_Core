@@ -15,6 +15,33 @@ def cases(suite):
             yield item
 
 
+def only_when(condition, reason):
+    """Declare a host requirement for a Core test class or method."""
+    if type(condition) is not bool or not isinstance(reason, str) or not reason.strip():
+        raise ValueError("Expected a host condition and a reason")
+
+    def mark(item):
+        if not condition:
+            item.__core_not_applicable__ = reason
+        return item
+
+    return mark
+
+
+def applicable(suite):
+    """Partition discovery before planning. Do not reinterpret unittest skips."""
+    included, excluded = unittest.TestSuite(), []
+    for test in cases(suite):
+        method = getattr(test, getattr(test, "_testMethodName", ""), None)
+        reason = (getattr(method, "__core_not_applicable__", None)
+                  or getattr(type(test), "__core_not_applicable__", None))
+        if reason:
+            excluded.append((test.id(), reason))
+        else:
+            included.addTest(test)
+    return included, excluded
+
+
 class ObservedResult(unittest.TextTestResult):
     """A clean error list alone cannot establish that a test finished."""
 

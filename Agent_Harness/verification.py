@@ -17,7 +17,7 @@ from .contracts import (ROLE_NAMES, _COUNTERS, _names, _unique_fields,
                         _valid_report, checked_outcomes)
 from .git_source import SourceError, blob_batch, git, git_bytes, resolve_commit
 from .receipts import baseline_receipt, compare_outcomes
-from .unittest_runner import cases, run_suite
+from .unittest_runner import applicable, cases, run_suite
 
 
 VALIDATOR = "Specification/Tools/validate_specification.py"
@@ -234,6 +234,9 @@ def run_checks(root, baseline):
     for directory in ("Specification/Tests", "Tools/Tests"):
         print(f"Running {directory}", flush=True)
         tests = unittest.TestLoader().discover(str(root / directory))
+        tests, excluded = applicable(tests)
+        for name, reason in excluded:
+            print(f"NOT APPLICABLE {name}: {reason}", flush=True)
         _, code = run_suite(tests, [test.id() for test in cases(tests)])
         if code:
             print(f"FAIL mandatory tests in {directory}", file=sys.stderr)
