@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from Agent_Harness.feedback_runtime import stage_unicode_extension
+from Agent_Harness.unittest_runner import only_when
 
 
 class UnicodeStaging(unittest.TestCase):
@@ -69,16 +70,16 @@ class UnicodeStaging(unittest.TestCase):
         self.assertFalse((self.root / self.source.name).exists())
 
 
-@unittest.skipUnless(sys.platform == "win32" and sys.version_info[:2] == (3, 12),
-                     "Standard Windows CPython 3.12 layout")
+@only_when(sys.platform == "win32" and sys.version_info[:2] == (3, 12)
+           and (Path(sys.executable).resolve().parent / "DLLs" / "unicodedata.pyd").is_file(),
+           "Standard Windows CPython 3.12 layout")
 class WindowsUnicode(unittest.TestCase):
     def test_installed_extension_matches_active_interpreter(self):
         import unicodedata
 
         module = Path(unicodedata.__file__).resolve()
         source = Path(sys.executable).resolve().parent / "DLLs" / "unicodedata.pyd"
-        if not source.is_file() or not source.samefile(module):
-            self.skipTest("The running interpreter uses a different extension layout")
+        self.assertTrue(source.samefile(module))
         with tempfile.TemporaryDirectory() as tmp:
             pin = sha256(module.read_bytes()).hexdigest()
             path = stage_unicode_extension(Path(tmp).resolve(), expected_sha256=pin)

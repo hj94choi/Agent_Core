@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from Agent_Harness import feedback_release as release
 from Agent_Harness.feedback_runtime import stage_unicode_extension
+from Agent_Harness.unittest_runner import only_when
 
 
 class ReleaseTests(unittest.TestCase):
@@ -115,7 +116,7 @@ class ReleaseTests(unittest.TestCase):
             with patch.object(release, "_signer", return_value=chain), self.assertRaises(ValueError):
                 release._publisher(self.package)
 
-    @unittest.skipUnless(sys.platform == "win32", "Windows trust API")
+    @only_when(sys.platform == "win32", "Windows trust API")
     def test_windows_rejects_unsigned_file(self):
         with self.assertRaisesRegex(ValueError, "Untrusted Windows signature"):
             release._publisher(self.package)
