@@ -89,7 +89,7 @@ def context(text):
     return dict(hookSpecificOutput=dict(hookEventName="UserPromptSubmit", additionalContext=text))
 
 
-def handle(event, repo, store):
+def handle(event, repo, store, *, check=None):
     if type(event) is not dict or event.get("hook_event_name") not in ("UserPromptSubmit", "Stop"):
         raise ValueError
     for key in ("cwd", "session_id", "turn_id"):
@@ -102,6 +102,13 @@ def handle(event, repo, store):
     _location(repo, store)
     submit = event["hook_event_name"] == "UserPromptSubmit"
     proof = _key(["prompt-review", event["session_id"], event["turn_id"]])
+
+    def gate(result, *, limited=False):
+        if check is None:
+            return result
+        from .completion_gate import apply
+        return apply(event, repo, store, check, result, limited=limited)
+
     if submit:
         prompt = event.get("prompt")
         if type(prompt) is not str:
@@ -111,9 +118,9 @@ def handle(event, repo, store):
                 r"(?:중단|그만|멈춰|stop|그만해|작업.{0,5}중단해|더\s*진행하지\s*마|답하지\s*마|\bstop (?:now|working)\b|do not continue)[.!。\s]*$",
                 prompt, re.IGNORECASE):
             feedback_scope.submit(store, cwd, event, "cancel the task", [])
-            return {}
+            return gate({}, limited=True)
         if not prompt.strip() or feedback_scope.LIMIT.search(clean) or feedback_items.LIMIT_SCOPE.search(clean):
-            return context(SCREEN)
+            return gate(context(SCREEN), limited=True)
         signals = cues(prompt)
         if feedback_scope.REPORT.search(clean) or feedback_items.EXTRA_CUE.search(clean):
             signals.append("follow-through")
@@ -125,7 +132,7 @@ def handle(event, repo, store):
             hint += f" Reconcile {len(targets)} possible items individually, including checks or concrete blockers."
         level, extra = task_scope.route(prompt, minimum="thorough" if signals or hint else "light")
         if not signals:
-            return context(task_scope.reminder(level) + hint + extra)
+            return gate(context(task_scope.reminder(level) + hint + extra))
         if not reported(repo, store, proof):
             if Path(git(repo, "rev-parse", "--show-toplevel").strip()).resolve() != repo:
                 raise SourceError("Select the project root.")
@@ -135,8 +142,8 @@ def handle(event, repo, store):
             record(repo, store, item)
             if not reported(repo, store, proof):
                 raise SourceError("Intake could not be verified.")
-        return context("REVIEW: possible correction flagged for this turn. " + SCREEN + hint
-                       + " " + task_scope.FOCUS[level] + extra)
+        return gate(context("REVIEW: possible correction flagged for this turn. " + SCREEN + hint
+                            + " " + task_scope.FOCUS[level] + extra))
     active, answer = event.get("stop_hook_active"), event.get("last_assistant_message")
     if type(active) is not bool or (answer is not None and type(answer) is not str):
         raise ValueError
@@ -144,14 +151,18 @@ def handle(event, repo, store):
     if reported(repo, store, proof) and not addressed(answer):
         result = (dict(systemMessage="FBK-040 REVIEW: response coverage uncertain. No further continuation.")
                   if active else dict(decision="block", reason=RECHECK))
-    return feedback_scope.finish(store, cwd, event, result)
+    return gate(feedback_scope.finish(store, cwd, event, result))
 
 
-def configuration(root, repo, store):
+def configuration(root, repo, store, *, check=None):
     _location(repo, store)
     # Commands contain only the administrator-selected paths, never event data.
     args = [sys.executable, "-I", "-B", str(root / "Tools/core.py"), "feedback-hook",
             "--repo", str(repo), "--observations", str(store)]
+    if check is not None:
+        if not check:
+            raise ValueError("Missing command")
+        args.extend(["--check", *check])
     if any(any(ord(c) < 32 for c in item) for item in args):
         raise ValueError
     if os.name == "nt":
@@ -159,10 +170,15 @@ def configuration(root, repo, store):
             return "'" + arg.replace("'", "''") + "'"
         command = (f"& {quote(args[0])} -I -B {quote(args[3])} feedback-hook "
                    f"--repo {quote(args[6])} --observations {quote(args[8])}")
+        if check:
+            command += " --check " + " ".join(map(quote, check))
     else:
         command = shlex.join(args)
-    handler = dict(type="command", command=command, timeout=10)
-    return dict(hooks={name: [dict(hooks=[handler])] for name in ("UserPromptSubmit", "Stop")})
+
+    def handler(name):
+        timeout = (600 if name == "Stop" else 60) if check else 10
+        return dict(type="command", command=command, timeout=timeout)
+    return dict(hooks={name: [dict(hooks=[handler(name)])] for name in ("UserPromptSubmit", "Stop")})
 
 
 def main(args, root):
@@ -173,14 +189,17 @@ def main(args, root):
         store = args.observations.resolve(strict=True)
         if not repo.is_dir():
             raise ValueError
+        check = args.check
+        if args.mode == "completion-gate" and check[:1] == ["--"]:
+            check = check[1:]
         if generate:
-            result = configuration(root, repo, store)
+            result = configuration(root, repo, store, check=check)
         else:
             data = sys.stdin.buffer.read(LIMIT + 1)
             if len(data) > LIMIT:
                 raise ValueError
             event = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
-            result = handle(event, repo, store)
+            result = handle(event, repo, store, check=check)
     except (OSError, ValueError, TypeError, RuntimeError, sqlite3.Error):
         if generate:
             print("Check the trusted project and separate observation directory.", file=sys.stderr)
