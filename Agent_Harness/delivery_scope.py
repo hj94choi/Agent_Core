@@ -57,9 +57,9 @@ class Intakes:
     def _binding(self, db, turn=None):
         if turn is not None:
             _require(_text(turn) and len(turn) <= 256, "Missing host turn")
-            return db.execute("SELECT rowid,pin,limited FROM bindings WHERE session=? AND turn=?",
+            return db.execute("SELECT rowid,pin,limited,turn FROM bindings WHERE session=? AND turn=?",
                               (self.session, _digest(turn))).fetchone()
-        return db.execute("SELECT rowid,pin,limited FROM bindings WHERE session=? ORDER BY rowid DESC LIMIT 1",
+        return db.execute("SELECT rowid,pin,limited,turn FROM bindings WHERE session=? ORDER BY rowid DESC LIMIT 1",
                           (self.session,)).fetchone()
 
     def _read(self, db, pin):
@@ -138,23 +138,59 @@ class Intakes:
             # Standalone CLI use before the first host submission.
             db.execute("INSERT INTO bindings VALUES(?,?,?,0)", (self.session, "", pin))
         else:
-            position, original, limited = current
+            position, original, limited, _ = current
             _require(not limited and original in (None, pin), "Reconcile existing intake")
             db.execute("UPDATE bindings SET pin=? WHERE rowid=?", (pin, position))
 
-    def record(self, request, *, initial):
+    @staticmethod
+    def _plan(request, initial):
         _fields(request, ("plan", "targets", "receipts", "control"))
-        pin = commitment(request["plan"], request["targets"])
+        if initial:
+            _require(request["receipts"] == {} and request["control"] == "continue",
+                     "Start with an empty accepted plan")
+        return commitment(request["plan"], request["targets"])
+
+    def _follow_up(self, db, pin):
+        _require(db is not None and self._exists(db, "bindings"), "Missing host turn")
+        current = self._binding(db)
+        _require(current and current[3] and not current[2], "Expected an unrestricted host turn")
+        prior = self._read(db, current[1])
+        _require(prior and prior[1] == "COMPLETE" and prior[2] == prior[3] and not prior[4],
+                 "Reconcile the original intake first")
+        _require(not self._read(db, pin), "A follow-up requires a new commitment")
+        self._check_idle(db)
+        # Include the turn even when a newer submission resumed the same plan.
+        return current, _digest(["follow-up-v1", self.session, current[3], prior[0], prior[5], pin])
+
+    def _check_idle(self, db):
+        busy = db.execute("SELECT 1 FROM tasks WHERE session=? AND busy=1", (self.session,)).fetchone()
+        _require(not busy, "Reconcile running or uncertain work first")
+
+    def follow_up_key(self, request):
+        """Bind a proposed continuation to its completed predecessor. Grants no authority."""
+        pin = self._plan(request, True)
+        with self._open() as db:
+            return self._follow_up(db, pin)[1]
+
+    def record(self, request, *, initial, follow_up=None):
+        pin = self._plan(request, initial)
         with self._open(write=True) as db:
             old = self._read(db, pin)
-            if initial:
-                _require(not request["receipts"] and request["control"] == "continue",
-                         "Start with an empty accepted plan")
+            if follow_up is not None:
+                _require(initial, "A follow-up starts with a new intake")
+                current, expected = self._follow_up(db, pin)
+                _require(expected == follow_up, "Stale follow-up selection")
+                # Append the link, change the active selection and start the new
+                # record in one transaction. The previous task stays addressable.
+                db.execute("CREATE TABLE IF NOT EXISTS follow_ups (session TEXT, turn TEXT, previous TEXT, "
+                           "child TEXT, PRIMARY KEY(session,child))")
+                db.execute("INSERT INTO follow_ups VALUES(?,?,?,?)", (self.session, current[3], current[1], pin))
+                db.execute("UPDATE bindings SET pin=? WHERE rowid=?", (pin, current[0]))
+            elif initial:
                 self._bind(db, pin)
                 if old:
                     return old  # Never reset a stopped, incomplete or completed task.
-                busy = db.execute("SELECT 1 FROM tasks WHERE session=? AND busy=1", (self.session,)).fetchone()
-                _require(not busy, "Reconcile running or uncertain work first")
+                self._check_idle(db)
             else:
                 active = self._binding(db)
                 _require(old and (not active or (active[1] == pin and not active[2])),
