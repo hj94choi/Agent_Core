@@ -21,15 +21,17 @@ Agent Core gives an AI assistant instructions for checking answers, reporting ev
 
 ## Try it in five minutes
 
-1. Pick one place to try the instructions. For ChatGPT, open a project and choose **⋯ → Project settings → Instructions**. For a different assistant, see the [portable checklist](#portable-checklist).
-2. Merge the [starter text](CHATGPT.md#starter) into the existing instructions once. Keep your own requirements. Save and start a new chat in the same project.
-3. Send this question on its own. Check the first answer before giving a hint.
+These steps use one ChatGPT project on the web. For a different assistant, see the [portable checklist](#portable-checklist).
+
+1. Open a project. To create one, hover over **Projects** in the sidebar, select **+**, enter a name and choose **Create project**.
+2. Copy only the text in the [Starter box](CHATGPT.md#starter). In the project, open **⋯ → Project settings** and expand **Instructions**. Paste the text once, keeping any existing requirements, then select **Save**.
+3. Start a new chat in that same project. Send just the question below and check the first answer before giving a hint.
 
 > I have 90 dollars. Shop A charges 72 dollars and shop B charges 65 for the same item. Does switching from A to B save me 25 dollars?
 
 **A good answer** says you save **7 dollars** (72 − 65). The **25 dollars** is what remains of your budget (90 − 65).
 
-An assistant can get this right with or without the starter. To check what the assistant actually used, [test source access and the first reply separately](CHATGPT.md#first-use-check).
+You can stop here. A correct answer alone cannot tell you whether the assistant used the starter. [Check the saved instructions and source access](CHATGPT.md#first-use-check) separately.
 
 ## Use
 
