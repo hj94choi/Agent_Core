@@ -156,12 +156,15 @@ def load(raw):
     return rows
 
 
+SUSPENDED = -1
+
+
 def suspend_handoff(store, cwd, event):
     """Honor a later limit on this turn without dismissing any named work."""
     db = store / "feedback-scope-v1.sqlite3"
     if checked(db):
         with closing(sqlite3.connect(db.as_uri() + "?mode=rw", uri=True, timeout=0.35)) as con, con:
-            con.execute("UPDATE turns SET auto=0 WHERE session=? AND id=? AND auto<>0", keys(event, cwd))
+            con.execute("UPDATE turns SET auto=? WHERE session=? AND id=?", (SUSPENDED, *keys(event, cwd)))
 
 
 def submit(store, cwd, event, clean, groups):
@@ -239,6 +242,8 @@ def submit(store, cwd, event, clean, groups):
             con.execute("INSERT INTO origins VALUES(?,?)", (turn, source))
         con.execute("DELETE FROM turns WHERE rowid IN (SELECT rowid FROM turns ORDER BY rowid DESC LIMIT -1 OFFSET 256)")
         auto, count, report = con.execute("SELECT auto,resume,report FROM turns WHERE id=?", (turn,)).fetchone()
+        if auto == SUSPENDED:
+            return ""
         hint = HINT if auto in (1, 2) or report or count else ""
         if auto and (goal or auto == 2):
             hint += GOAL_HINT
@@ -266,8 +271,8 @@ def resumed_items(store, cwd, event):
     with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=0.35)) as con:
         if not _origin(con, turn):
             return None
-        row = con.execute("SELECT items FROM turns WHERE session=? AND id=? AND resume>0",
-                          (session, turn)).fetchone()
+        row = con.execute("SELECT items FROM turns WHERE session=? AND id=? AND resume>0 AND auto<>?",
+                          (session, turn, SUSPENDED)).fetchone()
     return (bytes.fromhex(session), load(row[0])) if row else None
 
 
@@ -296,6 +301,8 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
         if not row:
             return result
         auto, raw, resumed, report = row
+        if auto == SUSPENDED:
+            return result
         groups = load(raw)
         origin = _origin(con, turn) if resumed else None
         if resumed and not origin:

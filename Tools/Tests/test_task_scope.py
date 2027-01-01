@@ -64,6 +64,14 @@ class TaskScope(unittest.TestCase):
                 submit(limit, str(turn))
                 self.assertEqual(finish("Should I run the tests?", str(turn)), {})
             self.assertIn("handoff", finish("Should I run the tests?", "english")["reason"])
+            for i, limit in enumerate(("Ask me first.", "Pause until I confirm.", "Only explain.")):
+                turn = "goal" + str(i)
+                submit("Goal: fix the build and verify the upgrade.", turn)
+                submit(limit, turn)
+                self.assertEqual(finish("Approval is pending. Should I continue?", turn), {})
+                self.assertEqual(finish("Paused as requested.", turn), {})
+                again = submit("continue", "resume" + str(i))
+                self.assertIn("2 earlier unresolved", again["hookSpecificOutput"]["additionalContext"])
 
     def test_selects_work_by_effect_across_languages(self):
         examples = {
