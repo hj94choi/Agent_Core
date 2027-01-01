@@ -120,6 +120,12 @@ Each build records `identity` with the actual `folder`, `product`, displayed `ve
 
 Verification checks for one unambiguous literal application version in the package, a single compatible launcher, a bounded ICO directory and matching measurements. It checks both names for conflicts in root and `_project/src` launchers and packages under the root, `src`, `_project/src` and `SourceCode`. For a root `pyproject.toml`, use Python 3.11 or newer to compare `[project].version`. Native tests must still decode the image and verify the [project row and fallback behavior](../Engineering_Standards/ICONS.md#build-and-verification). Other layouts use their project's native checks.
 
+### Language selection
+
+Use the existing pull-down measurements. For example, include `"ui_language": ["en", "ko", "ja"]` in `pulldowns` for English, Korean and Japanese. Use stable codes in the actual display order. For multiple surfaces use IDs such as `ui_language.light` and `ui_language.dark`. A Python combo called `ui_language_box` or XAML combo named `UiLanguage` requires a `ui_language` entry. The verifier checks these IDs in every measured build. Generic names such as `language` may refer to programming languages or content and retain their existing checks. Register other display-language controls explicitly. For a product with an explicitly different approved locale set, document the decision in the project and use `ui_language.custom` or `ui_language.custom.light` with the actual options. Selection, visibility, persistence in the control and keyboard checks remain mandatory.
+
+A selector check proves only interaction. Also change each language, save, reopen and check real labels, menu actions and dialog results in the native tests. Confirm that changing language leaves a project named like a command unchanged. Exercise missing translations and selected text at increased scale. Keep language checks in the application build so checks for unrelated work remain unchanged.
+
 **Pull-downs.** In each build's `pulldowns` object, record a result for each declared control. For example, `appearance` can contain the following measurements.
 
 ```json

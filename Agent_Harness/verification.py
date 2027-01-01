@@ -268,6 +268,13 @@ def verify_core(root, base_ref, ref, *, reviewed_moves=(), reviewed_split=()):
     if status:
         return status
     _checked_sources(root, commit, report=True)
+    from .workspace import repository_language
+    blobs = {name: entry[0] for name, entry in regular_files(root, commit).items()}
+    locations = list(repository_language(root, blobs))
+    if locations:
+        for location in locations:
+            print(f"REVIEW REPOSITORY_LANGUAGE {location}", flush=True)
+        return 1
     print(check_context(root, read_context(root, commit)), flush=True)
     if not run_checks(root, baseline):
         return 1

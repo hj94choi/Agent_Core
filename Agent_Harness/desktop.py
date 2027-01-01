@@ -282,7 +282,7 @@ def inspect_desktop(root, before, index, required, desktop_files, locate, digest
         sources = set(spec["sources"])
         detected, changed = discover(root, files, before, index, sizes, sources, desktop_files)
         if extra or detected or aliases:
-            from .desktop_interactions import verify_interactions
+            from .desktop_interactions import language_control, verify_interactions
             required_sections = set().union(*detected.values())
             if aliases:
                 required_sections.add("identity")
@@ -293,6 +293,11 @@ def inspect_desktop(root, before, index, required, desktop_files, locate, digest
                 raise _Missing(f"Commit {INTERACTIONS} for detected {', '.join(sorted(required_sections))} "
                                "and run the native interaction tests")
             plan, data = _inventory(root, before, index, locate, INTERACTIONS)
+            if "language" in required_sections:
+                selectors = plan.get("pulldowns")
+                if not isinstance(selectors, dict) or not any(map(language_control, selectors)):
+                    raise _Missing(f"{INTERACTIONS}: include the detected language selector in pulldowns")
+                required_sections.remove("language")
             if required_sections - plan.keys():
                 missing = ", ".join(sorted(required_sections - plan.keys()))
                 raise _Missing(f"{INTERACTIONS}: missing detected sections: {missing}")
