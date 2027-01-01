@@ -61,17 +61,18 @@ Use a small set of descriptive branch names across repositories. The name should
 
 - Apply this convention to **new branches**. Existing names are historical records, not automatic rename or deletion targets. Do not rename `main`, alter active PRs, or force-push history for cosmetic consistency.
 - Work from the project's verified base, keep each branch scoped to one purpose, and use a PR or other project-approved review route when appropriate.
-- At task finalization, classify each task branch and record its disposition. After verified main integration and required checks, delete an eligible temporary branch within explicit or standing Owner-approved cleanup scope; otherwise retain it with a reason and next action. Do not accumulate finished branches by default or delete active, unknown, release or unmerged work.
+- After each verified merge, check the actual remote task branch and its local counterparts separately. Automatic deletion settings do not prove removal. Apply the [cleanup checks](#branch-and-pull-request-hygiene) before closing the task. Once required checks pass, remove eligible temporary branches within Owner-approved scope. Preserve active, unknown, release and unmerged branches. Record the reason and next action for each retained task branch.
 - Written naming rules are not GitHub server-side enforcement. Apply branch rulesets or automated name checks only after a separately authorized compatibility and permission review.
 
 ## Branch and pull-request hygiene
 
-1. Enumerate current branches and PRs, including merged PRs. Preserve the default branch, protected branches, release/import history and every open PR head/base. Compare remaining tips against current main.
+1. Enumerate current branches and PRs, including merged PRs. Preserve the default branch, protected branches, update channels, recovery refs, release/import history and every open PR head/base. Compare remaining tips against current main.
 2. Classify ACTIVE, MERGED, RETAINED, ABANDONED_CANDIDATE or UNKNOWN. MERGED requires tip ancestry in main, or an exact merged-PR head SHA whose integration commit is reachable from main (including squash/rebase integration). A closed PR, old name or similar diff alone is insufficient. Preserve unique or uncertain work.
 3. For stale PRs, inspect diff, comments, base and mergeability before closing, superseding or recovering changes. Reuse an existing compatible migration branch rather than creating a duplicate.
 4. Delete only within explicit cleanup scope or an Owner-approved standing delegation. Standing delegation is limited to temporary remote task branches created for newly authorized work in the adopted repository, with verified integration, completed required checks, and an exact recoverable tip. It excludes existing historical inventory, default/protected refs, release/import history, open PR heads/bases, shared or uncertain work, local branches and repository-setting changes. Recheck protection/rulesets, open PRs and tip SHA immediately before deletion; use a ref lease to reject concurrent changes. If safe deletion capability or any prerequisite is unavailable, retain the branch. Never rewrite main, bulk-delete by name/age or remove local work.
 5. Record the repository, branch, exact tip, current main SHA, integration evidence (ancestry or exact merged-PR head plus reachable integration commit), authorization reference, required-check evidence, protection/open-PR check and recovery reference for each deletion candidate. Verify remote absence after deletion and record `DELETED_VERIFIED`; otherwise record `RETAINED` with the observed reason and next action, or `UNVERIFIED` if disposition cannot be established. The task finalization record must distinguish branch disposition from integration and runtime/release acceptance; missing disposition blocks a fully finalized claim. An authorized retained branch is not a deletion success. Use the existing PR or validation record, not a duplicate tracking file.
-6. Keep personal/private repository links and current state snapshots out of future public standards unless sanitized.
+6. Local branch removal requires explicit local scope. Check the exact tip, integration, recovery point and all linked worktrees. Preserve checked-out branches, unique work and uncertain tips. Verify local removal in the relevant checkout separately from remote deletion or pruning remote-tracking refs.
+7. Keep personal/private repository links and current state snapshots out of future public standards unless sanitized.
 
 ## Work intake and follow-up
 
@@ -142,6 +143,14 @@ Use a minimal diff on a suitable branch for higher-risk changes, preflight where
 For routine integration under verified standing Owner delegation, pin the PR head and reviewed base, confirm scope, repository requirements, all mandatory evidence for that candidate and intended outcome, and any explicit project/PR acceptance. Immediately before merge recheck head, base, approval and relevant protections; use the supported expected-head guard. If the base cannot be safely bound or changes, stop and revalidate the integrated candidate. After a write verify the actual remote integration and resulting tree; ambiguous outcomes require reconciliation before retry. Record the authority/evidence reference and branch disposition or blocker in the existing PR or task record. This contract alone does not authorize or implement auto-merge; do not enable persistent auto-merge settings or bypass mandatory checks. Commit+ref update confirms Git integration only. For deployable binaries, maintain the previous known working artifact and the tested deployment identity.
 
 A branch's protected=false status is a warning but does not fully establish whether other repository rulesets apply. Inspect actual current controls and product-plan limitations before claiming server-side enforcement.
+
+### Verify update channels
+
+For an application with a self-updater, distinguish source integration, local installation and availability through the updater.
+
+1. Identify the channels the client actually reads and how it selects a version. Compare the intended [version and build](VERSIONING.md#verification-gates) with the published candidates. If a requested update is missing from the intended channel, report the gap. Check publication authority separately from permission to merge or install locally.
+2. Publish only to the approved channel and audience after the required checks. Recheck the destination and reviewed candidate immediately before the write. Use the project's guarded release path, preserve rollback and leave other channels unchanged.
+3. Read back the live channel and run the client's selection logic from a supported prior version against that advertisement. For automatic selection, include all eligible channels. Check the selected version and commit or artifact identity. A stale channel, an incompatible history or an unexpected selection leaves delivery through that route unresolved. Record the observed result separately from any installation or runtime test.
 
 ## Project language
 
