@@ -4,6 +4,12 @@
 
 Entries record integrated source changes and their evidence, not formal releases. The numbered historical headings below identify AOS versions, not an independent Agent Core release version.
 
+### Proposed first source release
+
+For [the first tag](https://github.com/hj94choi/Agent_Core/issues/43), propose a source snapshot of the complete reviewed Git tree. Include the specification, starter, standards, examples, tools, optional components, tests and license notices. Keep the existing support limits of the optional and legacy components. Exclude installers, packages, private settings, credentials and local evidence. A source tag would grant no permission to run a hook or deploy a service.
+
+The [Windows checks](README.md#status-and-licensing) describe a development revision. First-time setup, wider external testing and production dispatch remain unverified. Before tagging, record the approved release number, exact commit and AOS version together. List checks, skips and open limitations for that commit. Recheck changed inputs before carrying forward any result. No release or tag has been approved by this proposal.
+
 ### Prevent C# warning regressions
 
 - AOS 0.34.0 requires [compiler warning checks](Engineering_Standards/BUILD.md#c--wpf) in the normal build. [Workspace verification](Reference/CSharp.md#check-c-compiler-warnings) can also inspect one or more plain MSBuild logs without executing project code.
