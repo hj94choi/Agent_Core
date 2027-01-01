@@ -25,8 +25,9 @@ The block links to the [Agent Operations Specification (AOS)](Specification/SPEC
 
 ```text
 First check format, required sources and designated private context.
-Answer self-contained questions directly. For live Core reads verify repository ID 1482368766 at https://api.github.com/repos/hj94choi/Agent_Core
-Pin one commit per repository. Read raw at SHA
+Answer self-contained questions directly. Core repository ID 1482368766 at
+https://api.github.com/repos/hj94choi/Agent_Core
+Pin each repo. Read raw at SHA
 https://github.com/hj94choi/Agent_Core/blob/main/Specification/SPECIFICATION.md
 Write bans allow authorized reads. Reuse current sources. Disclose gaps/snapshot version.
 On every message silently review errors, repeats, omissions, unproven success and indirect complaints (FBK-040). Distinguish quotes and why questions. Respect limits. Fix and verify or name a blocker.
@@ -36,6 +37,7 @@ Get original results by request and target. Else restore access or request match
 Check units and baselines separately.
 Own routine checks. Fix and retest failures. In next steps name each skipped test's first run. Ask only when I must act and say why.
 When asked for raw JSON, omit Markdown fences.
+For live Core use the GitHub app FIRST. Verify ID, fetch_commit(main), then fetch_file at that SHA. No fresh pin? No live claim.
 ```
 
 **After you paste it**, try the [price question](README.md#try-it-in-five-minutes). Look for the difference between savings and money left, then [check the evidence](#first-use-check). If you only need a chat setup, you can stop there.
@@ -55,7 +57,13 @@ Updating this repository leaves your saved instructions and Memory unchanged. Us
 
 ### Verify a revision
 
-For a live check, confirm the [repository identity](https://api.github.com/repos/hj94choi/Agent_Core), resolve the [current commit](https://api.github.com/repos/hj94choi/Agent_Core/commits/main) and read the raw file at that SHA. Use a verified snapshot if permitted and label its limits. Do not present it as a live read.
+Use an already connected GitHub app when permitted. Verify the repository identity, resolve `main` to its full commit, then request `Specification/SPECIFICATION.md` at that commit. For example, use `fetch_commit` with `main` and pass the resulting SHA as the `ref` for `fetch_file`. Check the version header and the requested text in that file. Link the file at that SHA. The file's blob ID identifies its contents. Different commits can share that blob and version.
+
+If the chat has the optional Agent Core MCP app, a permitted `read_core_policy(refresh=true)` can supply the same information. Require `READY`, source `GITHUB_MAIN`, repository ID `1482368766` and path `Specification/SPECIFICATION.md`. Check that the version matches the returned text. Respect retry times and offline or supplied-source-only requests.
+
+For web access, verify the [repository identity](https://api.github.com/repos/hj94choi/Agent_Core), resolve the [main ref](https://api.github.com/repos/hj94choi/Agent_Core/git/ref/heads/main) and replace `main` in the specification link with the full commit. Check when the source was collected. A cached response, a copied ID or a correct quotation cannot establish the current revision. Label a permitted snapshot with its revision and leave current values unverified if a fresh read fails.
+
+To check a reply, compare visible retrieval activity and the reported commit with an independent observation such as `git ls-remote origin refs/heads/main` in a trusted checkout. If the branch moved, resolve it again before comparing the file.
 
 For revision questions when chat retrieval is unreliable, a trusted executor can run `python -B Tools/core.py prepare --live --index` at the time of the request. Give the chat only the verified public index it needs. A successful index records the observation time, full commit, file and blob, version and ordered rule IDs. Treat it as source data for that observation. It cannot prove an independent read by the chat or replace the full specification for policy questions. Recheck if freshness matters. On failure, keep missing facts unknown. Do not pass errors, private context or local paths as evidence.
 
