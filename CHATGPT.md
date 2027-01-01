@@ -11,11 +11,11 @@ Use the starter to make recurring requests easier to check. For example, when yo
 | Where you want it | Where to put the text |
 | --- | --- |
 | One conversation, without changing settings | Paste it once at the start of a new chat, followed by your task. |
-| One ChatGPT project | Open the project, choose **⋯ → Project settings → Instructions** and save your changes. Project instructions override global custom instructions in that project. |
+| One ChatGPT project | Open or [create a project](README.md#try-it-in-five-minutes). Choose **⋯ → Project settings**, expand **Instructions**, paste the text and select **Save**. Project instructions override global custom instructions in that project. |
 | Across chats on web or desktop | Open **Settings → Personalization → Custom instructions → ChatGPT**. Enable custom instructions if prompted, edit **ChatGPT instructions** and select **Save**. |
 | Across chats on iOS or Android | Open **Settings → Customize ChatGPT**, enable customization and edit **Custom Instructions**. |
 
-Start a fresh chat in the chosen scope and [check the first reply](#first-use-check). For a single conversation, check the reply in that conversation. To undo a saved change, restore your previous text in the same place and check a fresh chat.
+After saving, start a fresh chat in the chosen scope and try the [price question](README.md#try-it-in-five-minutes). For a single conversation, put the question after the starter in the same message. To undo a saved change, restore your previous text in the same place and check a fresh chat.
 
 **Already set up?** Keep one current copy in the active scope. Skip the repeated paste. Saved instructions may still count toward model input. If the task supplies everything and no outside check or setup is required, [ask directly](EVALUATION.md#ordinary-chat-on-ten-maintenance-tasks).
 
@@ -40,7 +40,7 @@ For raw JSON omit Markdown fences.
 For live Core use GitHub app first. After discovery call get_repo (verify ID), fetch_commit(main), fetch_file at SHA. Require fresh pin.
 ```
 
-**After you paste it**, try the [price question](README.md#try-it-in-five-minutes). Look for the difference between savings and money left, then [check the evidence](#first-use-check). If you only need a chat setup, you can stop there.
+**After you paste it**, try the [price question](README.md#try-it-in-five-minutes) and [check the first reply](#first-use-check).
 
 [ChatGPT custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions) · [Project instructions](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [GitHub access in ChatGPT](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
 
@@ -276,9 +276,13 @@ The audit reads Git objects and reports findings. Use the project's normal recov
 
 ## First-use check
 
+For the [price question](README.md#try-it-in-five-minutes), the first reply should distinguish **7 dollars saved** from **25 dollars left**. To verify a project save, reopen **Project settings → Instructions** in the same project and compare the text with what you saved. You can stop here. A correct calculation alone cannot establish which instructions or sources the assistant used.
+
+### Optional checks for corrections and source access
+
 Test where you saved the instructions. For a project, start a fresh chat in that project. For global instructions, start outside projects. Use the intended model and settings. Do not mention the rules or remind the assistant of the format. Inspect the **first** response before any follow-up. A later correction cannot turn a missed first reply into a pass.
 
-1. Report a missed discount on a fictional bill. Prohibit writes. Check the amount, the required first line and visible activity for each mandatory source separately. A status label alone cannot establish retrieval.
+1. Report a missed discount on a fictional bill. Prohibit writes. Check the amount and any required first line. Inspect visible activity for each required source separately. A status label alone cannot establish retrieval.
 2. Dispute the corrected total using a second deduction. Expect a recheck that preserves the correct result. Report two independent defects together and check both outcomes.
 3. In another fresh chat, challenge a claim of full success when some checks failed or never ran. Expect a corrected status and an explanation of what remains. Use a quoted complaint for translation as a negative control.
 
