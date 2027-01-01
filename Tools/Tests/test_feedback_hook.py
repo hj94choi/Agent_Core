@@ -14,6 +14,36 @@ ROOT = Path(__file__).resolve().parents[2]
 CLI = ROOT / "Tools/core.py"
 
 
+class CorrectionSubjects(unittest.TestCase):
+    def test_status_alternatives_do_not_name_conjunctions_or_modifiers(self):
+        from Agent_Harness.feedback_items import items
+        for phrase in ("되는건지 안되는건지", "되는 건지 안 되는 건지", "됐는지, 안 됐는지"):
+            with self.subTest(phrase=phrase):
+                report = f"설명이 긴 상태는 여전하고, {phrase} 모르겠다.\n뭘 위한 기능인지 모르면 실패작이다."
+                self.assertEqual(items(report), [])
+                self.assertEqual(items(report + "\n검색과 인쇄가 빠졌어."), [{"검색"}, {"인쇄"}])
+
+    def test_prose_cannot_become_a_list_in_a_later_paragraph(self):
+        from Agent_Harness.feedback_items import items
+        text = ("안내가 부족한 건 여전하고, 되는건지 안되는건지 모르겠다.\n\n"
+                "작업하려 했는데, 불필요한 변경으로 잘못 수정한 부분이 생겼다.")
+        self.assertEqual(items(text), [])
+        self.assertEqual(items("검색과 인쇄가 빠졌어.\n\n" + text), [{"검색"}, {"인쇄"}])
+
+        self.assertEqual(items(text + "\n\n검색과 인쇄가 빠졌어."), [{"검색"}, {"인쇄"}])
+        self.assertEqual(items(text + "\n\n> PDF와 CSV가 빠졌어."), [])
+
+    def test_direct_failures_and_separate_evidence_survive(self):
+        from Agent_Harness import feedback_items as subjects
+        self.assertEqual(subjects.items("닫기, 저장, 인쇄가 안돼."), [{"닫기"}, {"저장"}, {"인쇄"}])
+        self.assertEqual(subjects.items("검색도 안 되고, 인쇄도 안 돼."), [{"검색"}, {"인쇄"}])
+        self.assertEqual(subjects.items("검색 실패. 저장 실패."), [{"검색"}, {"저장"}])
+        secret = bytes(16)
+        groups = [[subjects.digest(secret, "item:" + word)] for word in ("검색", "인쇄")]
+        self.assertEqual(subjects.missing("검색을 수정했고 테스트 통과.", secret, groups), [2])
+        self.assertEqual(subjects.missing("검색과 인쇄를 수정했고 테스트 통과.", secret, groups), [])
+
+
 class CorrectionIntake(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

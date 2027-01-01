@@ -101,8 +101,14 @@ NOISE = {
     "누락되었습니다",
     "빼먹었어",
 }
+# A comma before a Korean yes/no alternative separates clauses. It does
+# not join two requested features. Keep real failures in the rest of the line.
+STATUS_PAIR = re.compile(
+    r"(?<![가-힣])(?P<status>되는 *(?:건)?지|됐는지|될 *(?:건)?지|되나|됐나)"
+    r" *[,/]? *안 *(?P=status)(?![가-힣])"
+)
 CLAIM = re.compile(
-    r"누락|빠졌|빠져|빼먹|안\s*(?:돼|되)|잘못|실패|missed|omitted|missing|forgot|still fails", re.IGNORECASE
+    r"누락|빠졌|빠져|빼먹|안\s*(?:돼|되)|잘못|실패(?!작)|missed|omitted|missing|forgot|still fails", re.IGNORECASE
 )
 EXTRA_CUE = re.compile(
     r"누락(?:됐|되었|되었습|되어|되어있|되었습니다)|빠졌(?:습|네|어요)|빼먹었|안\s*(?:돼[요.?!\s]|됩니|되잖|되는|돼$)|\b(?:are|is) (?:still )?missing\b",
@@ -221,6 +227,13 @@ def items(prompt):
     index = blocks.index(block)
     if index + 1 < len(blocks) and not MARK.search(block) and MARK.match(blocks[index + 1]):
         block += "\n" + blocks[index + 1]
+    # A status question may be followed by a separate explicit omission.
+    # Do not pull arbitrary commentary or quoted examples into its list.
+    if STATUS_PAIR.search(block) and not MARK.search(block):
+        for extra in blocks[index + 1:]:
+            if DIRECT_OMISSION.search(extra) and not MARK.search(extra) and not EXCLUDE.search(extra):
+                block += "\n" + extra
+                break
     parts = MARK.split(block)
     if len(parts) >= 3:
         rows = [BREAK.split(part, maxsplit=1)[0] for part in parts[1:]]
@@ -228,6 +241,10 @@ def items(prompt):
     else:
         # Prefer named lists ("A and B", "A와 B") and independent complaints.
         names = []
+        # Keep the original paragraph boundary so dropping a status question
+        # cannot promote a later paragraph of unrelated commentary.
+        block = STATUS_PAIR.sub("; ", block)
+        block = re.sub(r"(?<=는데),|(?<=지만),|(?<=더니),", "; ", block)
         for line in BREAK.split(block):
             if EXCLUDE.search(line):
                 continue
