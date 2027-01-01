@@ -57,14 +57,27 @@ RESUME = re.compile(
 HANDOFF = re.compile(
     r"(?:계속|진행|시작|해드|해\s*드|수정|병합|처리|할까|할지|해볼).{0,16}(?:할까요|릴까요|볼까요|까요\?|알려\s*주|알려줘)"
     r"|원하(?:시|신다)면.{0,50}(?:진행|처리|해드|하겠|해\s*드|할게)"
-    r"|\b(?:shall I|should I|would you like me to|let me know if I should)\s+(?:continue|finish|proceed|do|fix|run|start)\b", re.I
+    r"|\b(?:shall I|should I|would you like me to|let me know if I should)\s+(?:continue|finish|proceed|do|fix|run|start)\b"
+    r"|직접\s*(?:명령어?|테스트|검사).{0,14}실행.{0,18}(?:결과|출력|로그).{0,10}(?:보내|알려|공유)해?\s*주"
+    r"|\b(?:please |you (?:can|should) )?run (?:the |this )?(?:tests?|command|checks?)\b"
+    r".{0,30}\b(?:send|paste|share)\b.{0,16}\b(?:output|results?|logs?)\b", re.I
+)
+REQUESTED_CHECK = re.compile(
+    r"(?:검증|테스트|검사)(?:까지|도|를|을)?\s*해\s*(?:줘|주세요)"
+    r"|\b(?:run (?:the )?(?:tests?|checks?|test suite)|verify (?:the |this )?(?:fix|change|result))\b", re.I
+)
+# A waived cost must not hide a separate pending permission in the same answer.
+WAIVED = re.compile(
+    r"(?:승인|권한|추가\s*비용)(?:은|는|이|가)?\s*(?:필요|발생)\s*(?:없|하지\s*않)"
+    r"|\b(?:no|without) (?:extra cost|additional cost|approval (?:needed|required))\b", re.I
 )
 DECISION = re.compile(
     r"(?:승인|권한|로그인|인증|결정|선택|동의|추가\s*비용).{0,12}(?:필요|요청|대기|발생|없어)"
     r"|(?<!no )\b(?:approval|permission|consent|authentication|sign[- ]in|decision)\b"
     r"(?: is| still| now| remains){0,3} (?:required|needed|pending|missing)\b"
     r"|\b(?:need|await|waiting for|require)(?:s|ing)?\b.{0,18}\b(?:approval|permission|consent|decision)\b"
-    r"|\b(?:extra cost|additional cost|uncertain outcome)\b",
+    r"|\b(?:extra cost|additional cost|uncertain outcome|cannot access|no access to)\b"
+    r"|접근할 수 없|(?:다른|원격)\s*(?:PC|기기).{0,12}(?:접속|접근).{0,8}(?:못|없)",
     re.I,
 )
 LIMIT = re.compile(
@@ -155,7 +168,10 @@ def submit(store, cwd, event, clean, groups):
     goal = not (limited or revoke) and bool(GOAL.search(clean))
     delegate = bool(DELEGATE.search(clean)) or goal
     resume = not revoke and is_continuation(clean)
-    if not checked(db) and not (groups or delegate or report):
+    requested_check = (not (limited or revoke or LIMIT.search(clean))
+                       and not re.search(r"\b(?:don['’]t|never|do not)\s+(?:run|verify)\b", clean, re.I)
+                       and REQUESTED_CHECK.search(clean))
+    if not checked(db) and not (groups or delegate or report or requested_check):
         return ""
     session, turn = keys(event, cwd)
     salt = bytes.fromhex(session)
@@ -172,7 +188,8 @@ def submit(store, cwd, event, clean, groups):
         existing = con.execute("SELECT auto FROM turns WHERE session=? ORDER BY rowid DESC LIMIT 1",
                                (session,)).fetchone()
         # 1 preserves the existing session reminder. 2 is goal-local, carried
-        # only by explicit continuations. Neither value represents authority.
+        # only by explicit continuations. 3 covers a check on this turn only.
+        # None of these reminders represents authority.
         prior = existing[0] if existing else 0
         auto = 0
         if not revoke and not limited:
@@ -180,6 +197,8 @@ def submit(store, cwd, event, clean, groups):
                 auto = 1
             elif goal or (prior == 2 and resume):
                 auto = 2
+            elif requested_check:
+                auto = 3
         # Preserve a boundary even when the new request names no items.
         if not (existing or groups or auto or report or revoke):
             return ""
@@ -208,7 +227,7 @@ def submit(store, cwd, event, clean, groups):
             con.execute("INSERT INTO origins VALUES(?,?)", (turn, source))
         con.execute("DELETE FROM turns WHERE rowid IN (SELECT rowid FROM turns ORDER BY rowid DESC LIMIT -1 OFFSET 256)")
         auto, count, report = con.execute("SELECT auto,resume,report FROM turns WHERE id=?", (turn,)).fetchone()
-        hint = HINT if auto or report or count else ""
+        hint = HINT if auto in (1, 2) or report or count else ""
         if auto and (goal or auto == 2):
             hint += GOAL_HINT
             if goal and not SERIAL.search(clean):
@@ -273,7 +292,8 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
         answer = items.prose(event.get("last_assistant_message") or "")
         # A real pending decision must not turn a pause into an instruction
         # to proceed. Preserve outstanding items for the next explicit resume.
-        if (auto and DECISION.search(answer) and not TOTAL.search(answer)
+        decision = auto and DECISION.search(WAIVED.sub(" ", answer))
+        if (decision and not TOTAL.search(answer)
                 and not items.CHECK.search(answer) and not items.ACTION.search(answer)):
             return result
         missing, complete = items.assess(answer, salt, groups) if groups else ([], set())
@@ -291,9 +311,9 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
             missing = [i for i in missing if i > len(groups) - resumed]
         reason = ""
         if (auto and HANDOFF.search(answer)
-                and not (items.BLOCKED.search(answer) or DECISION.search(answer) or HOLD.search(answer))):
-            reason = ("Routine handoff despite delegation. Continue eligible work and observe active checks. "
-                      "Preserve stops and approvals.")
+                and not (items.BLOCKED.search(answer) or decision or HOLD.search(answer))):
+            reason = ("Review this handoff once. Run available authorized checks yourself. "
+                      "If only the user can act, explain the dependency. Preserve stops and approvals.")
         if report and TOTAL.search(answer) and not UNFINISHED.search(answer) and not items.CHECK.search(answer):
             reason = "Unsupported completion after a missed request. Reconcile every outstanding action and its evidence."
         if missing and (not checked_here or any(i > len(groups) - resumed for i in missing)):

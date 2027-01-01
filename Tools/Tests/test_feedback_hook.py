@@ -109,6 +109,16 @@ class CorrectionIntake(unittest.TestCase):
         self.assertEqual(self.stop("OK"), {})
         self.assertEqual(list(self.store.glob("*.sqlite3")), [])
 
+    def test_status_check_preserves_separate_corrections(self):
+        question = "실행이 되는지 안 되는지 확인해줘"
+        self.assertNotIn("REVIEW", self.send(question))
+        self.assertEqual(record(self.repo, self.store)["observations"], 0)
+        self.assertEqual(self.stop("실행을 확인했습니다."), {})
+        self.assertIn("REVIEW", self.send(question + ". 검색이 빠졌어.", turn_id="t2"))
+        self.assertIn("REVIEW", self.send(question + ". 인쇄가 안 돼.", turn_id="t3"))
+        self.assertIn("REVIEW", self.send(question, turn_id="t4", correction_report=True))
+        self.assertEqual(record(self.repo, self.store)["observations"], 3)
+
     def test_replay_new_turn_and_source_change(self):
         msg = "왜 또 지침을 어겼어?"
         self.send(msg)

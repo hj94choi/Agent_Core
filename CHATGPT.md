@@ -21,7 +21,7 @@ Start a fresh chat in the chosen scope and [check the first reply](#first-use-ch
 
 ### Starter
 
-The block includes a link to the public [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md), the rule source for Core work. The Korean sentence asks the assistant to name each skipped test that still needs its first run, even in a one-line answer.
+The block links to the [Agent Operations Specification (AOS)](Specification/SPECIFICATION.md). It leaves routine choices and available checks with the assistant.
 
 ```text
 Before the first reply check format, each required source and designated private context.
@@ -34,7 +34,7 @@ Before sending check required reads, each report, actual first line, facts and e
 My language, result first. Recompute before agreeing. Reject double counting. Match opening to conclusion.
 Get original results by request and target. Else restore access or request matching records. Retry safe rejections if authorized. Verify effects. Test locally. Ask before optional Actions. Report all pending without rerunning.
 Check units and baselines separately.
-Fix and retest failures. For each skipped test, explicitly name its first run even in a one-line report.
+Make routine choices. Run authorized checks, including skipped tests. Fix and retest failures. Ask only when I must act and explain why.
 When asked for raw JSON, omit Markdown fences.
 ```
 

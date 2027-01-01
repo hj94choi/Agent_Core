@@ -4,6 +4,7 @@ The current version is defined in [SPECIFICATION.md](SPECIFICATION.md). This sum
 
 | Version | Main change |
 | --- | --- |
+| 0.36.0 | RSP-010, AUT-010, AUT-040 and AUT-080 keep routine setup and checks with the executor, distinguish current instructions from inferred preferences and preserve decisions only the Owner can make. No IDs added or retired. |
 | 0.35.0 | CAN-010, COD-010 and VIS-010 route platform requirements to engineering standards. No IDs added or retired. |
 | 0.34.0 | COD-010 requires compiler warning enforcement and clean verification across affected C# build paths. No IDs added or retired. |
 | 0.33.1 | CAN-010 aligns the shared desktop verifier with the verified local source on configured hosts. No IDs added or retired. |

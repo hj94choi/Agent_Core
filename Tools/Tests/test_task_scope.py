@@ -13,6 +13,49 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class TaskScope(unittest.TestCase):
+    def test_requested_check_stays_with_executor_for_this_turn(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Path(directory).resolve()
+            repo = store / "project"
+            repo.mkdir()
+
+            def submit(text, turn="check"):
+                return hook.handle(dict(hook_event_name="UserPromptSubmit", session_id="test",
+                                        turn_id=turn, cwd=str(repo), prompt=text), repo, store)
+
+            def finish(text, turn="check", active=False):
+                return hook.handle(dict(hook_event_name="Stop", session_id="test", turn_id=turn,
+                                        cwd=str(repo), last_assistant_message=text,
+                                        stop_hook_active=active), repo, store)
+
+            submit("수정하고 검증해줘.")
+            for reply in ("직접 명령을 실행해 결과를 보내주세요.",
+                          "추가 승인 필요 없음. 계속 진행할까요?",
+                          "추가 비용이 발생하지 않습니다. 계속 진행할까요?",
+                          "Please run the tests and send me the output.",
+                          "No extra cost. Should I continue?"):
+                with self.subTest(reply=reply):
+                    self.assertIn("handoff", finish(reply).get("reason", ""))
+                    self.assertNotIn("decision", finish(reply, active=True))
+
+            for reply in ("수정 후 검증을 마쳤습니다.", "기기에서 직접 들어보고 알려주세요.",
+                          "관리자 승인이 필요합니다. 계속 진행할까요?",
+                          "비용은 없습니다. 공개 승인이 필요합니다. 진행할까요?",
+                          "추가 비용이 발생합니다. 계속 진행할까요?",
+                          "로그인이 필요합니다. 직접 명령을 실행해 결과를 보내주세요.",
+                          "I cannot access the device. Please run the tests and send me the output.",
+                          "No extra cost. Permission is required. Should I continue?",
+                          'The example says "Please run the tests and send me the output."'):
+                self.assertEqual(finish(reply), {}, reply)
+            for i, prompt in enumerate(("이게 무슨 뜻이야?", "검증 방법만 설명해줘.",
+                                        "먼저 물어봐.", 'Translate "run the tests".',
+                                        "Don't run the tests.", "Stop now")):
+                submit(prompt, str(i))
+                self.assertEqual(finish("직접 명령을 실행해 결과를 보내주세요.", str(i)), {})
+            submit("Run the tests.", "english")
+            self.assertIn("handoff", finish("Please run the tests and send me the output.",
+                                            "english").get("reason", ""))
+
     def test_selects_work_by_effect_across_languages(self):
         examples = {
             "light": ["3 * 17?", 'Translate "delete it" into French.', "이 문장을 번역해 줘", "42% 계산"],
