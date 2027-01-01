@@ -10,6 +10,8 @@ For desktop work, [resolve the title bar](#desktop-window-controls) for each aff
 
 Before a desktop build on a managed host, [align the shared verifier](../Reference/Desktop.md#automatic-desktop-verifier-refresh) with the verified local source automatically. Confirm the installed contents even if the version string matches. Keep independent pinned checks in place.
 
+When a fix touches a shared style or focus handler, [check neighboring controls](../Reference/Desktop.md#preserve-neighboring-controls) against the last accepted build. Identify the requested difference and controls that must stay unchanged before editing. Treat a changed expectation as a separate review decision. Preserve visible keyboard focus and existing product choices.
+
 For a focused fix, preserve the accepted layout outside the affected path. For a redesign, separate the principles users rely on from the presentation they want to change. Compare the current view, a small refinement and a different interaction with the same representative content. Look for one relevant improvement in current platform guidance or comparable products. Record the source, date and reason for adopting or rejecting it. Keep personal preferences in their approved context.
 
 For example, compare an expanding log with a fixed summary and an optional separate log view. Measure steps to diagnose a failure, visible rows and movement of primary controls. Check narrow widths, scaling, keyboard navigation, non-color cues and recovery after an error. Explain the strongest drawback of the recommended option and what result would change it. Apply the choice to the requested scope. Verify the [rendered result and interaction](#verification) before claiming improvement.
