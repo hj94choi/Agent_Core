@@ -67,6 +67,7 @@ def cues(prompt):
         if line.startswith(">"):
             continue
         line = re.sub(r'"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|`[^`\n]*`', "", line)
+        line = feedback_items.STATUS_PAIR.sub(" ", line)
         if line:
             hits.update(name for name, pattern in CUES.items() if name not in hits and re.search(pattern, line))
     return sorted(hits)
@@ -125,9 +126,12 @@ def handle(event, repo, store, *, check=None):
             feedback_scope.submit(store, cwd, event, "cancel the task", [])
             return gate({}, limited=True)
         if not prompt.strip() or feedback_scope.LIMIT.search(clean) or feedback_items.LIMIT_SCOPE.search(clean):
+            if prompt.strip():
+                feedback_scope.suspend_handoff(store, cwd, event)
             return gate(context(SCREEN), limited=True)
         signals = cues(prompt)
-        if feedback_scope.REPORT.search(clean) or feedback_items.EXTRA_CUE.search(clean):
+        if feedback_scope.REPORT.search(clean) or feedback_items.EXTRA_CUE.search(
+                feedback_items.STATUS_PAIR.sub(" ", clean)):
             signals.append("follow-through")
         if event.get("correction_report") is True:
             signals.append("host-report")

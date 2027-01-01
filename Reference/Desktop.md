@@ -120,6 +120,12 @@ Each build records `identity` with the actual `folder`, `product`, displayed `ve
 
 Verification checks for one unambiguous literal application version in the package, a single compatible launcher, a bounded ICO directory and matching measurements. It checks both names for conflicts in root and `_project/src` launchers and packages under the root, `src`, `_project/src` and `SourceCode`. For a root `pyproject.toml`, use Python 3.11 or newer to compare `[project].version`. Native tests must still decode the image and verify the [project row and fallback behavior](../Engineering_Standards/ICONS.md#build-and-verification). Other layouts use their project's native checks.
 
+### Language selection
+
+Use the existing pull-down measurements. For example, include `"ui_language": ["en", "ko", "ja"]` in `pulldowns` for English, Korean and Japanese. Use stable codes in the actual display order. For multiple surfaces use IDs such as `ui_language.light` and `ui_language.dark`. A Python combo called `ui_language_box` or XAML combo named `UiLanguage` requires a `ui_language` entry. The verifier checks these IDs in every measured build. Generic names such as `language` may refer to programming languages or content and retain their existing checks. Register other display-language controls explicitly. For a product with an explicitly different approved locale set, document the decision in the project and use `ui_language.custom` or `ui_language.custom.light` with the actual options. Selection, visibility, persistence in the control and keyboard checks remain mandatory.
+
+A selector check proves only interaction. Also change each language, save, reopen and check real labels, menu actions and dialog results in the native tests. Confirm that changing language leaves a project named like a command unchanged. Exercise missing translations and selected text at increased scale. Keep language checks in the application build so checks for unrelated work remain unchanged.
+
 **Pull-downs.** In each build's `pulldowns` object, record a result for each declared control. For example, `appearance` can contain the following measurements.
 
 ```json
@@ -149,3 +155,25 @@ Verification checks for one unambiguous literal application version in the packa
 | `system_change` | system | light | light |
 
 To require the plan even when discovery has no match, run `python -I -B Tools/core.py verify --repo PROJECT --desktop-interactions`. This implies `--desktop`. For applicable interactions require exit zero and `PASS` for both `desktop.status` and `desktop.interactions`. A legacy result without `desktop.interactions` covers only the window checks. Keep [rendered design checks](Release_and_Design.md#verify-a-rendered-design) for UI changes.
+
+## Preserve neighboring controls
+
+Before changing a shared style or focus handler, record the requested surface, action and intended difference. List the affected controls, including siblings that share the handler. Use the last accepted build as the baseline. Compare every changed visual assertion with the request, including changes inherited from a new merge base. A test edited alongside the implementation cannot establish approval.
+
+Exercise the requested interaction and an adjacent control that must stay unchanged. Capture pointer entry and exit, the state after closing by click and moving away, keyboard focus, Escape and window reactivation. Check focus visibility independently. Include both controls in the existing native checks for the affected views, themes, scales and builds. For an approved shared redesign, identify each additional control and which states may change.
+
+Use the existing interaction plan and observations to compare traces. Add a `control_states` section for shared changes. The verifier checks declared controls. It cannot discover shared selectors, infer consent or inspect pixels. Review the baseline and request references independently of the observations.
+
+- In the plan, `baseline` identifies the accepted build. `controls` maps at least two distinct control IDs to their accepted state strings for `enter`, `leave`, `click_close`, `keyboard`, `escape` and `reactivate`. Use stable values from independent native measurements, such as `outline` or `filled`. Include the view, theme and scale in the IDs when needed.
+- `changes` maps only requested IDs to a nonempty `request` reference and the affected `states`. For example, `{"menu": {"request": "Menu hover review", "states": {"enter": "inset"}}}` permits one change. All other states, including those of a neighboring search button, retain their baseline values.
+- In each build report, `control_states` maps those same IDs to the six observed states and `focus_visible` (a boolean measured during keyboard navigation). A missing control, invisible keyboard focus or any unapproved difference fails the comparison. Keep the [menu checks](#verify-context-menu-hover) too.
+- Report installed runs separately from development builds, isolated packages and synthetic tests. A passing synthetic comparison tests the verifier only.
+
+## Verify context menu hover
+
+The desktop verifier does not sample menu rows. Include these [hover checks](../Engineering_Standards/UI_STANDARD.md#context-menu-hover) in the project's native tests. Record the menu entry point, build, effective theme, display scale and result in the existing test log.
+
+1. Open each application-owned context menu and submenu from its actual entry point in development and packaged builds. Include temporary edit menus and the tray. Use disposable content and isolated input. Keep system-owned menus outside this result.
+2. Move the pointer from an idle area to an enabled row, then to a sibling and out. Sample the interior, leading edge and border away from text and icons. Compare the active row with the independently reviewed neutral fill. Check that the previous row returns to idle and the label, icon, row bounds and hit area stay fixed. Include a failing regression with an accent fill or a leading stripe and a passing neutral example.
+3. Confirm that disabled rows and separators never highlight or activate. Check that hovering preserves checked state. Exercise keyboard navigation, visible focus, submenu entry, Escape dismissal and a harmless action. Verify its actual target.
+4. Repeat in Light and Dark at supported DPI scales. In System mode, trigger both appearance transitions with an isolated event source and reopen the menus. Verify the resulting colors without changing machine settings. Distinguish simulated transitions from observed host changes.

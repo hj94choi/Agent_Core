@@ -14,6 +14,44 @@ ROOT = Path(__file__).resolve().parents[2]
 CLI = ROOT / "Tools/core.py"
 
 
+class CorrectionSubjects(unittest.TestCase):
+    def test_status_alternatives_do_not_name_conjunctions_or_modifiers(self):
+        from Agent_Harness.feedback_items import items
+        for phrase in ("되는건지 안되는건지", "되는 건지 안 되는 건지", "되는건지 안 되는 건지",
+                       "되는 건지 안되는건지", "됐는지, 안 됐는지"):
+            with self.subTest(phrase=phrase):
+                report = f"설명이 긴 상태는 여전하고, {phrase} 모르겠다.\n뭘 위한 기능인지 모르면 실패작이다."
+                self.assertEqual(items(report), [])
+                self.assertEqual(items(report + "\n검색과 인쇄가 빠졌어."), [{"검색"}, {"인쇄"}])
+
+    def test_prose_cannot_become_a_list_in_a_later_paragraph(self):
+        from Agent_Harness.feedback_items import items
+        text = ("안내가 부족한 건 여전하고, 되는건지 안되는건지 모르겠다.\n\n"
+                "작업하려 했는데, 불필요한 변경으로 잘못 수정한 부분이 생겼다.")
+        self.assertEqual(items(text), [])
+        self.assertEqual(items("검색과 인쇄가 빠졌어.\n\n" + text), [{"검색"}, {"인쇄"}])
+        self.assertEqual(items(text + "\n\n검색과 인쇄가 빠졌어."), [{"검색"}, {"인쇄"}])
+        self.assertEqual(items(text + "\n\n> PDF와 CSV가 빠졌어."), [])
+
+    def test_only_later_direct_omissions_join_the_status_report(self):
+        from Agent_Harness.feedback_items import items
+        text = "되는건지 안 되는 건지 모르겠다.\n\n"
+        for later in ("검색이 빠졌어.\n\n인쇄가 빠졌어.", "저장과 내보내기 예시다. 검색과 인쇄가 빠졌어.",
+                      "검색과 인쇄가 안 돼.", "검색이 빠졌어.\n\n> 예시와 기타가 빠졌어.\n\n인쇄가 빠졌어."):
+            self.assertEqual(items(text + later), [{"검색"}, {"인쇄"}])
+        self.assertEqual(items(text + "검색과 인쇄는 그대로 유지해."), [])
+
+    def test_direct_failures_and_separate_evidence_survive(self):
+        from Agent_Harness import feedback_items as subjects
+        self.assertEqual(subjects.items("닫기, 저장, 인쇄가 안돼."), [{"닫기"}, {"저장"}, {"인쇄"}])
+        self.assertEqual(subjects.items("검색도 안 되고, 인쇄도 안 돼."), [{"검색"}, {"인쇄"}])
+        self.assertEqual(subjects.items("검색 실패. 저장 실패."), [{"검색"}, {"저장"}])
+        secret = bytes(16)
+        groups = [[subjects.digest(secret, "item:" + word)] for word in ("검색", "인쇄")]
+        self.assertEqual(subjects.missing("검색을 수정했고 테스트 통과.", secret, groups), [2])
+        self.assertEqual(subjects.missing("검색과 인쇄를 수정했고 테스트 통과.", secret, groups), [])
+
+
 class CorrectionIntake(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -70,6 +108,16 @@ class CorrectionIntake(unittest.TestCase):
             self.assertIn("FBK-040", self.send(line))
         self.assertEqual(self.stop("OK"), {})
         self.assertEqual(list(self.store.glob("*.sqlite3")), [])
+
+    def test_status_check_preserves_separate_corrections(self):
+        question = "실행이 되는지 안 되는지 확인해줘"
+        self.assertNotIn("REVIEW", self.send(question))
+        self.assertEqual(record(self.repo, self.store)["observations"], 0)
+        self.assertEqual(self.stop("실행을 확인했습니다."), {})
+        self.assertIn("REVIEW", self.send(question + ". 검색이 빠졌어.", turn_id="t2"))
+        self.assertIn("REVIEW", self.send(question + ". 인쇄가 안 돼.", turn_id="t3"))
+        self.assertIn("REVIEW", self.send(question, turn_id="t4", correction_report=True))
+        self.assertEqual(record(self.repo, self.store)["observations"], 3)
 
     def test_replay_new_turn_and_source_change(self):
         msg = "왜 또 지침을 어겼어?"
@@ -173,7 +221,82 @@ class CorrectionIntake(unittest.TestCase):
         self.assertIn("2 of 2", self.stop("Alpha를 수정했고 검증했습니다.")["reason"])
         self.send("Beta와 Delta를 수정해줘.", turn_id="other")
         self.assertEqual(self.stop("Beta와 Delta를 수정했고 검증했습니다.", turn_id="other"), {})
-        self.assertIn("1 earlier unresolved", self.send("continue", turn_id="next"))
+        self.assertNotIn("unresolved", self.send("continue", turn_id="next"))
+        self.assertIn("1 earlier unresolved", self.send("이전 작업을 재개해줘.", turn_id="older"))
+
+    def test_new_work_does_not_inherit_or_resolve_blocked_items(self):
+        self.send("Alpha와 Beta를 수정해줘.")
+        self.assertEqual(self.stop("Alpha를 수정했고 검증했습니다. Beta는 권한이 없어서 검증 불가입니다."), {})
+        for turn, prompt in [
+            ("history", "이전 작업의 중단 기록이 다른 작업에 영향을 주지 않도록 코어를 수정해줘."),
+            ("delegate", "다른 프로젝트에서 Gamma를 알아서 처리해."),
+            ("report", "왜 또 질문하는 거야? Gamma를 수정해줘."),
+            ("goal", "Goal: fix the build and verify the upgrade."),
+        ]:
+            with self.subTest(turn=turn):
+                hint = self.send(prompt, turn_id=turn)
+                self.assertNotIn("earlier unresolved", hint)
+                if turn == "report":
+                    self.assertIn("REVIEW", hint)
+                self.assertEqual(self.stop("원인을 확인했습니다. Gamma와 Beta를 수정했고 검증했습니다. "
+                                           "Build fixed and tested. Upgrade updated and verified.", turn_id=turn), {})
+        self.assertIn("1 earlier unresolved", self.send("이전 작업을 재개해줘.", turn_id="resume"))
+        self.assertIn("1 of 1", self.stop("Alpha를 검증했습니다.", turn_id="resume")["reason"])
+
+    def test_in_flight_legacy_stop_keeps_only_own_obligations(self):
+        from Agent_Harness import feedback_scope as scope
+        self.send("Alpha와 Beta를 수정해줘.")
+        db = self.store / "feedback-scope-v1.sqlite3"
+        event = dict(session_id="private-session", turn_id="legacy")
+        session, legacy = scope.keys(event, self.repo)
+        with closing(sqlite3.connect(db)) as con, con:
+            items, = con.execute("SELECT items FROM turns WHERE session=?", (session,)).fetchone()
+            con.execute("DROP TABLE origins")
+            con.execute("INSERT INTO turns VALUES(?,?,?,?,?,?,?)", (session, legacy, 0, items, 2, 0, items))
+        self.assertIsNone(scope.resumed_items(self.store, self.repo, event))
+        self.assertEqual(self.stop("Gamma를 수정했고 검증했습니다.", turn_id="legacy"), {})
+        with closing(sqlite3.connect(db)) as con, con:
+            con.execute("UPDATE turns SET resume=1 WHERE id=?", (legacy,))
+        self.assertIn("1 of 1", self.stop("Gamma를 검증했습니다.", turn_id="legacy")["reason"])
+        self.assertEqual(self.stop("Alpha를 수정했고 검증했습니다.", turn_id="legacy"), {})
+        self.assertIn("2 earlier unresolved", self.send("이전 작업을 재개해줘.", turn_id="earlier"))
+
+    def test_continue_stays_with_the_latest_unnamed_task(self):
+        self.send("Alpha와 Beta를 수정해줘.")
+        self.assertIn("2 of 2", self.stop("Alpha를 수정했고 검증했습니다.")["reason"])
+        self.send("Create a color palette.", turn_id="new")
+        self.assertNotIn("unresolved", self.send("계속해", turn_id="next"))
+        self.assertIn("1 earlier unresolved", self.send("이전 작업을 재개해줘.", turn_id="old"))
+
+    def test_only_explicit_continuations_resume_scope(self):
+        from Agent_Harness.feedback_scope import is_continuation
+        for prompt in ("계속해", "이어서 남은 작업을 진행해.", "마저 해줘.", "이전 작업 계속해줘",
+                       "Please continue.", "Resume the previous task", "finish the rest"):
+            self.assertTrue(is_continuation(prompt), prompt)
+        for prompt in ("계속 질문해?", "계속 진행하지 마", "이전 작업은 설명만 해줘", "중단된 작업의 표시를 수정해",
+                       "다른 프로젝트를 끝까지 진행해", "Continue testing Gamma", "Don't continue.", "Resume?"):
+            self.assertFalse(is_continuation(prompt), prompt)
+
+    def test_resume_keeps_pending_tasks_separate_even_with_shared_names(self):
+        self.send("Alpha와 Beta를 수정해줘.")
+        self.assertEqual(self.stop("Alpha와 Beta는 권한이 없어서 검증 불가입니다."), {})
+        self.send("Beta와 Gamma를 수정해줘.", turn_id="second")
+        # The previous adapter stored inherited copies as fresh obligations.
+        with closing(sqlite3.connect(self.store / "feedback-scope-v1.sqlite3")) as con, con:
+            first, second = con.execute("SELECT session,remaining FROM turns ORDER BY rowid").fetchall()
+            combined = json.dumps(json.loads(second[1]) + [json.loads(first[1])[0]])
+            con.execute("INSERT INTO turns VALUES(?,?,?,?,?,?,?)", (first[0], "legacy", 0, combined, 3, 0, combined))
+        self.assertIn("2 earlier unresolved", self.send("Resume the previous task", turn_id="recent"))
+        partial = "Beta를 수정했고 검증했습니다."
+        self.assertIn("2 of 2", self.stop(partial, turn_id="recent")["reason"])
+        self.assertIn("1 earlier unresolved", self.send("이어서 진행해.", turn_id="remaining"))
+        self.assertEqual(self.stop("Gamma를 수정했고 검증했습니다.", turn_id="remaining"), {})
+        # A delayed Stop for the later task cannot settle the older Beta.
+        self.assertEqual(self.stop("Beta와 Gamma를 수정했고 검증했습니다.", turn_id="recent"), {})
+        self.assertNotIn("unresolved", self.send("continue", turn_id="finished"))
+        self.assertIn("2 earlier unresolved", self.send("이전 작업 계속해줘", turn_id="older"))
+        self.assertEqual(self.stop("Alpha와 Beta를 수정했고 검증했습니다.", turn_id="older"), {})
+        self.assertNotIn("unresolved", self.send("continue", turn_id="empty"))
 
     def test_merge_receipt_only_covers_the_named_targets(self):
         self.send("PR과 main을 검증해줘.")

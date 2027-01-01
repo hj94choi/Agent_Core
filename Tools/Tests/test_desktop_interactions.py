@@ -281,6 +281,80 @@ class InteractionProject(unittest.TestCase):
         self.git("add", name, PLAN)
         self.git("commit", "-qm", "Add a view")
 
+    def test_menu_change_preserves_neighbor_across_both_builds(self):
+        idle = dict(enter="hover", leave="idle", click_close="idle", keyboard="outline",
+                    escape="outline", reactivate="idle")
+        plan = dict(baseline="reviewed-build", controls=dict(menu=idle, search=idle),
+                    changes=dict(menu=dict(request="Change menu hover", states=dict(enter="inset"))))
+        data = dict(menu=dict(idle, enter="inset", focus_visible=True),
+                    search=dict(idle, focus_visible=True))
+        self.register(dict(version=1, control_states=plan), dict(control_states=data))
+        self.assertEqual(self.verify("PASS")["interactions"], "PASS")
+        # The menu still passes. Only the adjacent toolbar button regressed.
+        search = self.report["builds"]["packaged"]["control_states"]["search"]
+        search["click_close"] = "filled"
+        self.write(OBSERVATIONS, self.report)
+        self.assertIn("packaged/control_states/search/click_close", self.verify("FAIL")["reason"])
+        self.assertEqual(plan["controls"]["search"]["click_close"], "idle")
+
+    def test_only_explicit_shared_changes_can_replace_neighbor_expectations(self):
+        old = dict(enter="hover", leave="idle", click_close="idle", keyboard="outline",
+                   escape="idle", reactivate="idle")
+        changed = dict(request="Use inset hover on both buttons", states=dict(enter="inset"))
+        scope = dict(baseline="accepted", controls=dict(menu=old, search=old), changes=dict(menu=changed))
+        plan = dict(version=1, control_states=scope)
+        row = dict(old, enter="inset", focus_visible=True)
+        build = dict(sha256="a" * 64, control_states=dict(menu=row.copy(), search=row.copy()))
+        with self.assertRaisesRegex(ValueError, "search/enter"):
+            validate_interactions(plan, build)
+        scope["changes"]["search"] = deepcopy(changed)
+        validate_interactions(plan, build)
+        for key in ("leave", "keyboard", "escape", "reactivate", "focus_visible"):
+            bad = deepcopy(build)
+            bad["control_states"]["search"][key] = False if key == "focus_visible" else "filled"
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "search"):
+                validate_interactions(plan, bad)
+        incomplete = deepcopy(build)
+        del incomplete["control_states"]["search"]
+        with self.assertRaisesRegex(ValueError, "missing search"):
+            validate_interactions(plan, incomplete)
+        scope["changes"]["search"]["request"] = " "
+        with self.assertRaisesRegex(ValueError, "request"):
+            validate_interactions(plan, build)
+
+    def test_locale_picker_requires_its_own_interactions(self):
+        self.source("self.ui_language_box = W.ModernComboBox()")
+        self.register()
+        self.assertIn("language", self.verify("UNVERIFIED")["reason"])
+        plan, data = reference(), observations()
+        selector = data["pulldowns"]["ui_language.light"] = deepcopy(data["pulldowns"]["theme"])
+        for key in ("selected", "chosen", "displayed", "reopened", "after_escape"):
+            selector[key] = "ko"
+        selector["before"] = "en"
+        for codes in (["en", "ko"], ["en", "en", "ko", "ja"]):
+            plan["pulldowns"]["ui_language.light"] = selector["items"] = codes
+            with self.assertRaises(ValueError):
+                validate_interactions(plan, data)
+        plan["pulldowns"]["ui_language.light"] = selector["items"] = ["en", "ko", "ja"]
+        self.register(plan, data)
+        self.assertEqual(self.verify("PASS")["interactions"], "PASS")
+        for key in ("language", "Language.light", "ui_language.custom"):
+            custom = deepcopy(selector)
+            custom["items"] = ["en", "ko"]
+            validate_interactions(dict(version=1, pulldowns={key: custom["items"]}),
+                                  dict(sha256="a" * 64, pulldowns={key: custom}))
+        selector["displayed"] = "en"
+        with self.assertRaisesRegex(ValueError, "displayed"):
+            validate_interactions(plan, data)
+
+    def test_language_discovery_excludes_comments_and_unrelated_combos(self):
+        self.assertEqual(detect_sections(".xaml", b'<ComboBox x:Name="UiLanguage" />'),
+                         {"pulldowns", "language"})
+        self.assertEqual(detect_sections(".py", b"language_box = QComboBox()"), {"pulldowns"})
+        self.assertEqual(detect_sections(".py", b"# ui_language_box = QComboBox()\nfont = QComboBox()"),
+                         {"pulldowns"})
+        self.assertEqual(detect_sections(".py", b"hint = 'language_box = QComboBox()'"), set())
+
     def test_automatic_checks_without_instructions_or_flags(self):
         self.source("combo = QComboBox()\ncombo.addItems(['Light','System','Dark'])")
         reason = self.verify("UNVERIFIED")["reason"]

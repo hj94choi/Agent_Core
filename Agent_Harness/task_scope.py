@@ -45,8 +45,8 @@ SCREEN = (
 )
 FOCUS = {
     "light": "Answer directly. Check supplied values.",
-    "normal": "Check the changed result and preserve existing behavior.",
-    "thorough": "Check every requirement, prior result and regression.",
+    "normal": "Handle routine choices and checks yourself. Verify the change and preserve existing behavior.",
+    "thorough": "Resolve available steps yourself. Check every requirement, prior result and regression.",
     "strict": "Check authority, exact target, evidence and recovery before effects. Verify the result.",
 }
 

@@ -46,20 +46,39 @@ SERIAL = re.compile(
 REVOKE = re.compile(r"먼저\s*(?:질문|물어|확인받)|(?:진행|작업)\s*전에\s*(?:물어|확인)|\bask me first\b", re.I)
 CANCEL = re.compile(r"(?:작업|의뢰|요청|전부|모두)\s*(?:은|는|을|를)?\s*(?:취소|그만|중단)|\bcancel (?:everything|the task)\b", re.I)
 RESUME = re.compile(
-    r"계속(?:해|하|진행|\s*진행|[.! ]*$)|이어서|이전\s*(?:의뢰|요청|작업)|남은\s*(?:것|거|작업|항목|부분)"
-    r"|마저|끝까지\s*(?:진행|해)|\b(?:continue|finish the rest|remaining items)\b", re.I
+    r"(?:(?:응|네|그럼|이제|좋아)[,.!]?\s*)?"
+    r"(?:(?:이어서\s*)?(?:(?:이전|기존|하던|중단된)\s*(?:의뢰|요청|작업|일)|남은\s*(?:것|거|작업|항목|부분))"
+    r"(?:을|를)?\s*(?:(?:이어서|계속|마저)\s*)?(?:진행|처리|완료|재개|계속|마저|이어서)"
+    r"|(?:계속|이어서|마저|재개)(?:\s*(?:작업|진행|처리))?)\s*(?:해(?:\s*(?:줘|주세요))?|하자|하라)?"
+    r"|(?:please\s+)?(?:(?:continue|resume)"
+    r"(?: (?:with )?(?:the )?(?:(?:previous|earlier|paused) )?(?:work|task|request))?"
+    r"|keep going|finish the rest)", re.I
 )
 HANDOFF = re.compile(
     r"(?:계속|진행|시작|해드|해\s*드|수정|병합|처리|할까|할지|해볼).{0,16}(?:할까요|릴까요|볼까요|까요\?|알려\s*주|알려줘)"
     r"|원하(?:시|신다)면.{0,50}(?:진행|처리|해드|하겠|해\s*드|할게)"
-    r"|\b(?:shall I|should I|would you like me to|let me know if I should)\s+(?:continue|finish|proceed|do|fix|run|start)\b", re.I
+    r"|\b(?:shall I|should I|would you like me to|let me know if I should)\s+(?:continue|finish|proceed|do|fix|run|start)\b"
+    r"|직접\s*(?:명령어?|테스트|검사).{0,14}실행.{0,18}(?:결과|출력|로그).{0,10}(?:보내|알려|공유)해?\s*주"
+    r"|\b(?:please |you (?:can|should) )?run (?:the |this )?(?:tests?|command|checks?)\b"
+    r".{0,30}\b(?:send|paste|share)\b.{0,16}\b(?:output|results?|logs?)\b", re.I
+)
+REQUESTED_CHECK = re.compile(
+    r"(?:검증|테스트|검사)(?:까지|도|를|을)?\s*해\s*(?:줘|주세요)"
+    r"|\b(?:run (?:the )?(?:tests?|checks?|test suite)|verify (?:the |this )?(?:fix|change|result))\b", re.I
+)
+# A waived cost must not hide a separate pending permission in the same answer.
+WAIVED = re.compile(
+    r"(?:^|(?<=[.!?。]))\s*(?:(?:추가\s*)?(?:승인|권한|비용)(?:은|는|이|가)?\s*"
+    r"(?:필요|발생)\s*(?:없음|없습니다|하지\s*않(?:습니다|음))"
+    r"|no (?:extra cost|additional cost|approval (?:needed|required)))(?=\s*(?:[.!。]|$))", re.I | re.M
 )
 DECISION = re.compile(
     r"(?:승인|권한|로그인|인증|결정|선택|동의|추가\s*비용).{0,12}(?:필요|요청|대기|발생|없어)"
     r"|(?<!no )\b(?:approval|permission|consent|authentication|sign[- ]in|decision)\b"
     r"(?: is| still| now| remains){0,3} (?:required|needed|pending|missing)\b"
     r"|\b(?:need|await|waiting for|require)(?:s|ing)?\b.{0,18}\b(?:approval|permission|consent|decision)\b"
-    r"|\b(?:extra cost|additional cost|uncertain outcome)\b",
+    r"|\b(?:extra cost|additional cost|uncertain outcome|cannot access|no access to)\b"
+    r"|접근할 수 없|(?:다른|원격)\s*(?:PC|기기).{0,12}(?:접속|접근).{0,8}(?:못|없)",
     re.I,
 )
 LIMIT = re.compile(
@@ -76,6 +95,17 @@ GOAL_HINT = (
     " Resume from verified effects. Observe active work without replay. Collect results, resolve failures "
     "and verify the goal. Honor stops and required decisions. No new authority."
 )
+
+
+def is_continuation(clean):
+    """Only a standalone request to resume may import earlier obligations."""
+    return bool(RESUME.fullmatch(clean.strip().rstrip(".!。").strip()))
+
+
+def asks_for_earlier(clean):
+    """An ordinary 'continue' must never jump over a different task."""
+    return is_continuation(clean) and bool(re.search(
+        r"이전|중단된|남은|\b(?:previous|earlier|paused)\b", clean, re.I))
 
 
 def named(clean, review):
@@ -126,28 +156,46 @@ def load(raw):
     return rows
 
 
+SUSPENDED = -1
+
+
+def suspend_handoff(store, cwd, event):
+    """Honor a later limit on this turn without dismissing any named work."""
+    db = store / "feedback-scope-v1.sqlite3"
+    if checked(db):
+        with closing(sqlite3.connect(db.as_uri() + "?mode=rw", uri=True, timeout=0.35)) as con, con:
+            con.execute("UPDATE turns SET auto=? WHERE session=? AND id=?", (SUSPENDED, *keys(event, cwd)))
+
+
 def submit(store, cwd, event, clean, groups):
     """Anchor only named obligations. A new question never inherits work or permission."""
     db = store / "feedback-scope-v1.sqlite3"
     report = bool(REPORT.search(clean))
     cancel, revoke = bool(CANCEL.search(clean)), bool(REVOKE.search(clean))
-    if not (cancel or revoke) and HOLD.search(clean):
+    hold = bool(HOLD.search(clean))
+    if not cancel and (revoke or hold):
+        suspend_handoff(store, cwd, event)
+    if not (cancel or revoke) and hold:
         return ""
     limited = bool(DISCUSSION.search(clean))
     if not (report or cancel or revoke or groups) and limited:
         return ""
     goal = not (limited or revoke) and bool(GOAL.search(clean))
     delegate = bool(DELEGATE.search(clean)) or goal
-    resume = not revoke and (report or delegate or bool(RESUME.search(clean)))
-    if not (groups or delegate or report or cancel or revoke or resume or TASK.search(clean)):
-        return ""
-    if not checked(db) and not (groups or delegate or report):
+    resume = not revoke and is_continuation(clean)
+    requested_check = (not (limited or revoke or LIMIT.search(clean))
+                       and not re.search(r"\b(?:don['’]t|never|do not)\s+(?:run|verify)\b", clean, re.I)
+                       and REQUESTED_CHECK.search(clean))
+    if not checked(db) and not (groups or delegate or report or requested_check):
         return ""
     session, turn = keys(event, cwd)
     salt = bytes.fromhex(session)
     with closing(sqlite3.connect(db.as_uri() + "?mode=rwc", uri=True, timeout=0.35)) as con, con:
+        con.execute("PRAGMA foreign_keys=ON")
         con.execute("CREATE TABLE IF NOT EXISTS turns (session TEXT, id TEXT PRIMARY KEY, "
                     "auto INTEGER, items TEXT, resume INTEGER, report INTEGER, remaining TEXT)")
+        con.execute("CREATE TABLE IF NOT EXISTS origins (id TEXT PRIMARY KEY REFERENCES turns(id) ON DELETE CASCADE, "
+                    "source TEXT REFERENCES turns(id) ON DELETE CASCADE)")
         con.execute("BEGIN IMMEDIATE")
         if cancel:
             con.execute("DELETE FROM turns WHERE session=?", (session,))
@@ -155,46 +203,63 @@ def submit(store, cwd, event, clean, groups):
         existing = con.execute("SELECT auto FROM turns WHERE session=? ORDER BY rowid DESC LIMIT 1",
                                (session,)).fetchone()
         # 1 preserves the existing session reminder. 2 is goal-local, carried
-        # only by explicit continuations. Neither value represents authority.
+        # only by explicit continuations. 3 covers a check on this turn only.
+        # None of these reminders represents authority.
         prior = existing[0] if existing else 0
         auto = 0
         if not revoke and not limited:
             if prior == 1 or (delegate and not goal):
                 auto = 1
-            elif goal or (prior == 2 and RESUME.search(clean)):
+            elif goal or (prior == 2 and resume):
                 auto = 2
-        end_goal = prior == 2 and not auto and bool(TASK.search(clean))
-        if not (groups or auto or report or resume or revoke or end_goal):
+            elif requested_check:
+                auto = 3
+        # Preserve a boundary even when the new request names no items.
+        if not (existing or groups or auto or report or revoke):
             return ""
         current = [sorted(items.digest(salt, "item:" + x) for x in group) for group in groups]
         pending = []
         if resume:
-            for raw, in con.execute("SELECT remaining FROM turns WHERE session=? AND id<>? AND remaining!='[]' "
-                                    "ORDER BY rowid DESC", (session, turn)):
-                for group in load(raw):
-                    if not any(set(group).intersection(x) for x in current + pending):
-                        pending.append(group)
-                    if len(pending) + len(current) >= items.MAX_ITEMS:
-                        break
-                if len(pending) + len(current) >= items.MAX_ITEMS:
+            earlier = asks_for_earlier(clean)
+            for source, raw, prior_items, inherited in con.execute(
+                    "SELECT original.id,original.remaining,original.items,original.resume FROM turns t "
+                    "LEFT JOIN origins o ON o.id=t.id "
+                    "JOIN turns original ON original.id=coalesce(o.source,t.id) AND original.session=t.session "
+                    "WHERE t.session=? AND t.id<>? ORDER BY t.rowid DESC", (session, turn)):
+                # Older stores also put copies of other tasks in remaining.
+                # Only the original turn can contribute its own pending items.
+                pending = load(raw)
+                if inherited:
+                    own = load(prior_items)[:-inherited]
+                    pending = [group for group in pending if group in own]
+                if pending or not earlier:
                     break
         pending = pending[:items.MAX_ITEMS - len(current)]
-        if not (auto or report or pending or current or revoke or end_goal):
-            return ""
         packed = json.dumps(current + pending)
-        con.execute("INSERT OR IGNORE INTO turns VALUES(?,?,?,?,?,?,?)",
-                    (session, turn, int(auto), packed, len(pending), int(report), packed))
+        inserted = con.execute("INSERT OR IGNORE INTO turns VALUES(?,?,?,?,?,?,?)",
+                               (session, turn, int(auto), packed, len(pending), int(report), json.dumps(current)))
+        if inserted.rowcount and pending:
+            con.execute("INSERT INTO origins VALUES(?,?)", (turn, source))
         con.execute("DELETE FROM turns WHERE rowid IN (SELECT rowid FROM turns ORDER BY rowid DESC LIMIT -1 OFFSET 256)")
         auto, count, report = con.execute("SELECT auto,resume,report FROM turns WHERE id=?", (turn,)).fetchone()
-        hint = HINT if auto or report or count else ""
+        if auto == SUSPENDED:
+            return ""
+        hint = HINT if auto in (1, 2) or report or count else ""
         if auto and (goal or auto == 2):
             hint += GOAL_HINT
             if goal and not SERIAL.search(clean):
                 hint += (" Keep required reviews independent. Use authorized subagents for optional work"
                          " when expected overlap outweighs startup, context and collection costs.")
-        if count:
+        if count and _origin(con, turn):
             hint += f" Recheck {count} earlier unresolved item(s) from this conversation before closing."
         return hint
+
+
+def _origin(con, turn):
+    """Legacy copies have no verified source. Their original rows remain intact."""
+    if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='origins'").fetchone():
+        return con.execute("SELECT source FROM origins WHERE id=?", (turn,)).fetchone()
+    return None
 
 
 def resumed_items(store, cwd, event):
@@ -204,8 +269,10 @@ def resumed_items(store, cwd, event):
         return None
     session, turn = keys(event, cwd)
     with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=0.35)) as con:
-        row = con.execute("SELECT items FROM turns WHERE session=? AND id=? AND resume>0",
-                          (session, turn)).fetchone()
+        if not _origin(con, turn):
+            return None
+        row = con.execute("SELECT items FROM turns WHERE session=? AND id=? AND resume>0 AND auto<>?",
+                          (session, turn, SUSPENDED)).fetchone()
     return (bytes.fromhex(session), load(row[0])) if row else None
 
 
@@ -229,16 +296,23 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
     session, turn = keys(event, cwd)
     salt = bytes.fromhex(session)
     with closing(sqlite3.connect(db.as_uri() + "?mode=rw", uri=True, timeout=0.35)) as con, con:
-        row = con.execute("SELECT rowid,auto,items,resume,report FROM turns WHERE session=? AND id=?",
+        row = con.execute("SELECT auto,items,resume,report FROM turns WHERE session=? AND id=?",
                           (session, turn)).fetchone()
         if not row:
             return result
-        position, auto, raw, resumed, report = row
+        auto, raw, resumed, report = row
+        if auto == SUSPENDED:
+            return result
         groups = load(raw)
+        origin = _origin(con, turn) if resumed else None
+        if resumed and not origin:
+            groups = groups[:-resumed]
+            resumed = 0
         answer = items.prose(event.get("last_assistant_message") or "")
         # A real pending decision must not turn a pause into an instruction
         # to proceed. Preserve outstanding items for the next explicit resume.
-        if (auto and DECISION.search(answer) and not TOTAL.search(answer)
+        decision = auto and DECISION.search(WAIVED.sub(" ", answer))
+        if (decision and not TOTAL.search(answer)
                 and not items.CHECK.search(answer) and not items.ACTION.search(answer)):
             return result
         missing, complete = items.assess(answer, salt, groups) if groups else ([], set())
@@ -256,9 +330,9 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
             missing = [i for i in missing if i > len(groups) - resumed]
         reason = ""
         if (auto and HANDOFF.search(answer)
-                and not (items.BLOCKED.search(answer) or DECISION.search(answer) or HOLD.search(answer))):
-            reason = ("Routine handoff despite delegation. Continue eligible work and observe active checks. "
-                      "Preserve stops and approvals.")
+                and not (items.BLOCKED.search(answer) or decision or HOLD.search(answer))):
+            reason = ("Review this handoff once. Run available authorized checks yourself. "
+                      "If only the user can act, explain the dependency. Preserve stops and approvals.")
         if report and TOTAL.search(answer) and not UNFINISHED.search(answer) and not items.CHECK.search(answer):
             reason = "Unsupported completion after a missed request. Reconcile every outstanding action and its evidence."
         if missing and (not checked_here or any(i > len(groups) - resumed for i in missing)):
@@ -276,13 +350,20 @@ def finish(store, cwd, event, result, *, checked_here=False, linked=None):
         partial = missing and all(x not in str(result) for x in ("AUTO ", "ARTIFACT ", "UNVERIFIED", "handoff"))
         if complete and (not result or partial):
             con.execute("BEGIN IMMEDIATE")
-            for pos, prior in con.execute("SELECT rowid,remaining FROM turns WHERE session=? AND rowid<=? "
-                                          "AND remaining!='[]'", (session, position)).fetchall():
-                # A new task can reuse a name. Only the inherited part of
-                # this turn can resolve a reminder from an earlier turn.
-                done = [groups[i - 1] for i in complete if pos == position or i > len(groups) - resumed]
-                before = load(prior)
-                after = [x for x in before if not any(set(x).intersection(g) for g in done)]
+            # Delayed or repeated stops may only resolve the exact source
+            # selected on submission. Never infer it from a reused item name.
+            split = len(groups) - resumed
+            resolved = {turn: [groups[i - 1] for i in complete if i <= split]}
+            if origin:
+                resolved[origin[0]] = [groups[i - 1] for i in complete if i > split]
+            for key, done in resolved.items():
+                if not done:
+                    continue
+                prior = con.execute("SELECT remaining FROM turns WHERE session=? AND id=?", (session, key)).fetchone()
+                if not prior:
+                    continue
+                before = load(prior[0])
+                after = [x for x in before if x not in done]
                 if after != before:
-                    con.execute("UPDATE turns SET remaining=? WHERE rowid=?", (json.dumps(after), pos))
+                    con.execute("UPDATE turns SET remaining=? WHERE id=?", (json.dumps(after), key))
         return result
