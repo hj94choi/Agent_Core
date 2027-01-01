@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from Agent_Harness.build import package_key, reusable_package, sync_stage
+from Agent_Harness import build
+from Agent_Harness.build import find_stage, package_key, reusable_package, sync_stage
 from Agent_Harness.git_source import SourceError, blob_batch
 from Agent_Harness.verification import audit_files
 from Agent_Harness.workspace import audit_workspace, recovery_copy
@@ -275,6 +276,79 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.sync(self.base)
 
+    def test_resume_after_fast_forward_does_not_repeat_the_update(self):
+        self.sync(self.base)
+        self.a.write_bytes(b"next")
+        target = self.commit()
+        execute = build._run
+
+        def interrupt(root, command, *args):
+            execute(root, command, *args)
+            if command == "merge":
+                raise InterruptedError("Fast-forward completed before the worker stopped")
+
+        with patch.object(build, "_run", interrupt), self.assertRaises(InterruptedError):
+            self.sync(target, self.base)
+        self.assertEqual((self.stage / self.a.name).read_bytes(), b"next")
+        with patch.object(build, "_run", wraps=execute) as calls:
+            self.assertEqual(self.sync(target, self.base), "UNCHANGED")
+        commands = [call.args[1] for call in calls.call_args_list]
+        self.assertFalse({"clone", "checkout", "fetch", "merge"} & set(commands))
+        with self.assertRaises(SourceError):
+            self.sync(target, "a" * 40)
+        (self.stage / ".git" / "FETCH_HEAD").write_text(self.base + "\n")
+        with self.assertRaises(SourceError):
+            self.sync(target, self.base)
+        # An ordinary ref with the same name cannot substitute for a lost record.
+        (self.stage / ".git" / "FETCH_HEAD").unlink()
+        subprocess.check_call(["git", "-C", str(self.stage), "update-ref", "refs/heads/FETCH_HEAD", target])
+        with self.assertRaises(SourceError):
+            self.sync(target, self.base)
+
+    def test_resumed_stage_still_requires_exclusive_use_and_a_clean_tree(self):
+        self.sync(self.base)
+        self.a.write_bytes(b"next")
+        target = self.commit()
+        self.assertEqual(self.sync(target, self.base), "UPDATED")
+        lock = self.stage / ".git" / "index.lock"
+        lock.write_bytes(b"held")
+        with self.assertRaises(SourceError):
+            self.sync(target, self.base)
+        self.assertEqual(lock.read_bytes(), b"held")
+        lock.unlink()
+        (self.stage / ".git/info/exclude").write_text("asset.bin\n")
+        asset = self.stage / "asset.bin"
+        asset.write_bytes(b"preserve")
+        with self.assertRaises(SourceError):
+            self.sync(target, self.base)
+        self.assertEqual(asset.read_bytes(), b"preserve")
+        asset.unlink()
+        tracked = self.stage / self.a.name
+        tracked.write_bytes(b"edited")
+        with self.assertRaises(SourceError):
+            self.sync(target, self.base)
+        self.assertEqual(tracked.read_bytes(), b"edited")
+
+    def test_find_stage_after_rename_refuses_ambiguous_or_missing_origins(self):
+        remote = self.src.as_uri()
+        self.sync(self.base)
+        moved = self.stage.rename(self.path / "renamed")
+        # This checkout shares the same files and branch but a different origin.
+        sync_stage(self.stage, moved.as_uri(), "main", self.base)
+        candidates = [self.stage, moved]
+        self.assertEqual(find_stage(candidates, remote, "main"), moved)
+        with self.assertRaises(SourceError):
+            find_stage(candidates, remote, "other")
+        second = self.path / "second"
+        sync_stage(second, remote, "main", self.base)
+        draft = moved / "draft"
+        draft.write_bytes(b"local work")
+        with self.assertRaises(SourceError):
+            find_stage([second, moved], remote, "main")
+        self.assertEqual(draft.read_bytes(), b"local work")
+        with self.assertRaises(SourceError):
+            sync_stage(second, remote, "main", self.base, previous="a" * 40)
+
     def test_ignore_rules_cannot_hide_local_stage_data(self):
         self.sync(self.base)
         (self.stage / ".git/info/exclude").write_text("user.dat\n")
@@ -284,6 +358,9 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual((self.stage / "user.dat").read_bytes(), b"keep")
 
     def test_bad_origin_or_revision_never_creates_a_stage(self):
+        with self.assertRaises(SourceError):
+            sync_stage(self.src / ".." / self.stage.name, self.src.as_uri(), "main", self.base)
+        self.assertFalse(self.stage.exists())
         for remote, target in [("ext::example", self.base), ("https://user@example.invalid/repo", self.base),
                                (self.src.as_uri(), "main")]:
             with self.assertRaises(SourceError):
