@@ -17,7 +17,8 @@ CLI = ROOT / "Tools/core.py"
 class CorrectionSubjects(unittest.TestCase):
     def test_status_alternatives_do_not_name_conjunctions_or_modifiers(self):
         from Agent_Harness.feedback_items import items
-        for phrase in ("되는건지 안되는건지", "되는 건지 안 되는 건지", "됐는지, 안 됐는지"):
+        for phrase in ("되는건지 안되는건지", "되는 건지 안 되는 건지", "되는건지 안 되는 건지",
+                       "되는 건지 안되는건지", "됐는지, 안 됐는지"):
             with self.subTest(phrase=phrase):
                 report = f"설명이 긴 상태는 여전하고, {phrase} 모르겠다.\n뭘 위한 기능인지 모르면 실패작이다."
                 self.assertEqual(items(report), [])
@@ -29,9 +30,16 @@ class CorrectionSubjects(unittest.TestCase):
                 "작업하려 했는데, 불필요한 변경으로 잘못 수정한 부분이 생겼다.")
         self.assertEqual(items(text), [])
         self.assertEqual(items("검색과 인쇄가 빠졌어.\n\n" + text), [{"검색"}, {"인쇄"}])
-
         self.assertEqual(items(text + "\n\n검색과 인쇄가 빠졌어."), [{"검색"}, {"인쇄"}])
         self.assertEqual(items(text + "\n\n> PDF와 CSV가 빠졌어."), [])
+
+    def test_only_later_direct_omissions_join_the_status_report(self):
+        from Agent_Harness.feedback_items import items
+        text = "되는건지 안 되는 건지 모르겠다.\n\n"
+        for later in ("검색이 빠졌어.\n\n인쇄가 빠졌어.", "저장과 내보내기 예시다. 검색과 인쇄가 빠졌어.",
+                      "검색과 인쇄가 안 돼.", "검색이 빠졌어.\n\n> 예시와 기타가 빠졌어.\n\n인쇄가 빠졌어."):
+            self.assertEqual(items(text + later), [{"검색"}, {"인쇄"}])
+        self.assertEqual(items(text + "검색과 인쇄는 그대로 유지해."), [])
 
     def test_direct_failures_and_separate_evidence_survive(self):
         from Agent_Harness import feedback_items as subjects

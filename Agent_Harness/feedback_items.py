@@ -104,8 +104,8 @@ NOISE = {
 # A comma before a Korean yes/no alternative separates clauses. It does
 # not join two requested features. Keep real failures in the rest of the line.
 STATUS_PAIR = re.compile(
-    r"(?<![가-힣])(?P<status>되는 *(?:건)?지|됐는지|될 *(?:건)?지|되나|됐나)"
-    r" *[,/]? *안 *(?P=status)(?![가-힣])"
+    r"(?<![가-힣])(?:되는 *(?:건)?지|됐는지|될 *(?:건)?지|되나|됐나)"
+    r" *[,/]? *안 *(?:되는 *(?:건)?지|됐는지|될 *(?:건)?지|되나|됐나)(?![가-힣])"
 )
 CLAIM = re.compile(
     r"누락|빠졌|빠져|빼먹|안\s*(?:돼|되)|잘못|실패(?!작)|missed|omitted|missing|forgot|still fails", re.IGNORECASE
@@ -215,6 +215,11 @@ def direct_omission(block):
     return names[0] if len(names) == 1 else None
 
 
+def joined(line, prev, cur):
+    gap = line[prev.end():cur.start()].replace(".", "")
+    return JOIN.fullmatch(gap) or (not gap.strip() and prev[0].endswith(("와", "과", "하고", "랑")))
+
+
 def items(prompt):
     """Keep unrelated paragraphs separate. Never infer items from the response itself."""
     text = prose(prompt)
@@ -227,13 +232,27 @@ def items(prompt):
     index = blocks.index(block)
     if index + 1 < len(blocks) and not MARK.search(block) and MARK.match(blocks[index + 1]):
         block += "\n" + blocks[index + 1]
-    # A status question may be followed by a separate explicit omission.
-    # Do not pull arbitrary commentary or quoted examples into its list.
+    # After a status question, admit only short explicit omission
+    # clauses. Do not turn unrelated examples or quotes into subjects.
     if STATUS_PAIR.search(block) and not MARK.search(block):
+        extra_claims = []
         for extra in blocks[index + 1:]:
-            if DIRECT_OMISSION.search(extra) and not MARK.search(extra) and not EXCLUDE.search(extra):
-                block += "\n" + extra
-                break
+            if MARK.search(extra) or EXCLUDE.search(extra):
+                continue
+            for line in BREAK.split(extra):
+                claim = DIRECT_OMISSION.search(line) or re.search(r"안 *돼(?:요)?[.!?。]*$", line)
+                if not claim:
+                    continue
+                subject = line[:claim.start()].strip()
+                if not subject:
+                    continue
+                names = list(candidates(subject))
+                if names and len(names) <= MAX_ITEMS and all(
+                    joined(subject, prev, cur) for (prev, _), (cur, _) in pairwise(names)
+                ):
+                    extra_claims.append(line)
+        if extra_claims:
+            block += "\n" + "\n".join(extra_claims)
     parts = MARK.split(block)
     if len(parts) >= 3:
         rows = [BREAK.split(part, maxsplit=1)[0] for part in parts[1:]]
@@ -252,8 +271,7 @@ def items(prompt):
             words = list(candidates(line))
             chain = []
             for (prev, a), (cur, b) in pairwise(words):
-                gap = line[prev.end() : cur.start()].replace(".", "")
-                if JOIN.fullmatch(gap) or (not gap.strip() and prev[0].endswith(("와", "과", "하고", "랑"))):
+                if joined(line, prev, cur):
                     if not chain:
                         chain.append(a)
                     chain.append(b)
