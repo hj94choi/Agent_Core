@@ -160,7 +160,7 @@ Run the current reviewed Core [desktop check](../Reference/Desktop.md#verify-des
 For a reported regression, trace the responsible default, rendering path and existing checks. Add a native regression to the regular test or build entry point. Confirm that it catches the old failure. A passing caption or theme check alone says nothing about text clipping, menus, persistence or update feedback.
 
 - Keep the beginning of a long path visible when idle. Expose the full value on hover and copy. Preserve editing, selection and caret movement.
-- Match context-menu hover to comparable menus. Where border emphasis is unwanted, keep borders stable and use contrasting fills for hover, selection and keyboard focus. Preserve accessibility cues. Test disabled actions and measure selected text with the actual bold font at supported scales.
+- Test disabled actions and measure selected text with the actual bold font at supported scales. Check [context menus](#context-menu-hover) separately from pull-down selection.
 - For long updates, show the target, observed stage and final result together. Use a modeless progress dialog where the task calls for one. Keep technical details available on demand. Distinguish dismissing the view from cancelling the work. An operation returning does not itself prove success.
 
 Use consistent names for equivalent actions, short predictive verbs, accessible focus and disabled-state reasons. Distinguish preview, execute, cancel and destructive actions. Preserve full paths through editing, copying, tooltips, resizing or appropriate scrolling. Support relevant keyboard and mouse operations, including selection, sorting, filtering, refresh and drag-and-drop.
@@ -180,6 +180,14 @@ Distinguish default activation, keyboard focus, pointer hover/press, selected/ch
 Prefer a restrained fill and a second cue such as weight or a state symbol for selected rows and checked controls. Expose the state to assistive technology. Avoid a persistent outline after a pointer click. Keep keyboard focus clearly visible and distinct from selection, including when the focused control is already selected. Retain native indicators where needed for accessibility or high contrast.
 
 Assess window controls, resizing, tray, autostart, shortcuts and context menus against actual user tasks. Use opt-in autostart. Restore windows within available monitor bounds after DPI or display changes; notifications must not steal focus unnecessarily. Preserve paths, settings, shortcuts and data during redesign.
+
+### Context menu hover
+
+Use one hover treatment for every context menu the application renders, including tray menus, chat and project lists, file trees, editor and log menus, and nested submenus. Include menus created on demand by the UI toolkit. Leave system-owned surfaces such as taskbar jump lists under operating system control.
+
+On pointer hover, change only the enabled row's background to a clearly visible neutral shade of the menu surface. Lighten dark surfaces and darken light ones. Keep the row's inset, corners, border, padding, label weight, icon and text positions stable. Avoid accent fills, leading stripes and new outlines. Disabled items and separators retain their idle appearance. Preserve actual check marks, radio indicators, submenu arrows, visible keyboard focus and system accessibility overrides.
+
+Apply the same rule in Light, Dark and System modes. Use the [native menu checks](../Reference/Desktop.md#verify-context-menu-hover) in the normal build or test command.
 
 ## Responsiveness and compatibility
 
