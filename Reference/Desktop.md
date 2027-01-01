@@ -155,3 +155,12 @@ A selector check proves only interaction. Also change each language, save, reope
 | `system_change` | system | light | light |
 
 To require the plan even when discovery has no match, run `python -I -B Tools/core.py verify --repo PROJECT --desktop-interactions`. This implies `--desktop`. For applicable interactions require exit zero and `PASS` for both `desktop.status` and `desktop.interactions`. A legacy result without `desktop.interactions` covers only the window checks. Keep [rendered design checks](Release_and_Design.md#verify-a-rendered-design) for UI changes.
+
+## Verify context menu hover
+
+The desktop verifier does not sample menu rows. Include these [hover checks](../Engineering_Standards/UI_STANDARD.md#context-menu-hover) in the project's native tests. Record the menu entry point, build, effective theme, display scale and result in the existing test log.
+
+1. Open each application-owned context menu and submenu from its actual entry point in development and packaged builds. Include temporary edit menus and the tray. Use disposable content and isolated input. Keep system-owned menus outside this result.
+2. Move the pointer from an idle area to an enabled row, then to a sibling and out. Sample the interior, leading edge and border away from text and icons. Compare the active row with the independently reviewed neutral fill. Check that the previous row returns to idle and the label, icon, row bounds and hit area stay fixed. Include a failing regression with an accent fill or a leading stripe and a passing neutral example.
+3. Confirm that disabled rows and separators never highlight or activate. Check that hovering preserves checked state. Exercise keyboard navigation, visible focus, submenu entry, Escape dismissal and a harmless action. Verify its actual target.
+4. Repeat in Light and Dark at supported DPI scales. In System mode, trigger both appearance transitions with an isolated event source and reopen the menus. Verify the resulting colors without changing machine settings. Distinguish simulated transitions from observed host changes.
