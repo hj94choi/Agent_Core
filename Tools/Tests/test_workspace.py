@@ -358,6 +358,9 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual((self.stage / "user.dat").read_bytes(), b"keep")
 
     def test_bad_origin_or_revision_never_creates_a_stage(self):
+        with self.assertRaises(SourceError):
+            sync_stage(self.src / ".." / self.stage.name, self.src.as_uri(), "main", self.base)
+        self.assertFalse(self.stage.exists())
         for remote, target in [("ext::example", self.base), ("https://user@example.invalid/repo", self.base),
                                (self.src.as_uri(), "main")]:
             with self.assertRaises(SourceError):

@@ -105,6 +105,8 @@ def sync_stage(root, remote, branch, target, *, previous=None, tip_only=False):
             raise ValueError
     except ValueError as error:
         raise SourceError("Use an approved credential-free origin.") from error
+    if root.parent.resolve() != root.parent:
+        raise SourceError("Use the resolved parent directory for the build checkout.")
     _run(root.parent, "check-ref-format", "refs/heads/" + branch)
     if previous is None:
         root.mkdir(mode=0o700)
