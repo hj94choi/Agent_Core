@@ -93,7 +93,7 @@ Prefer existing free local tools. Check capabilities as needed. Installation, sp
 
 Use the project's established checks and actual risk. Reuse applicable evidence when its source inputs, environment and acceptance scope remain valid; rerun only affected or required checks. Unknown impact broadens checks. Empty, skipped or unrun required tests are not PASS. Missing mandatory evidence blocks only the dependent integration/release or other effect; it does not block independent work. Do not waive explicit prior acceptance.
 
-Account for each required check. Diagnose failures, fix regressions within scope and retest. Run each known skip for the first time when eligible. Recover unknown results before retrying. Keep these distinctions in the work record. Report unresolved checks and their specific dependencies. When asked for a plan, name each first run separately from retests. Respect analysis-only limits.
+Account for each required check. Diagnose failures, fix regressions within scope and retest. Run each known skip for the first time when eligible. Recover unknown results before retrying. Keep these distinctions in the work record. Report unresolved checks and their specific dependencies. In any plan or next steps, name each skipped check's first run separately from retests. Respect analysis-only limits.
 
 ### AUT-050 — Investigate failures before retrying
 

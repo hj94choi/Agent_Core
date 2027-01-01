@@ -68,8 +68,9 @@ REQUESTED_CHECK = re.compile(
 )
 # A waived cost must not hide a separate pending permission in the same answer.
 WAIVED = re.compile(
-    r"(?:승인|권한|추가\s*비용)(?:은|는|이|가)?\s*(?:필요|발생)\s*(?:없|하지\s*않)"
-    r"|\b(?:no|without) (?:extra cost|additional cost|approval (?:needed|required))\b", re.I
+    r"(?:^|(?<=[.!?。]))\s*(?:(?:추가\s*)?(?:승인|권한|비용)(?:은|는|이|가)?\s*"
+    r"(?:필요|발생)\s*(?:없음|없습니다|하지\s*않(?:습니다|음))"
+    r"|no (?:extra cost|additional cost|approval (?:needed|required)))(?=\s*(?:[.!。]|$))", re.I | re.M
 )
 DECISION = re.compile(
     r"(?:승인|권한|로그인|인증|결정|선택|동의|추가\s*비용).{0,12}(?:필요|요청|대기|발생|없어)"
@@ -155,12 +156,23 @@ def load(raw):
     return rows
 
 
+def suspend_handoff(store, cwd, event):
+    """Honor a later limit on this turn without dismissing any named work."""
+    db = store / "feedback-scope-v1.sqlite3"
+    if checked(db):
+        with closing(sqlite3.connect(db.as_uri() + "?mode=rw", uri=True, timeout=0.35)) as con, con:
+            con.execute("UPDATE turns SET auto=0 WHERE session=? AND id=? AND auto<>0", keys(event, cwd))
+
+
 def submit(store, cwd, event, clean, groups):
     """Anchor only named obligations. A new question never inherits work or permission."""
     db = store / "feedback-scope-v1.sqlite3"
     report = bool(REPORT.search(clean))
     cancel, revoke = bool(CANCEL.search(clean)), bool(REVOKE.search(clean))
-    if not (cancel or revoke) and HOLD.search(clean):
+    hold = bool(HOLD.search(clean))
+    if not cancel and (revoke or hold):
+        suspend_handoff(store, cwd, event)
+    if not (cancel or revoke) and hold:
         return ""
     limited = bool(DISCUSSION.search(clean))
     if not (report or cancel or revoke or groups) and limited:

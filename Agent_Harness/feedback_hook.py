@@ -126,6 +126,8 @@ def handle(event, repo, store, *, check=None):
             feedback_scope.submit(store, cwd, event, "cancel the task", [])
             return gate({}, limited=True)
         if not prompt.strip() or feedback_scope.LIMIT.search(clean) or feedback_items.LIMIT_SCOPE.search(clean):
+            if prompt.strip():
+                feedback_scope.suspend_handoff(store, cwd, event)
             return gate(context(SCREEN), limited=True)
         signals = cues(prompt)
         if feedback_scope.REPORT.search(clean) or feedback_items.EXTRA_CUE.search(

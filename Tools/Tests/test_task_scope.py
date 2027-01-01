@@ -42,6 +42,9 @@ class TaskScope(unittest.TestCase):
                           "관리자 승인이 필요합니다. 계속 진행할까요?",
                           "비용은 없습니다. 공개 승인이 필요합니다. 진행할까요?",
                           "추가 비용이 발생합니다. 계속 진행할까요?",
+                          "추가 비용이 발생하지 않는다는 보장이 없습니다. 계속 진행할까요?",
+                          "I cannot guarantee no extra cost. Should I continue?",
+                          "If no extra cost applies, should I continue?",
                           "로그인이 필요합니다. 직접 명령을 실행해 결과를 보내주세요.",
                           "I cannot access the device. Please run the tests and send me the output.",
                           "No extra cost. Permission is required. Should I continue?",
@@ -55,6 +58,12 @@ class TaskScope(unittest.TestCase):
             submit("Run the tests.", "english")
             self.assertIn("handoff", finish("Please run the tests and send me the output.",
                                             "english").get("reason", ""))
+            for turn, limit in enumerate(("Ask me first.", "Pause until I confirm.", "Only explain."), 20):
+                submit("Run the tests.", str(turn))
+                self.assertIn("handoff", finish("Should I run the tests?", str(turn))["reason"])
+                submit(limit, str(turn))
+                self.assertEqual(finish("Should I run the tests?", str(turn)), {})
+            self.assertIn("handoff", finish("Should I run the tests?", "english")["reason"])
 
     def test_selects_work_by_effect_across_languages(self):
         examples = {
