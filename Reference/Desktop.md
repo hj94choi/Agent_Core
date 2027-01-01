@@ -156,6 +156,19 @@ A selector check proves only interaction. Also change each language, save, reope
 
 To require the plan even when discovery has no match, run `python -I -B Tools/core.py verify --repo PROJECT --desktop-interactions`. This implies `--desktop`. For applicable interactions require exit zero and `PASS` for both `desktop.status` and `desktop.interactions`. A legacy result without `desktop.interactions` covers only the window checks. Keep [rendered design checks](Release_and_Design.md#verify-a-rendered-design) for UI changes.
 
+## Preserve neighboring controls
+
+Before changing a shared style or focus handler, record the requested surface, action and intended difference. List the affected controls, including siblings that share the handler. Use the last accepted build as the baseline. Compare every changed visual assertion with the request, including changes inherited from a new merge base. A test edited alongside the implementation cannot establish approval.
+
+Exercise the requested interaction and an adjacent control that must stay unchanged. Capture pointer entry and exit, the state after closing by click and moving away, keyboard focus, Escape and window reactivation. Check focus visibility independently. Include both controls in the existing native checks for the affected views, themes, scales and builds. For an approved shared redesign, identify each additional control and which states may change.
+
+Use the existing interaction plan and observations to compare traces. Add a `control_states` section for shared changes. The verifier checks declared controls. It cannot discover shared selectors, infer consent or inspect pixels. Review the baseline and request references independently of the observations.
+
+- In the plan, `baseline` identifies the accepted build. `controls` maps at least two distinct control IDs to their accepted state strings for `enter`, `leave`, `click_close`, `keyboard`, `escape` and `reactivate`. Use stable values from independent native measurements, such as `outline` or `filled`. Include the view, theme and scale in the IDs when needed.
+- `changes` maps only requested IDs to a nonempty `request` reference and the affected `states`. For example, `{"menu": {"request": "Menu hover review", "states": {"enter": "inset"}}}` permits one change. All other states, including those of a neighboring search button, retain their baseline values.
+- In each build report, `control_states` maps those same IDs to the six observed states and `focus_visible` (a boolean measured during keyboard navigation). A missing control, invisible keyboard focus or any unapproved difference fails the comparison. Keep the [menu checks](#verify-context-menu-hover) too.
+- Report installed runs separately from development builds, isolated packages and synthetic tests. A passing synthetic comparison tests the verifier only.
+
 ## Verify context menu hover
 
 The desktop verifier does not sample menu rows. Include these [hover checks](../Engineering_Standards/UI_STANDARD.md#context-menu-hover) in the project's native tests. Record the menu entry point, build, effective theme, display scale and result in the existing test log.

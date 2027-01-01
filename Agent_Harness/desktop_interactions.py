@@ -248,11 +248,42 @@ def _identity(spec, root, aliases, windows, locate):
                 icon_sha256=hashlib.sha256(image).hexdigest(), icon_visible=True)
 
 
+def _control_states(plan, observed):
+    """Only reviewed state changes may differ from the accepted control traces."""
+    _fields(plan, ("baseline", "controls", "changes"), "control_states")
+    controls, changes = plan["controls"], plan["changes"]
+    _require(_id(plan["baseline"]) and isinstance(controls, dict) and len(controls) >= 2
+             and all(map(_id, controls)), "control_states: identify the baseline and neighboring controls")
+    _require(isinstance(changes, dict) and changes and changes.keys() <= controls.keys(),
+             "control_states: declare the requested changes against known controls")
+    _fields(observed, controls, "control_states")
+    phases = {"enter", "leave", "click_close", "keyboard", "escape", "reactivate"}
+    for name, accepted in controls.items():
+        where = f"control_states/{name}"
+        _fields(accepted, phases, where)
+        _require(all(map(_id, accepted.values())), f"{where}: missing baseline state")
+        expected = accepted.copy()
+        if name in changes:
+            change = changes[name]
+            _fields(change, ("request", "states"), where)
+            states = change["states"]
+            _require(_id(change["request"]) and isinstance(states, dict) and states
+                     and states.keys() <= phases and all(map(_id, states.values())),
+                     f"{where}: identify the request and its changed states")
+            expected.update(states)
+        actual = observed[name]
+        _fields(actual, phases | {"focus_visible"}, where)
+        _require(actual["focus_visible"] is True, f"{where}: keyboard focus is not visible")
+        for phase, value in expected.items():
+            _require(actual[phase] == value, f"{where}/{phase}: unexpected rendered state")
+
+
 def validate_interactions(plan, data, *, identity=None):
     """Check every requested section, with no implied success for absent evidence."""
     sections = set(plan) - {"version"}
     validators = {"pulldowns": _pulldowns, "appearance": _appearance,
-                  "spinners": _spinners, "transports": _transports}
+                  "spinners": _spinners, "control_states": _control_states,
+                  "transports": _transports}
     _require(bool(sections) and sections <= {*validators, "identity"},
              "Declare supported desktop interaction sections")
     _fields(data, {"sha256", *sections}, "interaction build")
