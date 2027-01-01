@@ -10,7 +10,7 @@ Select references by task. The [canonical rules](../Specification/SPECIFICATION.
 | Planning work or resuming it | [Ownership](DEVELOPMENT.md#ownership-from-request-to-delivery) | Original outcomes, scope and observed effects |
 | Branches and pull requests | [Repository governance](REPOSITORY_GOVERNANCE.md#branch-and-pull-request-hygiene) | Base, head, diff and required checks |
 | Publishing a change | [Release controls](REPOSITORY_GOVERNANCE.md#change-and-release-control) | Exact artifact, authority and gates |
-| Building or deploying | [Build](BUILD.md) | Existing commands, environment and outputs |
+| Building or deploying | [Build](BUILD.md) · [Node installation](BUILD.md#installing-node-and-extension-changes) | Existing commands, environment and outputs |
 | Adding or moving files | [Directory](DIRECTORY.md) · [Migration](MIGRATION.md) | Paths, consumers, compatibility and recovery |
 | Assigning a version | [Versioning](VERSIONING.md) | Current version and change scope |
 | Claiming an improvement | [Performance](PERFORMANCE.md#evidence-for-an-improvement) | Matched baseline, workload and limitations |
