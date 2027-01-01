@@ -52,6 +52,21 @@ Before replacing a file, compare the full set of intended paths under the destin
 - Reuse existing virtual environments and package/compiler caches; invalidate them on Python version, lockfile, build setting, architecture or compiler-option changes. Compare time and reproducibility before adopting uv, incremental builds or changes to `--clean` policy.
 - Reduce unrelated CI work based on paths and dependencies, but never skip mandatory release gates solely through path filters. Keep detailed logs separately.
 
+## Installing node and extension changes
+
+When an approved node addition or improvement requires files in an installed application, check
+the request and any standing installation permission for that target. Within that scope, install
+the required files and dependencies as part of the change without asking again. A source-only
+request or an example preview leaves the installed application untouched.
+
+1. Identify the active application, profile and runtime. Compare the required backend, frontend
+   and workflow files with the installed copies. Reuse compatible dependencies.
+2. Preserve local edits, running jobs and a rollback copy. Use the supported installer or file
+   layout. Stop the affected step if it needs additional authority, payment or destructive changes.
+3. Verify the installed files and exercise the changed node in the target runtime. Reload safely
+   when possible. Report any pending restart or unverified session separately from installation
+   and source integration.
+
 ## Project-owned build and publication boundary
 
 - When a project provides an official build script with required regression/publication checks, use that contract for its official executable. A generic compiler, packager or startup smoke result is not a substitute for a failed or omitted required check.
