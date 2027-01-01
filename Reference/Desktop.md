@@ -120,6 +120,12 @@ Each build records `identity` with the actual `folder`, `product`, displayed `ve
 
 Verification checks for one unambiguous literal application version in the package, a single compatible launcher, a bounded ICO directory and matching measurements. It checks both names for conflicts in root and `_project/src` launchers and packages under the root, `src`, `_project/src` and `SourceCode`. For a root `pyproject.toml`, use Python 3.11 or newer to compare `[project].version`. Native tests must still decode the image and verify the [project row and fallback behavior](../Engineering_Standards/ICONS.md#build-and-verification). Other layouts use their project's native checks.
 
+### Language selection
+
+Use the existing pull-down measurements. For example, include `"language": ["en", "ko", "ja"]` in `pulldowns` for English, Korean and Japanese. Use stable codes in the actual display order. For multiple surfaces use IDs such as `language.light` and `language.dark`. The verifier recognizes common Python and XAML language controls and requires these options in the corresponding inventory. Review custom controls manually. For a product with an explicitly different language policy, document its choice and use its own control ID.
+
+A selector check proves only interaction. Also change each language, save, reopen and check real labels, menu actions and dialog results in the native tests. Confirm that changing language leaves a project named like a command unchanged. Exercise missing translations and selected text at increased scale. Keep language checks in the application build so checks for unrelated work remain unchanged.
+
 **Pull-downs.** In each build's `pulldowns` object, record a result for each declared control. For example, `appearance` can contain the following measurements.
 
 ```json

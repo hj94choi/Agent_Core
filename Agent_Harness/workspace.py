@@ -5,10 +5,11 @@ import json
 import ntpath
 import os
 from pathlib import Path, PureWindowsPath
+import re
 import stat
 
 from .desktop import desktop_inputs, inspect_desktop
-from .git_source import SourceError, git, git_bytes, is_git_id, resolve_commit
+from .git_source import SourceError, blob_batch, git, git_bytes, is_git_id, resolve_commit
 from .verification import regular_files, shrunk
 
 
@@ -40,6 +41,51 @@ def _regular_path(root, name, *, create=False):
         if not expected(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
             raise SourceError(f"Refusing linked or special path: {name!r}")
     return path
+
+
+_ENTRY_DOCS = {"readme.md", "agents.md", "chatgpt.md", "quickstart.md", "contributing.md",
+               "security.md", "publication.md", "evaluation.md", "changelog.md"}
+_LITERALS = re.compile(
+    r"""`[^`]*`|"[^"]*"|(?<!\w)'[^']*'(?!\w)|“[^”]*”|‘[^’]*’|「[^」]*」|『[^』]*』"""
+    r"|\[[^][]+\]\([^)]*\)|\*\*[\w-]+(?:\s*→\s*[\w-]+)*\*\*")
+
+
+def _prose_line(name, data):
+    """Locate the first unquoted Hangul or Kana in an English entry document."""
+    fence = ""
+    prompt = False
+    for number, raw in enumerate(data.decode("utf-8-sig", errors="replace").splitlines(), 1):
+        line = raw.strip()
+        if fence:
+            if line.startswith(fence) and not line.strip(fence[0]):
+                fence = ""
+                continue
+            if not prompt:
+                continue
+        elif raw.startswith(("    ", "\t")):
+            continue
+        elif opening := re.match(r"(`{3,}|~{3,})", line):
+            fence = opening[0]
+            # read_context activates the text block. It is prose even inside a fence.
+            prompt = name.casefold() == "chatgpt.md" and line == "```text"
+            continue
+        if not line.startswith(">") and re.search(r"[가-힣ぁ-ゖァ-ヺ]", _LITERALS.sub("", line)):
+            return number
+    return None
+
+
+def repository_language(root, blobs, *, working=None):
+    """Check exact candidate or staged entries and any validated working copies."""
+    selected = sorted(name for name in blobs if name.casefold() in _ENTRY_DOCS)
+    if selected:
+        source = "candidate" if working is None else "index"
+        contents = blob_batch(root, [blobs[name] for name in selected])
+        for name, data in zip(selected, contents, strict=True):
+            if line := _prose_line(name, data):
+                yield f"{source} {name}:{line}"
+    for name, path in sorted((working or {}).items()):
+        if name.casefold() in _ENTRY_DOCS and (line := _prose_line(name, path.read_bytes())):
+            yield f"worktree {name}:{line}"
 
 
 def audit_workspace(root, *, csharp=False, csharp_logs=(), desktop=False, design=False, desktop_interactions=False):
@@ -87,6 +133,9 @@ def audit_workspace(root, *, csharp=False, csharp_logs=(), desktop=False, design
             findings.append(["WORKTREE_SHRUNK", path])
         if actual is not None:
             files[path] = actual
+    changed = {name: oid for name, oid in index.items() if name not in before or oid != before[name][0]}
+    findings.extend(["REPOSITORY_LANGUAGE", location]
+                    for location in repository_language(root, changed, working=files))
     desktop_files = desktop_inputs(root, files, before, index, sizes)
     caption = inspect_desktop(root, before, index, desktop, desktop_files,
                               lambda name: _regular_path(root, name), _digest,

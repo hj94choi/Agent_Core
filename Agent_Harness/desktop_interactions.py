@@ -30,6 +30,10 @@ def _id(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+def language_control(name):
+    return isinstance(name, str) and name.partition(".")[0].casefold() == "language"
+
+
 def _pulldowns(expected, observed):
     _require(isinstance(expected, dict) and expected, "Declare at least one pulldown")
     _fields(observed, expected, "pulldowns")
@@ -37,6 +41,9 @@ def _pulldowns(expected, observed):
         _require(_id(name) and isinstance(choices, list) and len(choices) >= 2
                  and all(_id(value) for value in choices) and len(set(choices)) == len(choices),
                  f"{name}: declare distinct option IDs")
+        if language_control(name):
+            _require({"en", "ko", "ja"} <= set(choices),
+                     f"{name}: include English (en), Korean (ko) and Japanese (ja)")
         row = observed[name]
         _fields(row, (*_ACTIONS, *_SELECTIONS, "items", "before", "chosen"), name)
         for action in _ACTIONS:

@@ -34,7 +34,7 @@ Before sending check required reads, each report, actual first line, facts and e
 My language, result first. Recompute before agreeing. Reject double counting. Match opening to conclusion.
 Get original results by request and target. Else restore access or request matching records. Retry safe rejections if authorized. Verify effects. Test locally. Ask before optional Actions. Report all pending without rerunning.
 Check units and baselines separately.
-Fix and retest failures. Run each skipped test for the first time. 한 줄이어도 미실행마다 ‘항목명 최초 실행’ 명시.
+Fix and retest failures. For each skipped test, explicitly name its first run even in a one-line report.
 When asked for raw JSON, omit Markdown fences.
 ```
 

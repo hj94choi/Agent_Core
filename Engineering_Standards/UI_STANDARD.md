@@ -76,6 +76,8 @@ A possible compact starting point (logical pixels; adjust to actual fonts, platf
 | Card/control corner radius | 8/6 |
 | Single-line row | 28 or more, based on font metrics |
 
+Use English for repository prose. Keep application languages separate from repository text. Unless the product explicitly requires a different set, offer English, Korean and Japanese, persist the selection and state when it takes effect. Verify actual labels after reopening, including settings, secondary windows, menus, progress, errors and tooltips. Keep command keys independent of display text. Preserve user content, paths, product names and raw diagnostics. Include a [language selector](../Reference/Desktop.md#language-selection) in applicable desktop evidence.
+
 Use system fonts and suitable language fallbacks. Determine minimum size, scrolling and panel collapse from actual content, font metrics, DPI and available display area. Avoid excessive animation, borders, shadows and decoration. A theme is supported only when implemented and verified.
 
 ### Readability and spacing in applications and on the web
@@ -154,6 +156,12 @@ For [appearance modes](#appearance-modes-and-shared-dark-reference-tokens), insp
 Run the current reviewed Core [desktop check](../Reference/Desktop.md#verify-desktop-interactions) on the project after its normal tests. It detects common controls automatically and requires evidence for each detected category on every build. Keep any required older caption check. If a pinned tool only checks window buttons, also run the current check. Use the reviewed shared installation when available. For custom controls or missed detections, register the interactions explicitly. A missing check or an older caption-only result leaves interactions unverified.
 
 ## Interaction and accessibility
+
+For a reported regression, trace the responsible default, rendering path and existing checks. Add a native regression to the regular test or build entry point. Confirm that it catches the old failure. A passing caption or theme check alone says nothing about text clipping, menus, persistence or update feedback.
+
+- Keep the beginning of a long path visible when idle. Expose the full value on hover and copy. Preserve editing, selection and caret movement.
+- Match context-menu hover to comparable menus. Where border emphasis is unwanted, keep borders stable and use contrasting fills for hover, selection and keyboard focus. Preserve accessibility cues. Test disabled actions and measure selected text with the actual bold font at supported scales.
+- For long updates, show the target, observed stage and final result together. Use a modeless progress dialog where the task calls for one. Keep technical details available on demand. Distinguish dismissing the view from cancelling the work. An operation returning does not itself prove success.
 
 Use consistent names for equivalent actions, short predictive verbs, accessible focus and disabled-state reasons. Distinguish preview, execute, cancel and destructive actions. Preserve full paths through editing, copying, tooltips, resizing or appropriate scrolling. Support relevant keyboard and mouse operations, including selection, sorting, filtering, refresh and drag-and-drop.
 

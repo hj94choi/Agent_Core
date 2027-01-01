@@ -149,6 +149,10 @@ Use English by default for new and revised project material, including work in p
 
 Review the changed lines and the affected entry points before handoff or integration. Correct unintended language drift and explain deliberate exceptions. Do not rewrite history or change product names, identifiers or translations merely to conform.
 
+Run `python -B Tools/core.py verify --repo <checkout>` to check tracked working files and changed index entries. `REPOSITORY_LANGUAGE` reports the first line with unquoted Hangul or Kana in each root `README.md`, `AGENTS.md`, `CHATGPT.md`, `QUICKSTART.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PUBLICATION.md`, `EVALUATION.md` or `CHANGELOG.md`. Core verification also checks committed copies, including the active `text` prompt in `CHATGPT.md`. A `REVIEW` finding calls for checking the intended language and any explicit exception. A clean result cannot establish that the prose is English.
+
+Keep exact labels and localized examples in inline code, quotation marks, block quotes or example code fences. Translated filenames such as `README.ko.md` and nested test data are outside this check.
+
 ## Documentation lifecycle
 
 Keep current guidance distinct from historical evidence. Reuse existing files and their established locations; the following roles do not require a fixed layout or additional files.
