@@ -88,15 +88,16 @@ def detect_sections(suffix, data):
             spinner = _STEPPER.search(text)
             transport = _PLAYBACK.search(text)
     sections = {"pulldowns"} if picker else set()
-    # A generic combo test cannot cover an additional language selector.
+    # A generic "language" picker may select programming or content languages.
+    # Only a specifically named UI language control implies a locale test.
     # Use the same evidence format as ordinary pull-downs, including in
     # projects checked by earlier desktop verifiers.
     if picker and (
         (suffix in _PYTHON and re.search(
-            r"\b(?:ui_)?language(?:_box|_combo|_selector)?\s*=\s*(?:\w+\s*\.\s*)*"
+            r"\bui_language(?:_box|_combo|_selector)?\s*=\s*(?:\w+\s*\.\s*)*"
             r"\w*ComboBox\s*\(", text, re.I))
         or (suffix in _MARKUP and re.search(
-            r"""<(?:\w+:)?\w*ComboBox\b[^>]*\b(?:x:)?Name\s*=\s*['"](?:ui)?language(?:box|combo|selector)?['"]""",
+            r"""<(?:\w+:)?\w*ComboBox\b[^>]*\b(?:x:)?Name\s*=\s*['"]uilanguage(?:box|combo|selector)?['"]""",
             text, re.I))
     ):
         sections.add("language")

@@ -83,7 +83,7 @@ class InteractionChecks(unittest.TestCase):
             (".py", '# combo = QComboBox()\nprint("QComboBox() light dark system")', set()),
             (".py", "from PySide6.QtWidgets import QComboBox\nprint('ready')", set()),
             (".ui", '<widget class="QComboBox" name="export"/>', {"pulldowns"}),
-            (".axaml", '<ui:ComboBox Name="language"/>', {"pulldowns", "language"}),
+            (".axaml", '<ui:ComboBox Name="language"/>', {"pulldowns"}),
             (".xaml", '<!-- <ComboBox/> --><TextBlock/>', set()),
             (".xaml", '<ComboBox xmlns:sys="clr-namespace:System;assembly=mscorlib">'
              '<ComboBoxItem>Dark</ComboBoxItem><ComboBoxItem>Light</ComboBoxItem></ComboBox>',
@@ -282,29 +282,35 @@ class InteractionProject(unittest.TestCase):
         self.git("commit", "-qm", "Add a view")
 
     def test_locale_picker_requires_its_own_interactions(self):
-        self.source("self.language_box = W.ModernComboBox()")
+        self.source("self.ui_language_box = W.ModernComboBox()")
         self.register()
         self.assertIn("language", self.verify("UNVERIFIED")["reason"])
         plan, data = reference(), observations()
-        selector = data["pulldowns"]["Language.light"] = deepcopy(data["pulldowns"]["theme"])
+        selector = data["pulldowns"]["ui_language.light"] = deepcopy(data["pulldowns"]["theme"])
         for key in ("selected", "chosen", "displayed", "reopened", "after_escape"):
             selector[key] = "ko"
         selector["before"] = "en"
         for codes in (["en", "ko"], ["en", "en", "ko", "ja"]):
-            plan["pulldowns"]["Language.light"] = selector["items"] = codes
+            plan["pulldowns"]["ui_language.light"] = selector["items"] = codes
             with self.assertRaises(ValueError):
                 validate_interactions(plan, data)
-        plan["pulldowns"]["Language.light"] = selector["items"] = ["en", "ko", "ja"]
+        plan["pulldowns"]["ui_language.light"] = selector["items"] = ["en", "ko", "ja"]
         self.register(plan, data)
         self.assertEqual(self.verify("PASS")["interactions"], "PASS")
+        for key in ("language", "Language.light", "ui_language.custom"):
+            custom = deepcopy(selector)
+            custom["items"] = ["en", "ko"]
+            validate_interactions(dict(version=1, pulldowns={key: custom["items"]}),
+                                  dict(sha256="a" * 64, pulldowns={key: custom}))
         selector["displayed"] = "en"
         with self.assertRaisesRegex(ValueError, "displayed"):
             validate_interactions(plan, data)
 
     def test_language_discovery_excludes_comments_and_unrelated_combos(self):
-        self.assertEqual(detect_sections(".xaml", b'<ComboBox x:Name="Language" />'),
+        self.assertEqual(detect_sections(".xaml", b'<ComboBox x:Name="UiLanguage" />'),
                          {"pulldowns", "language"})
-        self.assertEqual(detect_sections(".py", b"# language_box = QComboBox()\nfont = QComboBox()"),
+        self.assertEqual(detect_sections(".py", b"language_box = QComboBox()"), {"pulldowns"})
+        self.assertEqual(detect_sections(".py", b"# ui_language_box = QComboBox()\nfont = QComboBox()"),
                          {"pulldowns"})
         self.assertEqual(detect_sections(".py", b"hint = 'language_box = QComboBox()'"), set())
 

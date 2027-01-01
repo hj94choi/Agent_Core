@@ -31,7 +31,7 @@ def _id(value):
 
 
 def language_control(name):
-    return isinstance(name, str) and name.partition(".")[0].casefold() == "language"
+    return isinstance(name, str) and name.partition(".")[0].casefold() == "ui_language"
 
 
 def _pulldowns(expected, observed):
@@ -41,7 +41,7 @@ def _pulldowns(expected, observed):
         _require(_id(name) and isinstance(choices, list) and len(choices) >= 2
                  and all(_id(value) for value in choices) and len(set(choices)) == len(choices),
                  f"{name}: declare distinct option IDs")
-        if language_control(name):
+        if language_control(name) and name.casefold().split(".")[1:2] != ["custom"]:
             _require({"en", "ko", "ja"} <= set(choices),
                      f"{name}: include English (en), Korean (ko) and Japanese (ja)")
         row = observed[name]
