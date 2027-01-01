@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import stat
 import subprocess
 from urllib.parse import urlsplit
 
@@ -19,16 +20,70 @@ def _run(directory, *args):
         raise SourceError(f"Build checkout {args[0]} failed. Inspect the stage before retry.") from error
 
 
-def _inspect(root, remote, branch, commit):
+def _identity(root):
     if (root.is_symlink() or not (root / ".git").is_dir() or (root / ".git").is_symlink()
             or any(getattr(p.lstat(), "st_file_attributes", 0) & 0x400 for p in (root, root / ".git"))
-            or git(root, "rev-parse", "--show-toplevel").rstrip("\n") != root.resolve().as_posix()
-            or git(root, "remote", "get-url", "--all", "origin").rstrip("\n") != remote
-            or git(root, "symbolic-ref", "HEAD").strip() != "refs/heads/" + branch):
+            or root.resolve() != root
+            or git(root, "rev-parse", "--show-toplevel").rstrip("\n") != root.resolve().as_posix()):
+        raise SourceError("Select a dedicated build checkout without links.")
+    urls = git(root, "remote", "get-url", "--all", "origin").splitlines()
+    if len(urls) != 1:
+        raise SourceError("Expected one verified origin for the build checkout.")
+    return urls[0], git(root, "symbolic-ref", "HEAD").strip()
+
+
+def find_stage(candidates, remote, branch):
+    """Locate one previously authorized stage, including after a directory rename.
+
+    The caller supplies trusted, task-owned checkout roots. Never infer ownership
+    from a matching remote or prefer a clean copy over one with pending work.
+    """
+    matches = set()
+    for path in candidates:
+        root = Path(path).absolute()
+        if _identity(root) == (remote, "refs/heads/" + branch):
+            matches.add(root)
+    if len(matches) != 1:
+        raise SourceError("Expected one matching build checkout. Preserve the candidates and verify ownership.")
+    return matches.pop()
+
+
+def _check_record(root, name, expected):
+    # Revision lookup can fall back to an ordinary branch or tag with this name.
+    path = root / ".git" / name
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+            raise SourceError(f"Expected a regular {name} record.")
+        lines = path.read_bytes().splitlines()
+    except OSError as error:
+        raise SourceError(f"Cannot verify {name}. Inspect the stage before retry.") from error
+    oid = expected.encode("ascii")
+    if name == "ORIG_HEAD" and lines == [oid]:
+        return
+    if name == "FETCH_HEAD" and len(lines) == 1 and lines[0].startswith(oid + b"\t\t"):
+        return
+    raise SourceError(f"Unexpected {name}. Inspect the stage before retry.")
+
+
+def _inspect(root, remote, branch, commit, *, target=None):
+    if _identity(root) != (remote, "refs/heads/" + branch):
         raise SourceError("Use the original dedicated build checkout and verified origin.")
+    for marker in ("index.lock", "HEAD.lock", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD",
+                   "rebase-merge", "rebase-apply", "sequencer"):
+        if (root / ".git" / marker).exists():
+            raise SourceError("Check the unfinished Git operation before reusing the stage.")
+    # A worker can exit after fast-forward and before reporting success.
+    # A matching HEAD alone does not establish the requested transition.
+    if target is not None and commit != target and resolve_commit(root, "HEAD") == target:
+        _check_record(root, "ORIG_HEAD", commit)
+        _check_record(root, "FETCH_HEAD", target)
+        _run(root, "merge-base", "--is-ancestor", commit, target)
+        commit = target
     require_checkout(root, commit)
     if git(root, "ls-files", "--others", "-z"):
         raise SourceError("Preserve untracked and ignored files outside the build stage.")
+    return commit
 
 
 def sync_stage(root, remote, branch, target, *, previous=None, tip_only=False):
@@ -61,12 +116,10 @@ def sync_stage(root, remote, branch, target, *, previous=None, tip_only=False):
         _run(root, "checkout", "--no-recurse-submodules", branch, "--")
         result = "CLONED"
     else:
-        _inspect(root, remote, branch, previous)
-        if previous == target:
+        if _inspect(root, remote, branch, previous, target=target) == target:
             return "UNCHANGED"
         _run(root, "fetch", "--no-tags", "--no-recurse-submodules", "origin", "refs/heads/" + branch)
-        if resolve_commit(root, "FETCH_HEAD") != target:
-            raise SourceError("Fetched tip differs from reviewed target.")
+        _check_record(root, "FETCH_HEAD", target)
         _inspect(root, remote, branch, previous)
         _run(root, "merge-base", "--is-ancestor", previous, target)
         _run(root, "merge", "--ff-only", "--no-edit", "--no-autostash", target)

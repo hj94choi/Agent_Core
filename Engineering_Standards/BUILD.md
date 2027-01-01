@@ -137,9 +137,11 @@ Measure clone, fetch, dependency preparation, verification, packaging and first 
 Optional Python example for an authorized project adapter with exclusive use of a trusted scratch checkout. Resolve the repository, origin, target and previous commit independently. Supply absolute local file URIs or trusted HTTPS origins without credentials. Keep outputs and caches elsewhere.
 
 ```python
-from Agent_Harness.build import sync_stage, package_key, reusable_package
+from Agent_Harness.build import find_stage, sync_stage, package_key, reusable_package
 
-# previous is None only for a new directory. A later call checks the known old revision.
+# For a new stage, supply a new path and leave previous unset.
+if previous is not None:
+    stage = find_stage(approved_stage_roots, origin, branch)
 stage_result = sync_stage(stage, origin, branch, target, previous=previous, tip_only=True)
 key = package_key(stage, target, toolchain=compiler_and_sdk, dependencies=resolved_lock_digest,
                   settings=build_recipe_and_flags, environment=platform_and_external_inputs)
@@ -148,4 +150,10 @@ reuse = reusable_package(output, key, verified_key=accepted_key, verified_sha256
 
 Use complete fingerprints including host architecture, interpreter, resources, environment and any external inputs. Read prior keys and artifact SHA-256 only from a trusted successful project record. Rebuild on a miss. Recheck the inputs after a build and verify the exact output before recording it. Reuse never grants execution, installation, release or a waiver of tests. A changed commit invalidates this conservative key. If the build reads history, untracked data, paths or other inputs that cannot be pinned, keep the normal build.
 
-The [helper](../Agent_Harness/build.py) targets trusted repositories and Git configuration. It may leave a partial stage or fetched references on failure. Inspect before retry. Never point it at an active installation or a user's development checkout. Projects retain their own update, rollback and acceptance routes.
+### Resume an interrupted build checkout
+
+Supply only existing, trusted checkout roots that the task owns. The [helper](../Agent_Harness/build.py) matches the exact origin and branch even when a folder has moved. If two copies match, preserve both and reconcile their history with the task record. A clean copy has no preference over one with local work. Never point the helper at an active installation or a user's development checkout.
+
+If a worker stopped after a fast-forward, retry with the same reviewed previous and target commits. The helper returns `UNCHANGED` without fetching or merging again only after checking the checkout, previous head, fetched tip and ancestry. This establishes the checkout state only. Check build outputs separately. Keep a partial clone or conflicting state for inspection.
+
+Before [cleanup](DIRECTORY.md#temporary-work-and-cleanup), check worktree references, processes, local edits, untracked and ignored files, stashes and unique commits. Verify recovery and keep shared or busy tools available. Record retained resources and the reason privately. Stage selection grants no permission to remove a checkout.
