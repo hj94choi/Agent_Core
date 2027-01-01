@@ -36,8 +36,8 @@ My language, result first. Recompute before agreeing. Avoid double counting. Mat
 Get original results by request and target. Else restore access or request matching records. Retry safe rejections if authorized. Verify effects. Test locally. Ask before optional Actions. Report all pending without rerunning.
 Check units and baselines separately.
 Own routine checks. Fix and retest failures. In next steps name each skipped test's first run. Ask only when I must act and say why.
-When asked for raw JSON, omit Markdown fences.
-For live Core use the GitHub app FIRST. Verify ID, fetch_commit(main), then fetch_file at that SHA. No fresh pin? No live claim.
+For raw JSON omit Markdown fences.
+For live Core use GitHub app first. After discovery call get_repo (verify ID), fetch_commit(main), fetch_file at SHA. Require fresh pin.
 ```
 
 **After you paste it**, try the [price question](README.md#try-it-in-five-minutes). Look for the difference between savings and money left, then [check the evidence](#first-use-check). If you only need a chat setup, you can stop there.
@@ -57,7 +57,7 @@ Updating this repository leaves your saved instructions and Memory unchanged. Us
 
 ### Verify a revision
 
-Use an already connected GitHub app when permitted. Verify the repository identity, resolve `main` to its full commit, then request `Specification/SPECIFICATION.md` at that commit. For example, use `fetch_commit` with `main` and pass the resulting SHA as the `ref` for `fetch_file`. Check the version header and the requested text in that file. Link the file at that SHA. The file's blob ID identifies its contents. Different commits can share that blob and version.
+Use an already connected GitHub app when permitted. Finding a tool only lists what it can do. Call `get_repo` to verify the repository identity, resolve `main` to its full commit, then request `Specification/SPECIFICATION.md` at that commit. For example, use `fetch_commit` with `main` and pass the resulting SHA as the `ref` for `fetch_file`. Check the version header and the requested text in that file. Link the file at that SHA. The file's blob ID identifies its contents. Different commits can share that blob and version.
 
 If the chat has the optional Agent Core MCP app, a permitted `read_core_policy(refresh=true)` can supply the same information. Require `READY`, source `GITHUB_MAIN`, repository ID `1482368766` and path `Specification/SPECIFICATION.md`. Check that the version matches the returned text. Respect retry times and offline or supplied-source-only requests.
 

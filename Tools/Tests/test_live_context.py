@@ -57,9 +57,9 @@ class LiveContextTests(unittest.TestCase):
         self.assertIn(GITHUB_API, before_source.split())
         # Test the copyable block itself, including the order of the live read.
         live = instructions.splitlines()[-1]
-        self.assertIn("GitHub app FIRST", live)
-        self.assertIn("Verify ID, fetch_commit(main), then fetch_file at that SHA", live)
-        self.assertIn("No fresh pin? No live claim.", live)
+        self.assertIn("GitHub app first", live)
+        self.assertRegex(live, r"After discovery call get_repo .*verify ID.*fetch_commit\(main\).*fetch_file at SHA")
+        self.assertIn("Require fresh pin", live)
         self.assertLessEqual(len((instructions + "\n").replace("\n", "\r\n")), 1500)
 
     def test_pinned_read_transports_the_rule_and_provenance(self):
