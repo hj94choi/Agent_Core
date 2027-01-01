@@ -26,6 +26,30 @@ The short tasks used two blocks in opposite orders. Each first submission had to
 
 For each block, time the first host dispatch through the last worker completion. Add input and output tokens across workers, counting cached input once. Exclude the parent session. No corrective user messages appeared inside the timed blocks. Later feedback is outside those intervals. The project inputs and logs are private, so the aggregates permit arithmetic checks but not independent regrading. To test the policy on another host, use the [draft planning example](Reference/Parallel_Sessions.md#parallel-sessions) with local measurements, alternate the order and compare the same outputs and preservation checks.
 
+## Checking historical project regressions at Stop
+
+### What the replay measured
+
+The local trial used twelve fixes from [more-itertools](https://github.com/more-itertools/more-itertools). The two sets, parent revisions, requests, fixed checks, held-out tests and thresholds were committed privately before running the controls. The tasks cover iterator consumption, validation, numeric ranges and edge cases in selection and replacement. This sample comes from one Python project.
+
+For each case, run the affected original unittest classes, a separate reproducer and the regression classes from the fixing commit. The original classes passed on both revisions. Both the reproducer and held-out classes failed on all twelve parents and passed after applying the corresponding upstream implementation. Keep the held-out classes out of the hook.
+
+In a temporary Git repository start with the corrected source, submit the same task event, replace the implementation with its parent version and send a Stop event. Restore the corrected implementation and send an active Stop event. Rotate the handler order. Compare the index bytes before and after. Each call runs the hook CLI in a fresh process on the same Windows machine.
+
+| Handler revision | Regressions blocked | Silent after repair | Median failing Stop | Median repaired Stop |
+| --- | ---: | ---: | ---: | ---: |
+| Feedback at `00a268b` | 0/12 | 12/12 | 0.394 s | 0.440 s |
+| Feedback at `4e09367` | 0/12 | 12/12 | 0.381 s | 0.384 s |
+| Feedback with the optional check at `70ac05c` | 12/12 | 12/12 | 1.425 s | 1.395 s |
+
+All index comparisons matched. The new check detected these failures at the cost of about one extra second per Stop on this sample. It ran the original classes and public reproducer on each changed snapshot. The earlier handlers evaluated response coverage. They had no project test command. Directly supplying the repair and follow-up event leaves actual host continuation unverified.
+
+### Separate model trial
+
+No model trial result is available yet. Keep the option off by default. The planned arms are A without Core, B with the original specification and feedback, C with the shorter specification and feedback, and D with the optional check added to C. Require verified host execution, isolated signed-in profiles, matching model and effort, identical starting trees and requests, balanced run order and blind grading. Record first return after automatic continuation, at most two fixed corrections, final outcome, false completions, manual interventions, seconds and input, cached and output tokens. Include ties and failures.
+
+Score D against A within each set of six. Five or more initial A passes make the set inconclusive. Otherwise require at most half as many false completions, at least 30 percent fewer corrections or two more first passes, no worse task outcome and at most 30 percent more total input plus output tokens. Run the second set only after the first passes. Report the other paired differences separately. Missing evidence leaves the comparison open. This replay gives no estimate of model success, token savings or billing.
+
 ## Using real project results
 
 Keep the first usable output and its later repairs under the same [task commitment](Reference/Results.md#assess-a-project-result). A change can improve a deliverable even when its first attempt failed. Preserve both observations.
