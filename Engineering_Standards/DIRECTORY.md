@@ -41,6 +41,12 @@ This is a reference layout, not a requirement to create unused folders. Preserve
 
 Track source, tests, build scripts and project assets. Exclude generated executable and runtime files where appropriate. A legacy directory may contain tracked source, updater or compatibility code: inspect the actual tree before changing ignore rules or removing anything. Preserve its project-specific contract.
 
+### Documentation placement
+
+Keep the main README at the root with files that readers or tools expect there, such as a license or a project-wide `AGENTS.md`. Before adding another guide, check whether an existing section covers the task. Group supporting guides, translations and example media in the established documentation tree, such as `docs/`, or beside the component they explain. Link them from the relevant [entry point](REPOSITORY_GOVERNANCE.md#document-usability-and-curation). Preserve required locations and established public links.
+
+For an authorized move, update relative links, anchors, media paths, ignore rules, source checks and packaging together. Check each supported language in the rendered documentation. If guides ship offline, open the extracted package without network access and verify navigation and media there too. Keep published archive paths stable unless a migration is intended.
+
 ### Source and test folders for C#
 
 Check placement before adding files and again before integration. Group related implementations by feature, keep tests identifiable in their own tree or project and preserve justified native layouts and entry points. Verify actual compile inputs and test coverage after moves.
