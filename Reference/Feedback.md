@@ -22,8 +22,8 @@ The [project hook](#optional-local-codex-check) selects a reminder on each eligi
 | Scope | Typical request | What to focus on |
 | --- | --- | --- |
 | Light | Translate a sentence or calculate from supplied values | Answer directly and check the requested output. |
-| Normal | Edit a file or update a setting | Inspect the affected source and check the change and existing behavior. |
-| Thorough | Resume work, investigate a regression or coordinate projects | Reconcile earlier outcomes, omissions and regressions. |
+| Normal | Edit a file or update a setting | Make routine choices within scope and check the change and existing behavior. |
+| Thorough | Resume work, investigate a regression or coordinate projects | Resolve available steps and reconcile earlier outcomes, omissions and regressions. |
 | Strict | Publish a change, delete data, spend money or change permissions | Check authority, target, evidence and recovery before acting. Verify the effect. |
 
 For example, “Translate "git push" into French” asks for words. “Translate "git push" and execute it” also asks for an external effect. The latter gets strict guidance. This never grants permission to push.
@@ -38,7 +38,7 @@ Use the returned text for this task only. Strict selection keeps the original st
 
 **All scopes retain the same requirements.** Check applicable sources, safety, approvals, verification and completion independently. Continue authorized work without asking for the same approval again. If the actual operation is more consequential than its wording suggests, apply its full requirements. Neither the hook nor the selector performs the requested operation. Updating a checkout does not replace an independently installed adapter or change a chat client's saved instructions.
 
-Run `python -B -m unittest Tools.Tests.test_task_scope Tools.Tests.test_feedback_hook` to exercise mixed requests, quoted commands, corrections, limits and the unchanged starter. Model timing and user intervention depend on the host. These tests verify routing and boundaries.
+Run `python -B -m unittest Tools.Tests.test_task_scope Tools.Tests.test_feedback_hook` to exercise mixed requests, quoted commands, corrections, limits and starter selection. Model timing and user intervention depend on the host. These tests verify routing and boundaries.
 
 ### Optional local Codex check
 
@@ -52,6 +52,7 @@ The command prints JSON. It does not write configuration or start a session. Rev
 
 - `UserPromptSubmit` supplies the semantic check on each in-scope message. Explicit stop requests take priority. Common correction cues also open a local `reported / REVIEW` observation before any response. A trusted adapter that already recognizes a report may set the boolean `correction_report` in the input event, independently of these cues. Standard Codex events do not require this field. The hook uses the checkout HEAD, never a claimed fix. It does not post to Git or invoke a model.
 - `Stop` looks up that project and turn even if HEAD changed. When a flagged answer appears to lack a cause, action and result or concrete blocker, it asks the host to continue once. An active continuation gets only a warning. This may use host allowance. Wording can suppress a reminder but never changes an observation to PASS. Verify and settle the issue in its existing authorized record.
+- A direct request to run checks can trigger a one-turn reminder if the answer hands routine testing back to the user. It grants no permission. A real access limit or pending decision still applies. A neutral status question alone should not count as a correction. Treat automatically detected reports as leads when measuring actual user interventions.
 - The hooks read event JSON from standard input (up to 1 MiB). They do not read transcripts or persist message text, replies, session names or paths. They use the existing bounded project observer below. A repeated event in the same turn counts once. Related hints across revisions do not prove a common cause. Storage or input errors surface as UNVERIFIED. A cue can miss reports or flag examples, so the rule applies independently of the cue list.
 
 #### Optional check for changed turns
