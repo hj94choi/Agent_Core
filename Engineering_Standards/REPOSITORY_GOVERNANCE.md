@@ -194,7 +194,9 @@ For documentation-only changes, verify the exact diff and affected local links/p
 - Group long documents by user task or technical responsibility. Add a small contents index only when navigation is materially improved; use descriptive headings and meaningful link labels.
 - For each resource or recommendation, state why it belongs and what it is useful for. Keep only decision-relevant material; link to the owning document rather than maintaining a second copy.
 - On an affected document update, check the revised references, obsolete instructions, duplicate entries and consistent terminology. Distinguish current behavior, optional proposals and historical evidence. Preserve historical records; do not turn this into a repository-wide reformatting requirement.
-- Keep screenshots, generated examples and diagrams optional; add them only when text or existing evidence is insufficient. Avoid decorative badges and unverified claims of quality.
+- When motion or a change of state explains the product, put a short example near the opening description and keep the first action easy to find. Show the real interface with synthetic data. Identify the build if it differs from the published release.
+- Use descriptive alt text and explain the outcome in nearby text so readers can follow it without animation. Check the first frame, playback and localized captions at the displayed size. Keep other visuals optional and avoid decorative badges and unverified claims.
+- When reviewing similar projects, check how quickly a new reader can find the purpose, an example and the first step. Adapt useful patterns to the audience. Popularity alone does not establish readability or permission to reuse artwork.
 
 Reference for practice: [Awesome curation guidance](https://github.com/sindresorhus/awesome/blob/main/awesome.md) and [Build Your Own X topic index](https://github.com/codecrafters-io/build-your-own-x).
 
